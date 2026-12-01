@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.43.0-pocketbun.0 - 2026-12-01
 
 - Now compatible with PocketBase `v0.43.0` [release notes](https://ganigeorgiev.com/pocketbase/pocketbase/releases?expr=tag%3D%22v0.43.0%22) (upstream commit `928fa9b`).
   - Use `app.withContext(ctx)` and `TimeoutContext` to share cancellation and deadlines across app operations. This replaces the upstream `*WithContext` methods and explicit context arguments on validators, backups, and model events.
