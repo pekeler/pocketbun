@@ -61,7 +61,7 @@ const pocketBunInterfaceAdditions = new Set(["core.App.forMigrations", "core.Bas
 const knownNamespaceInterfaceAdditions = new Map<string, Set<string>>([["os", new Set(["processMode"])]]);
 const knownNamespaceInterfaceOmissions = new Map<string, Set<string>>([
   ["apis", new Set(["dryRunViewForm", "providerListItem", "runSQLForm", "runSQLResult", "runSQLResultColumn"])],
-  ["core", new Set(["defaultFieldHelpValidationRule", "zipWriter"])],
+  ["core", new Set(["defaultFieldHelpValidationRule", "zipWriter", "appHooks", "contextDBBuilder"])],
   ["os", new Set(["processHandle"])],
   ["slog", new Set(["Source"])],
 ]);

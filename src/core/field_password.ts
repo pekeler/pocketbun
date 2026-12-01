@@ -122,7 +122,7 @@ export class PasswordField implements Field, GetterFinder, SetterFinder, DriverV
   }
 
   // ValidateValue implements [Field.ValidateValue] interface method.
-  ValidateValue(_ctx: unknown, _app: App, record: RecordLike): Error | null {
+  ValidateValue(_app: App, record: RecordLike): Error | null {
     const raw = record.GetRaw(this.Name);
     if (!(raw instanceof PasswordFieldValue)) {
       return ErrUnsupportedValueType;
@@ -164,7 +164,7 @@ export class PasswordField implements Field, GetterFinder, SetterFinder, DriverV
   }
 
   // ValidateSettings implements [Field.ValidateSettings] interface method.
-  ValidateSettings(_ctx: unknown, _app: App, _collection: Collection): Error | null {
+  ValidateSettings(_app: App, _collection: Collection): Error | null {
     const errors: Record<string, Error> = {};
     const idErr = defaultFieldIdValidationRule(this.Id);
     if (idErr) {
@@ -203,7 +203,6 @@ export class PasswordField implements Field, GetterFinder, SetterFinder, DriverV
 
   // Intercept implements the [RecordInterceptor] interface.
   Intercept(
-    _ctx: unknown,
     _app: App,
     record: RecordLike,
     actionName: string,

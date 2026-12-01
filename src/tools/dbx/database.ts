@@ -9,6 +9,14 @@ export type QueryLogFunc = (sql: string, durationMs?: number) => void;
 export class DbxDatabase extends Database {
   QueryLogFunc?: QueryLogFunc;
 
+  // Unwrap returns the underlying database for context-independent cleanup and identity.
+  unwrap(): DbxDatabase {
+    return this;
+  }
+  Unwrap(): DbxDatabase {
+    return this.unwrap();
+  }
+
   constructor(filename?: string, options?: number | DatabaseOptions) {
     super(filename, options);
   }

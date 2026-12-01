@@ -867,3 +867,134 @@ describe("BaseApp", () => {
     }
   });
 });
+
+it("WithContext shares hooks and databases but isolates context", async () => {
+  const { app, cleanup } = await newTestApp();
+  try {
+    const original = app.Context() as { value: (key: string) => unknown };
+    expect(original.value("pbBaseApp")).toBe(true);
+    const ctx = { value: () => true };
+    const scoped = app.withContext(ctx);
+    expect(scoped.context()).toBe(ctx);
+    expect(app.context()).toBe(original);
+    expect(scoped.store()).toBe(app.store());
+    expect(scoped.OnModelValidate().Length()).toBe(app.OnModelValidate().Length());
+    for (const db of [scoped.ConcurrentDB(), scoped.NonconcurrentDB(), scoped.AuxConcurrentDB(), scoped.AuxNonconcurrentDB()]) {
+      expect((db as DbxDatabase).newQuery("select 1").context()).toBe(ctx);
+    }
+    expect(
+      await scoped.RunInTransaction(async (tx) => {
+        const nested = tx.withContext({});
+        expect(nested.ConcurrentDB()).toBe(nested.NonconcurrentDB());
+        expect(nested.AuxConcurrentDB()).not.toBe(nested.AuxNonconcurrentDB());
+        return null;
+      }),
+    ).toBeNull();
+  } finally {
+    await cleanup();
+  }
+});
+
+it("context cancellation rolls back and context copies serialize transactions", async () => {
+  const { TimeoutContext } = await import("../internal/compat/context.ts");
+  const { app, cleanup } = await newTestApp();
+  const ctx = new TimeoutContext(60);
+  try {
+    app.db().run("create table context_tx_test (value integer)");
+    const scoped = app.withContext(ctx);
+    const err = await scoped.RunInTransaction((tx) => {
+      tx.db().run("insert into context_tx_test values (1)");
+      ctx.cancel();
+      return null;
+    });
+    expect(err?.message).toContain("context canceled");
+    expect(app.NonconcurrentDB().inTransaction).toBe(false);
+    expect(app.db().query("select * from context_tx_test").all()).toEqual([]);
+    const order: number[] = [];
+    const first = app.withContext({}).RunInTransaction(async () => {
+      order.push(1);
+      await sleep(20);
+      order.push(2);
+      return null;
+    });
+    const second = app.withContext({}).RunInTransaction(() => {
+      order.push(3);
+      return null;
+    });
+    expect(await Promise.all([first, second])).toEqual([null, null]);
+    expect(order).toEqual([1, 2, 3]);
+    expect(() => scoped.db().query("select 1").get()).toThrow("context canceled");
+    expect(app.db().query("select 1").get()).toBeTruthy();
+  } finally {
+    ctx.cancel();
+    await cleanup();
+  }
+});
+
+it("fields and replaced hook apps use the supplied context", async () => {
+  const { TimeoutContext } = await import("../internal/compat/context.ts");
+  const { BoolField } = await import("./field_bool.ts");
+  const { app, cleanup } = await newTestApp();
+  const ctx = { test: true };
+  try {
+    const collection = NewBaseCollection("context_fields");
+    collection.Fields.Add(Object.assign(new BoolField(), { Name: "flag" }));
+    expect(await app.Save(collection)).toBeNull();
+    const record = NewRecord(collection);
+    const field = collection.Fields.GetByName("flag")!;
+    let received: unknown;
+    field.ValidateValue = (scoped) => {
+      received = (scoped as BaseApp).Context();
+      return null;
+    };
+    expect(await app.withContext(ctx).Validate(record)).toBeNull();
+    expect(received).toBe(ctx);
+    app.OnRecordCreate([collection.name]).BindFunc((event) => {
+      event.App = event.App.withContext(new TimeoutContext(0));
+      return event.Next();
+    });
+    const err = await app.Save(record);
+    expect(err?.message).toContain("context deadline exceeded");
+    expect(app.CountRecords(collection)).toBe(0);
+  } finally {
+    await cleanup();
+  }
+});
+
+it("app-created filesystems and request signals inherit the app context", async () => {
+  const { TimeoutContext } = await import("../internal/compat/context.ts");
+  const { buildServeHandler } = await import("../apis/serve.ts");
+  const { app, cleanup } = await newTestApp();
+  const ctx = new TimeoutContext(60);
+  try {
+    const scoped = app.withContext(ctx);
+    scoped.OnServe().BindFunc((event) => {
+      event.Router.get("/context-signal", (request) => request.json(200, { aborted: request.request.signal.aborted }));
+      return event.Next();
+    });
+    const handler = buildServeHandler(scoped);
+    const systems = [
+      scoped.NewFilesystem(),
+      await scoped.NewFilesystemAsync!(),
+      scoped.NewBackupsFilesystem(),
+      await scoped.NewBackupsFilesystemAsync!(),
+    ];
+    ctx.cancel();
+    for (const fsys of systems) {
+      try {
+        const error = await fsys.Upload(new Uint8Array([1]), "cancelled.txt").then(
+          () => null,
+          (err: unknown) => err,
+        );
+        expect(error).toBeInstanceOf(Error);
+      } finally {
+        await fsys.Close();
+      }
+    }
+    const response = await handler(new Request("http://localhost/context-signal"));
+    expect(await response.json()).toEqual({ aborted: true });
+  } finally {
+    ctx.cancel();
+    await cleanup();
+  }
+});

@@ -104,7 +104,7 @@ describe("date field", () => {
       ];
 
       for (const scenario of scenarios) {
-        const err = scenario.field.ValidateValue(null, app, scenario.setup());
+        const err = scenario.field.ValidateValue(app, scenario.setup());
         expect(Boolean(err)).toBe(scenario.expectError);
       }
     } finally {
@@ -195,7 +195,7 @@ describe("date field", () => {
       ];
 
       for (const scenario of scenarios) {
-        const errs = scenario.build().ValidateSettings(null, app, collection);
+        const errs = scenario.build().ValidateSettings(app, collection);
         testValidationErrors(errs, scenario.expectErrors);
       }
     } finally {

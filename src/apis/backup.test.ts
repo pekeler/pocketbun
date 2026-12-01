@@ -566,13 +566,13 @@ describe("backup API", () => {
 async function createTestBackups(app: TestApp): Promise<void> {
   const errors: Error[] = [];
 
-  const err1 = await app.CreateBackup(null, "test1.zip");
+  const err1 = await app.CreateBackup("test1.zip");
   if (err1) errors.push(err1);
-  const err2 = await app.CreateBackup(null, "test2.zip");
+  const err2 = await app.CreateBackup("test2.zip");
   if (err2) errors.push(err2);
-  const err3 = await app.CreateBackup(null, "test3.zip");
+  const err3 = await app.CreateBackup("test3.zip");
   if (err3) errors.push(err3);
-  const err4 = await app.CreateBackup(null, "@test4.zip");
+  const err4 = await app.CreateBackup("@test4.zip");
   if (err4) errors.push(err4);
 
   if (errors.length > 0) {

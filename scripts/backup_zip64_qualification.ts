@@ -29,7 +29,7 @@ const originalFileCrc = Bun.hash.crc32(originalFile);
 await writeFile(join(app.dataDir(), fileName), originalFile);
 
 const backupStarted = performance.now();
-const backupError = await app.CreateBackup({}, "zip64-qualification.zip");
+const backupError = await app.CreateBackup("zip64-qualification.zip");
 if (backupError) throw backupError;
 const backupMs = performance.now() - backupStarted;
 const archivePath = join(app.dataDir(), "backups", "zip64-qualification.zip");
@@ -47,7 +47,7 @@ await writeFile(join(app.dataDir(), fileName), after);
 // The qualification process must remain alive after restore rather than execing itself.
 (app as unknown as { RestartAsync: () => Promise<Error | null> }).RestartAsync = async () => null;
 const restoreStarted = performance.now();
-const restoreError = await app.RestoreBackup({}, "zip64-qualification.zip");
+const restoreError = await app.RestoreBackup("zip64-qualification.zip");
 if (restoreError) throw restoreError;
 const restoreMs = performance.now() - restoreStarted;
 await app.clearBootstrap();

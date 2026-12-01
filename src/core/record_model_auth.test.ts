@@ -79,7 +79,7 @@ describe("Record auth helpers", () => {
       typed.Max = 2;
       typed.Pattern = "\\d+";
 
-      const err = field.ValidateValue(null, app, record);
+      const err = field.ValidateValue(app, record);
       expect(err).toBeNull();
     } finally {
       await cleanup();

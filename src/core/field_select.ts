@@ -134,7 +134,7 @@ export class SelectField implements Field, MultiValuer, DriverValuer, SetterFind
   }
 
   // ValidateValue implements [Field.ValidateValue] interface method.
-  ValidateValue(_ctx: unknown, _app: App, record: RecordLike): Error | null {
+  ValidateValue(_app: App, record: RecordLike): Error | null {
     const values = toUniqueStringSlice(record.GetRaw(this.Name));
     if (values.length === 0) {
       if (this.Required) {
@@ -160,7 +160,7 @@ export class SelectField implements Field, MultiValuer, DriverValuer, SetterFind
   }
 
   // ValidateSettings implements [Field.ValidateSettings] interface method.
-  ValidateSettings(_ctx: unknown, _app: App, _collection: Collection): Error | null {
+  ValidateSettings(_app: App, _collection: Collection): Error | null {
     const errors: Record<string, Error> = {};
     const idErr = defaultFieldIdValidationRule(this.Id);
     if (idErr) {

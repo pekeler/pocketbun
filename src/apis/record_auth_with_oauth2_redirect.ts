@@ -1,202 +1,174 @@
 // Ported from pocketbase/apis/record_auth_with_oauth2_redirect.go
-
 import type { App } from "../core/app.ts";
 import type { RequestEvent } from "../core/event_request.ts";
 import type { CoordinatorDeliveryOperation } from "../internal/cluster/protocol.ts";
+import type { Client } from "../tools/subscriptions/client.ts";
 import { clusterEnabled } from "../internal/cluster/context.ts";
 import { putExpiringValue } from "../internal/cluster/expiring.ts";
 import { readRequestTextAndRebind } from "../internal/compat/request_body.ts";
+import { randomString } from "../tools/security/random.ts";
 import { Message } from "../tools/subscriptions/message.ts";
-import { RealtimeClientIPKey, RealtimeOAuth2SubscriptionClientIPKey } from "./realtime.ts";
+import {
+  RenderOAuth2RedirectConfirm,
+  RenderOAuth2RedirectFailure,
+  RenderOAuth2RedirectSuccess,
+} from "./internal/systemui/systemui.ts";
+import { checkRateLimit } from "./middlewares_rate_limit.ts";
+import { RealtimeClientIPKey } from "./realtime.ts";
 
 const oauth2SubscriptionTopic = "@oauth2";
-const oauth2RedirectFailurePath = "../_/#/auth/oauth2-redirect-failure";
-const oauth2RedirectSuccessPath = "../_/#/auth/oauth2-redirect-success";
 const oauth2RedirectAppleNameStoreKeyPrefix = "@redirect_name_";
+type OAuth2RedirectData = { State: string; Code: string; Error: string; AppleUser: string };
+type RedirectOperation = { data: OAuth2RedirectData; key?: string; limited?: boolean };
+type RedirectResult = { status: number; html: string };
 
-type OAuth2RedirectData = {
-  State: string;
-  Code: string;
-  Error: string;
-  AppleUser: string;
-};
+function failure(): RedirectResult {
+  return { status: 400, html: RenderOAuth2RedirectFailure({ PageTitle: "Authentication failed" }) };
+}
+function response(result: RedirectResult): Response {
+  return new Response(result.html, { status: result.status, headers: { "Content-Type": "text/html; charset=UTF-8" } });
+}
 
 export async function oauth2SubscriptionRedirect(app: App, event: RequestEvent): Promise<Response> {
-  const redirectStatusCode = event.request.method === "GET" ? 307 : 303;
   const data = await readRedirectData(event);
-
   if (!data.State) {
-    app.Logger().Warn("Missing OAuth2 state parameter");
-    return redirectResponse(redirectStatusCode, oauth2RedirectFailurePath);
+    app.Logger().Warn("Missing OAuth2 state parameter", "userIP", event.realIP());
+    return response(failure());
   }
+  return routeRedirect(app, event, { data });
+}
 
-  if (clusterEnabled()) {
-    return clusterOAuth2SubscriptionRedirect(app, event, data, redirectStatusCode);
-  }
-
-  let client = null;
+export async function oauth2RedirectConfirm(app: App, event: RequestEvent): Promise<Response> {
+  let state = "",
+    key = "";
   try {
-    client = app.SubscriptionsBroker().ClientById(data.State);
+    const bound = await readRequestTextAndRebind(event.request);
+    event.request = bound.request;
+    if (event.request.headers.get("content-type")?.includes("application/json")) {
+      const data = JSON.parse(bound.text);
+      if ((data.state != null && typeof data.state !== "string") || (data.key != null && typeof data.key !== "string"))
+        throw new Error("invalid confirm data");
+      state = data.state ?? "";
+      key = data.key ?? "";
+    } else {
+      const data = new URLSearchParams(bound.text);
+      state = data.get("state") ?? "";
+      key = data.get("key") ?? "";
+    }
   } catch (error) {
-    app.Logger().Warn("Missing or invalid OAuth2 subscription client", "error", error, "clientId", data.State);
-    return redirectResponse(redirectStatusCode, oauth2RedirectFailurePath);
+    app.Logger().Warn("Failed to read OAuth2 redirect confirm data", "error", error);
+    return response(failure());
+  }
+  return routeRedirect(app, event, { data: { State: state, Code: "", Error: "", AppleUser: "" }, key });
+}
+
+async function routeRedirect(app: App, event: RequestEvent, operation: RedirectOperation): Promise<Response> {
+  if (!operation.data.State) return response(failure());
+  const clustered = clusterEnabled();
+  const client = clustered ? null : findClient(app, operation.data.State);
+  const worker = clustered ? await import("../internal/cluster/worker.ts") : null;
+  if (worker) {
+    const present = await worker.deliverClusterOAuth2Redirect(operation.data.State, event.realIP(), "{}", "probe");
+    if (present !== "present") {
+      app.Logger().Warn("Missing or invalid OAuth2 subscription client", "clientId", operation.data.State);
+      return response(failure());
+    }
+  } else if (!client) {
+    app.Logger().Warn("Missing or invalid OAuth2 subscription client", "clientId", operation.data.State);
+    return response(failure());
   }
 
-  if (!client || client.IsDiscarded() || !client.HasSubscription(oauth2SubscriptionTopic)) {
-    app.Logger().Warn("Missing or invalid OAuth2 subscription client", "clientId", data.State);
-    return redirectResponse(redirectStatusCode, oauth2RedirectFailurePath);
+  // Validate ownership before allocating temporary state or a per-client rate limiter.
+  const data = operation.data;
+  // Temporary Apple name storage allows the later authWithOAuth2 call to retrieve it.
+  if (data.AppleUser && !data.Error && data.Code) {
+    const err = await parseAndStoreAppleRedirectName(app, oauth2RedirectAppleNameStoreKeyPrefix + data.Code, data.AppleUser);
+    if (err) app.Logger().Warn("Failed to parse and load Apple Redirect name data", "error", err, "userIP", event.realIP());
   }
 
+  if (operation.key !== undefined) {
+    operation.limited = !!(await checkRateLimit(event, "@pb_oauth2_confirm_" + data.State, {
+      label: "",
+      maxRequests: 3,
+      duration: 180,
+    }));
+  }
+  if (worker) {
+    const result = await worker.deliverClusterOAuth2Redirect(data.State, event.realIP(), JSON.stringify(operation));
+    if (result.startsWith("{")) return response(JSON.parse(result) as RedirectResult);
+    app.Logger().Warn("Missing or invalid OAuth2 subscription client", "clientId", data.State, "result", result);
+    return response(failure());
+  }
+  return response(processRedirect(app, client!, event.realIP(), operation));
+}
+
+function findClient(app: App, state: string): Client | null {
+  try {
+    const client = app.SubscriptionsBroker().ClientById(state);
+    if (client && !client.IsDiscarded() && client.HasSubscription(oauth2SubscriptionTopic)) return client;
+  } catch {
+    /* The same failure page covers missing and discarded clients. */
+  }
+  return null;
+}
+
+function processRedirect(app: App, client: Client, requestIP: string, operation: RedirectOperation): RedirectResult {
+  let data = operation.data;
+  if (operation.key !== undefined) {
+    if (operation.limited) {
+      data.Error = "Too many attempts, please try again later.";
+      app.Logger().Warn("OAuth2 redirect confirm - internal rate limit reached", "clientId", data.State, "userIP", requestIP);
+    } else if (!operation.key) {
+      data.Error = "Cancelled authentication.";
+    } else {
+      const stored = client.Get(operation.key) as OAuth2RedirectData | undefined;
+      if (stored && typeof stored.State === "string" && typeof stored.Code === "string") data = stored;
+      else data.Error = "Missing or invalid OAuth2 client data.";
+    }
+  } else if (data.Code && !data.Error) {
+    // Ask for manual confirmation to minimize XSRF attack vectors.
+    // Custom clients without a connection IP remain exempt for backwards compatibility.
+    const connectionIP = client.Get(RealtimeClientIPKey);
+    if (typeof connectionIP === "string" && connectionIP && connectionIP !== requestIP) {
+      const key = randomString(50);
+      client.Set(key, data);
+      return {
+        status: 200,
+        html: RenderOAuth2RedirectConfirm({
+          PageTitle: "Confirm authentication",
+          State: data.State,
+          Key: key,
+          ConnectionIP: connectionIP,
+          RedirectIP: requestIP,
+        }),
+      };
+    }
+  }
   client.Unsubscribe(oauth2SubscriptionTopic);
-
-  // additional check to minimize the risk of XSRF attack vectors
-  //
-  // note1: custom registered clients (aka. those without RealtimeClientIPKey in the store)
-  // are excluded from the check for backward compatibility
-  //
-  // note2: the extra subscriptionClientIP check is performed as fallback
-  // to minimize false-positives in case Google/Apple app reviewers use virtualized
-  // devices with multiple network interfaces during the OAuth2 "All in one" flow
-  // (https://ganigeorgiev.com/pocketbase/discussions/7758#comment-7ccdsr6gi1nd0y3)
-  const clientIP = client.Get(RealtimeClientIPKey);
-  const subscriptionClientIP = client.Get(RealtimeOAuth2SubscriptionClientIPKey);
-  if (
-    typeof clientIP === "string" &&
-    clientIP !== "" &&
-    clientIP !== event.realIP() &&
-    subscriptionClientIP !== event.realIP()
-  ) {
-    app
-      .Logger()
-      .Warn(
-        "The client IP that completed the authentication is different from the one that initialized the OAuth2 realtime connection/subscription",
-        "connectionClientIP",
-        clientIP,
-        "subscriptionClientIP",
-        subscriptionClientIP,
-        "redirectClientIP",
-        event.realIP(),
-      );
-    return redirectResponse(redirectStatusCode, oauth2RedirectFailurePath);
-  }
-
-  if (data.AppleUser && !data.Error && data.Code) {
-    const nameErr = await parseAndStoreAppleRedirectName(
-      app,
-      oauth2RedirectAppleNameStoreKeyPrefix + data.Code,
-      data.AppleUser,
-    );
-    if (nameErr) {
-      app.Logger().Warn("Failed to parse and load Apple Redirect name data", "error", nameErr);
-    }
-  }
-
-  let encoded: string;
-  try {
-    encoded = JSON.stringify({ state: data.State, code: data.Code, error: data.Error || undefined });
-  } catch (error) {
-    app.Logger().Warn("Failed to marshalize OAuth2 redirect data", "error", error);
-    return redirectResponse(redirectStatusCode, oauth2RedirectFailurePath);
-  }
-
-  const msg = new Message(oauth2SubscriptionTopic, encoded);
-  client.Send(msg);
-
+  client.Send(
+    new Message(
+      oauth2SubscriptionTopic,
+      JSON.stringify({ state: data.State, code: data.Code, error: data.Error || undefined }),
+    ),
+  );
   if (data.Error || !data.Code) {
     app
       .Logger()
       .Warn("Failed OAuth2 redirect due to an error or missing code parameter", "error", data.Error, "clientId", data.State);
-    return redirectResponse(redirectStatusCode, oauth2RedirectFailurePath);
+    return failure();
   }
-
-  return redirectResponse(redirectStatusCode, oauth2RedirectSuccessPath);
+  return { status: 200, html: RenderOAuth2RedirectSuccess({ PageTitle: "Authentication completed" }) };
 }
 
-async function clusterOAuth2SubscriptionRedirect(
-  app: App,
-  event: RequestEvent,
-  data: OAuth2RedirectData,
-  redirectStatusCode: number,
-): Promise<Response> {
-  if (data.AppleUser && !data.Error && data.Code) {
-    const nameErr = await parseAndStoreAppleRedirectName(
-      app,
-      oauth2RedirectAppleNameStoreKeyPrefix + data.Code,
-      data.AppleUser,
-    );
-    if (nameErr) {
-      app.Logger().Warn("Failed to parse and load Apple Redirect name data", "error", nameErr);
-    }
-  }
-
-  let encoded: string;
-  try {
-    encoded = JSON.stringify({ state: data.State, code: data.Code, error: data.Error || undefined });
-  } catch (error) {
-    app.Logger().Warn("Failed to marshalize OAuth2 redirect data", "error", error);
-    return redirectResponse(redirectStatusCode, oauth2RedirectFailurePath);
-  }
-
-  const { deliverClusterOAuth2Redirect } = await import("../internal/cluster/worker.ts");
-  const delivered = await deliverClusterOAuth2Redirect(data.State, event.realIP(), encoded);
-  if (delivered !== "delivered") {
-    app.Logger().Warn("Missing or invalid OAuth2 subscription client", "clientId", data.State, "result", delivered);
-    return redirectResponse(redirectStatusCode, oauth2RedirectFailurePath);
-  }
-
-  if (data.Error || !data.Code) {
-    app
-      .Logger()
-      .Warn("Failed OAuth2 redirect due to an error or missing code parameter", "error", data.Error, "clientId", data.State);
-    return redirectResponse(redirectStatusCode, oauth2RedirectFailurePath);
-  }
-
-  return redirectResponse(redirectStatusCode, oauth2RedirectSuccessPath);
-}
-
+// PocketBun's coordinator probes ownership before executing on the worker that owns the client.
 export function deliverClusterOAuth2RedirectLocally(
   app: App,
   operation: Extract<CoordinatorDeliveryOperation, { kind: "oauth2.deliver" }>,
-): "present" | "delivered" | "absent" | "invalid" {
-  let client;
-  try {
-    client = app.SubscriptionsBroker().ClientById(operation.clientId);
-  } catch {
-    return "absent";
-  }
-  if (!client || client.IsDiscarded() || !client.HasSubscription(oauth2SubscriptionTopic)) {
-    return "absent";
-  }
-
-  const clientIP = client.Get(RealtimeClientIPKey);
-  const subscriptionClientIP = client.Get(RealtimeOAuth2SubscriptionClientIPKey);
-  if (
-    typeof clientIP === "string" &&
-    clientIP !== "" &&
-    clientIP !== operation.requestIP &&
-    subscriptionClientIP !== operation.requestIP
-  ) {
-    app
-      .Logger()
-      .Warn(
-        "The client IP that completed the authentication is different from the one that initialized the OAuth2 realtime connection/subscription",
-        "connectionClientIP",
-        clientIP,
-        "subscriptionClientIP",
-        subscriptionClientIP,
-        "redirectClientIP",
-        operation.requestIP,
-      );
-    return "invalid";
-  }
-
-  if (operation.mode === "probe") {
-    return "present";
-  }
-
-  client.Unsubscribe(oauth2SubscriptionTopic);
-  client.Send(new Message(oauth2SubscriptionTopic, operation.data));
-  return "delivered";
+): string {
+  const client = findClient(app, operation.clientId);
+  if (!client) return "absent";
+  if (operation.mode === "probe") return "present";
+  return JSON.stringify(processRedirect(app, client, operation.requestIP, JSON.parse(operation.data) as RedirectOperation));
 }
 
 async function readRedirectData(event: RequestEvent): Promise<OAuth2RedirectData> {
@@ -211,6 +183,9 @@ async function readRedirectData(event: RequestEvent): Promise<OAuth2RedirectData
         const parsed = JSON.parse(bound.text) as unknown;
         if (parsed && typeof parsed === "object") {
           const raw = parsed as Record<string, unknown>;
+          for (const key of ["state", "code", "error"]) {
+            if (raw[key] != null && typeof raw[key] !== "string") throw new Error("invalid OAuth2 redirect data");
+          }
           data.State = typeof raw.state === "string" ? raw.state : "";
           data.Code = typeof raw.code === "string" ? raw.code : "";
           data.Error = typeof raw.error === "string" ? raw.error : "";
@@ -241,15 +216,6 @@ async function readRedirectData(event: RequestEvent): Promise<OAuth2RedirectData
   data.Error = url.searchParams.get("error") ?? "";
 
   return data;
-}
-
-function redirectResponse(status: number, location: string): Response {
-  return new Response(null, {
-    status,
-    headers: {
-      Location: location,
-    },
-  });
 }
 
 // parseAndStoreAppleRedirectName extracts the first and last name

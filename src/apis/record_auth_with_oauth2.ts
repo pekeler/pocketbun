@@ -1,5 +1,4 @@
 // Ported from pocketbase/apis/record_auth_with_oauth2.go
-
 import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { basename } from "node:path";
@@ -19,6 +18,7 @@ import { MFAMethodOAuth2 } from "../core/mfa_model.ts";
 import { FieldNameEmail, FieldNamePassword, NewRecord } from "../core/record_model.ts";
 import { RecordUpsert } from "../forms/record_upsert.ts";
 import { takeExpiringValue } from "../internal/cluster/expiring.ts";
+import { contextSignal } from "../internal/compat/context.ts";
 import { readRequestTextAndRebind } from "../internal/compat/request_body.ts";
 import { ValidationErrors, ErrRequired, newError, required } from "../internal/compat/validation.ts";
 import { AuthUser } from "../tools/auth/auth.ts";
@@ -468,7 +468,13 @@ async function buildOAuth2CreatePayload(event: RecordAuthWithOAuth2RequestEvent,
         try {
           // The extra checks are not required because the OAuth2 APIs are trusted vendors,
           // but are here to minimize the impact in case the provider is vulnerable.
-          payload[mappedFields.AvatarURL] = await safeFileFromURL(controller.signal, avatarUrl);
+          payload[mappedFields.AvatarURL] = await safeFileFromURL(
+            AbortSignal.any([
+              controller.signal,
+              ...[contextSignal(event.App.Context())].filter((signal): signal is AbortSignal => signal !== null),
+            ]),
+            avatarUrl,
+          );
         } finally {
           clearTimeout(timeout);
         }

@@ -1,15 +1,15 @@
 // Ported from pocketbase/tools/filesystem/filesystem.go
+import { mkdirSync } from "node:fs";
 // Deviation: System methods are async because Bun blob drivers use async I/O.
 // Deviation: GetReuploadableFile buffers file contents to provide a sync FileReader.
 // Deviation: CreateThumb is async because Bun image processing runs off-thread.
 // Deviation: generated thumbnails are intentionally stored as WebP instead of
 // preserving PocketBase's per-source output formats.
-
-import { mkdirSync } from "node:fs";
 import { mkdir, open } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { posix } from "node:path";
 import type { Writer } from "./blob/writer.ts";
+import { contextSignal } from "../../internal/compat/context.ts";
 import { Event, Hook } from "../hook/hook.ts";
 import { Bucket, NewBucket } from "./blob/bucket.ts";
 import { ErrNotFound, NotFoundError, type Attributes as BlobAttributes, type WriterOptions } from "./blob/driver.ts";
@@ -1243,6 +1243,8 @@ export class SystemAsyncReader {
 }
 
 function toAbortSignal(ctx: unknown): AbortSignal | null {
+  const signal = contextSignal(ctx);
+  if (signal) return signal;
   if (ctx instanceof AbortSignal) {
     return ctx;
   }

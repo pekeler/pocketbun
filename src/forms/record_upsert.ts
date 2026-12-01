@@ -16,7 +16,6 @@ const accessLevelManager = 1;
 const accessLevelSuperuser = 2;
 
 export class RecordUpsert {
-  ctx: unknown;
   app: App;
   record: RecordModel;
   accessLevel: number;
@@ -27,19 +26,9 @@ export class RecordUpsert {
   oldPassword = "";
 
   constructor(app: App, record: RecordModel) {
-    this.ctx = null;
     this.app = app;
     this.record = record;
     this.accessLevel = accessLevelDefault;
-  }
-
-  // SetContext assigns ctx as context of the current form.
-  SetContext(ctx: unknown): void {
-    this.ctx = ctx;
-  }
-
-  setContext(ctx: unknown): void {
-    this.SetContext(ctx);
   }
 
   // SetApp replaces the current form app instance.
@@ -282,7 +271,7 @@ export class RecordUpsert {
       db.run("BEGIN");
       let callbackErr: Error | null = null;
       try {
-        const saveErr = await app.SaveNoValidateWithContext(this.ctx, clone);
+        const saveErr = await app.SaveNoValidate(clone);
         if (saveErr) {
           return NormalizeUniqueIndexError(saveErr, clone.collection().name, clone.collection().Fields.FieldNames());
         }
@@ -300,20 +289,20 @@ export class RecordUpsert {
       return callbackErr;
     }
 
-    const saveErr = await app.SaveNoValidateWithContext(this.ctx, clone);
+    const saveErr = await app.SaveNoValidate(clone);
     if (saveErr) {
       return NormalizeUniqueIndexError(saveErr, clone.collection().name, clone.collection().Fields.FieldNames());
     }
 
     const manualRollback = async (): Promise<Error | null> => {
       if (isNew) {
-        const deleteErr = await app.DeleteWithContext(this.ctx, clone);
+        const deleteErr = await app.Delete(clone);
         if (deleteErr) {
           return new Error(`failed to rollback dry submit created record: ${deleteErr.message}`);
         }
       } else {
         clone.Load(rollbackData);
-        const rollbackErr = await app.SaveNoValidateWithContext(this.ctx, clone);
+        const rollbackErr = await app.SaveNoValidate(clone);
         if (rollbackErr) {
           return new Error(`failed to rollback dry submit updated record: ${rollbackErr.message}`);
         }
@@ -354,7 +343,7 @@ export class RecordUpsert {
     // PocketBun perf deviation (behavior-compatible): non-auth collections have
     // no form-level validations, so skip async validation machinery on hot CRUD paths.
     if (!this.record.collection().isAuth()) {
-      return this.app.SaveWithContext(this.ctx, this.record);
+      return this.app.Save(this.record);
     }
 
     const err = await this.validateFormFieldsAsync();
@@ -362,7 +351,7 @@ export class RecordUpsert {
       return err;
     }
 
-    return this.app.SaveWithContext(this.ctx, this.record);
+    return this.app.Save(this.record);
   }
 
   async submit(): Promise<void> {

@@ -15,6 +15,14 @@ export class DualDbBuilder {
     this.#nonconcurrentDB = nonconcurrentDB;
   }
 
+  // Unwrap returns the underlying concurrent database.
+  Unwrap(): DbxDatabase {
+    return this.#concurrentDB.unwrap();
+  }
+  unwrap(): DbxDatabase {
+    return this.Unwrap();
+  }
+
   select(...fields: string[]): DbxSelectQuery {
     return this.#concurrentDB.select(...fields);
   }

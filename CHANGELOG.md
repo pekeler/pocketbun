@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Now compatible with PocketBase `v0.43.0` [release notes](https://ganigeorgiev.com/pocketbase/pocketbase/releases?expr=tag%3D%22v0.43.0%22) (upstream commit `928fa9b`).
+  - Use `app.withContext(ctx)` and `TimeoutContext` to share cancellation and deadlines across app operations. This replaces the upstream `*WithContext` methods and explicit context arguments on validators, backups, and model events.
+  - OAuth2 sign-ins now ask for confirmation when the client IP changes, including in cluster mode.
+  - Relation filters avoid accidental collection and field alias collisions; refreshed Admin UI assets include upstream layout fixes.
+
 ## 0.42.3-pocketbun.0 - 2026-11-17
 
 - Now compatible with PocketBase `v0.42.3` [release notes](https://ganigeorgiev.com/pocketbase/pocketbase/releases?expr=tag%3D%22v0.42.3%22) (upstream commit `c5003ce`).

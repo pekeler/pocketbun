@@ -7,7 +7,7 @@ import type { Message } from "../tools/subscriptions/message.ts";
 import { runApiScenario, type ApiScenario } from "../tests/api.ts";
 import { newTestApp, type TestApp } from "../tests/app.ts";
 import { DefaultClient } from "../tools/subscriptions/client.ts";
-import { RealtimeClientIPKey, RealtimeOAuth2SubscriptionClientIPKey } from "./realtime.ts";
+import { RealtimeClientIPKey } from "./realtime.ts";
 import { deliverClusterOAuth2RedirectLocally } from "./record_auth_with_oauth2_redirect.ts";
 
 type ClientStubs = {
@@ -68,20 +68,12 @@ const stub8 = mustStub(8);
 const stub9 = mustStub(9);
 const stub10 = mustStub(10);
 const stub11 = mustStub(11);
-const stub12 = mustStub(12);
 
 const checkFailureRedirect = (res: Response) => {
-  const location = res.headers.get("Location") ?? "";
-  if (!location.includes("/oauth2-redirect-failure")) {
-    throw new Error(`Expected failure redirect, got ${JSON.stringify(location)}`);
-  }
+  expect(res.status).toBe(400);
 };
-
 const checkSuccessRedirect = (res: Response) => {
-  const location = res.headers.get("Location") ?? "";
-  if (!location.includes("/oauth2-redirect-success")) {
-    throw new Error(`Expected success redirect, got ${JSON.stringify(location)}`);
-  }
+  expect(res.status).toBe(200);
 };
 
 const checkClientMessages = (clientId: string, msg: Message, expectedMessages: ExpectedMessages, errors: string[]) => {
@@ -159,7 +151,8 @@ const scenarios: ApiScenario[] = [
     method: "GET",
     url: "/api/oauth2-redirect?code=123",
     beforeTest: beforeTestFunc(stub0, {}),
-    expectedStatus: 307,
+    expectedStatus: 400,
+    expectedContent: ["<!DOCTYPE html>", "Authentication"],
     expectedEvents: { "*": 0 },
     afterTest: async (app, res) => {
       await afterTestFunc(app);
@@ -171,7 +164,8 @@ const scenarios: ApiScenario[] = [
     method: "GET",
     url: "/api/oauth2-redirect?code=123&state=missing",
     beforeTest: beforeTestFunc(stub1, {}),
-    expectedStatus: 307,
+    expectedStatus: 400,
+    expectedContent: ["<!DOCTYPE html>", "Authentication"],
     expectedEvents: { "*": 0 },
     afterTest: async (app, res) => {
       await afterTestFunc(app);
@@ -185,7 +179,8 @@ const scenarios: ApiScenario[] = [
     beforeTest: beforeTestFunc(stub2, {
       c3: [`"state":"${stub2.c3.Id()}"`, `"code":""`],
     }),
-    expectedStatus: 307,
+    expectedStatus: 400,
+    expectedContent: ["<!DOCTYPE html>", "Authentication"],
     expectedEvents: { "*": 0 },
     afterTest: async (app, res) => {
       await afterTestFunc(app);
@@ -202,7 +197,8 @@ const scenarios: ApiScenario[] = [
     beforeTest: beforeTestFunc(stub3, {
       c3: [`"state":"${stub3.c3.Id()}"`, `"code":"123"`, `"error":"example"`],
     }),
-    expectedStatus: 307,
+    expectedStatus: 400,
+    expectedContent: ["<!DOCTYPE html>", "Authentication"],
     expectedEvents: { "*": 0 },
     afterTest: async (app, res) => {
       await afterTestFunc(app);
@@ -217,7 +213,8 @@ const scenarios: ApiScenario[] = [
     method: "GET",
     url: `/api/oauth2-redirect?code=123&state=${stub4.c5.Id()}`,
     beforeTest: beforeTestFunc(stub4, {}),
-    expectedStatus: 307,
+    expectedStatus: 400,
+    expectedContent: ["<!DOCTYPE html>", "Authentication"],
     expectedEvents: { "*": 0 },
     afterTest: async (app, res) => {
       await afterTestFunc(app);
@@ -229,7 +226,8 @@ const scenarios: ApiScenario[] = [
     method: "GET",
     url: `/api/oauth2-redirect?code=123&state=${stub4.c4.Id()}`,
     beforeTest: beforeTestFunc(stub5, {}),
-    expectedStatus: 307,
+    expectedStatus: 400,
+    expectedContent: ["<!DOCTYPE html>", "Authentication"],
     expectedEvents: { "*": 0 },
     afterTest: async (app, res) => {
       await afterTestFunc(app);
@@ -243,7 +241,8 @@ const scenarios: ApiScenario[] = [
     beforeTest: beforeTestFunc(stub6, {
       c3: [`"state":"${stub6.c3.Id()}"`, `"code":"123"`],
     }),
-    expectedStatus: 307,
+    expectedStatus: 200,
+    expectedContent: ["<!DOCTYPE html>", "Authentication"],
     expectedEvents: { "*": 0 },
     afterTest: async (app, res) => {
       await afterTestFunc(app);
@@ -265,7 +264,8 @@ const scenarios: ApiScenario[] = [
     beforeTest: beforeTestFunc(stub7, {
       c3: [`"state":"${stub7.c3.Id()}"`, `"code":"123"`],
     }),
-    expectedStatus: 303,
+    expectedStatus: 200,
+    expectedContent: ["<!DOCTYPE html>", "Authentication"],
     expectedEvents: { "*": 0 },
     afterTest: async (app, res) => {
       await afterTestFunc(app);
@@ -293,7 +293,8 @@ const scenarios: ApiScenario[] = [
     beforeTest: beforeTestFunc(stub10, {
       c3: [`"state":"${stub10.c3.Id()}"`, `"code":"jsoncode"`],
     }),
-    expectedStatus: 303,
+    expectedStatus: 200,
+    expectedContent: ["<!DOCTYPE html>", "Authentication"],
     expectedEvents: { "*": 0 },
     afterTest: async (app, res) => {
       await afterTestFunc(app);
@@ -317,34 +318,14 @@ const scenarios: ApiScenario[] = [
       stub11.c3.Set(RealtimeClientIPKey, "127.0.0.1");
       await beforeTestFunc(stub11, {})(app);
     },
-    expectedStatus: 307,
+    expectedStatus: 200,
+    expectedContent: ["<!DOCTYPE html>", "Confirm authentication"],
     expectedEvents: { "*": 0 },
     afterTest: async (app, res) => {
       await afterTestFunc(app);
-      checkFailureRedirect(res);
-      if (stub11.c3.HasSubscription(oauth2Topic)) {
-        throw new Error("Expected oauth2 subscription to be removed");
-      }
-    },
-  },
-  {
-    name: "client with subscription IP fallback",
-    method: "GET",
-    url: `/api/oauth2-redirect?code=123&state=${stub12.c3.Id()}`,
-    headers: { "x-test-ip": "127.0.0.2" },
-    beforeTest: async (app) => {
-      app.settings().trustedProxy.headers = ["x-test-ip"];
-      stub12.c3.Set(RealtimeClientIPKey, "127.0.0.1");
-      stub12.c3.Set(RealtimeOAuth2SubscriptionClientIPKey, "127.0.0.2");
-      await beforeTestFunc(stub12, { c3: ['"code":"123"'] })(app);
-    },
-    expectedStatus: 307,
-    expectedEvents: { "*": 0 },
-    afterTest: async (app, res) => {
-      await afterTestFunc(app);
-      checkSuccessRedirect(res);
-      if (stub12.c3.HasSubscription(oauth2Topic)) {
-        throw new Error("Expected oauth2 subscription to be removed");
+      expect(res.status).toBe(200);
+      if (!stub11.c3.HasSubscription(oauth2Topic)) {
+        throw new Error("Expected oauth2 subscription to remain pending");
       }
     },
   },
@@ -366,7 +347,8 @@ const scenarios: ApiScenario[] = [
     beforeTest: beforeTestFunc(stub8, {
       c3: [`"state":"${stub8.c3.Id()}"`, `"code":"${"a".repeat(986)}"`],
     }),
-    expectedStatus: 303,
+    expectedStatus: 200,
+    expectedContent: ["<!DOCTYPE html>", "Authentication"],
     expectedEvents: { "*": 0 },
     afterTest: async (app, res) => {
       await afterTestFunc(app);
@@ -398,7 +380,8 @@ const scenarios: ApiScenario[] = [
     beforeTest: beforeTestFunc(stub9, {
       c3: [`"state":"${stub9.c3.Id()}"`, `"code":"${"a".repeat(985)}"`],
     }),
-    expectedStatus: 303,
+    expectedStatus: 200,
+    expectedContent: ["<!DOCTYPE html>", "Authentication"],
     expectedEvents: { "*": 0 },
     afterTest: async (app, res) => {
       await afterTestFunc(app);
@@ -424,32 +407,180 @@ describe("record auth with oauth2 redirect", () => {
   }
 });
 
-// PocketBun cluster delivery must enforce the same IP fallback as the local redirect.
-it("cluster OAuth2 redirect accepts connection/subscription IP and rejects unrelated IP", async () => {
-  const { app, cleanup } = await newTestApp();
-  try {
+// Ported confirmation cases also exercise PocketBun's owning-worker delivery path.
+for (const outcome of ["confirm", "cancel", "invalid", "limited"] as const) {
+  it(`cluster OAuth2 confirmation: ${outcome}`, async () => {
+    const { app, cleanup } = await newTestApp();
     const client = new DefaultClient();
-    client.Subscribe("@oauth2");
+    try {
+      client.Subscribe(oauth2Topic);
+      client.Set(RealtimeClientIPKey, "127.0.0.1");
+      app.SubscriptionsBroker().Register(client);
+      const data = { State: client.Id(), Code: "test-code", Error: "", AppleUser: "" };
+      const operation = {
+        kind: "oauth2.deliver" as const,
+        clientId: client.Id(),
+        requestIP: "127.0.0.2",
+        data: JSON.stringify({ data }),
+        mode: "deliver" as const,
+      };
+      expect(deliverClusterOAuth2RedirectLocally(app, { ...operation, mode: "probe" })).toBe("present");
+      const pending = JSON.parse(deliverClusterOAuth2RedirectLocally(app, operation));
+      expect(pending.status).toBe(200);
+      expect(pending.html).toContain("Confirm authentication");
+      expect(client.HasSubscription(oauth2Topic)).toBe(true);
+      const key = /name="key" value="([^"]+)"/.exec(pending.html)?.[1];
+      expect(key?.length).toBe(50);
+      const message = client.Channel()[Symbol.asyncIterator]().next();
+      const result = JSON.parse(
+        deliverClusterOAuth2RedirectLocally(app, {
+          ...operation,
+          data: JSON.stringify({
+            data: { ...data, Code: "" },
+            key: outcome === "cancel" ? "" : outcome === "invalid" ? "wrong" : key,
+            limited: outcome === "limited",
+          }),
+        }),
+      );
+      expect(result.status).toBe(outcome === "confirm" ? 200 : 400);
+      const delivered = await message;
+      const payload = JSON.parse(new TextDecoder().decode(delivered.value!.Data));
+      expect(payload.code).toBe(outcome === "confirm" ? "test-code" : "");
+      expect(payload.error ?? "").toBe(
+        {
+          confirm: "",
+          cancel: "Cancelled authentication.",
+          invalid: "Missing or invalid OAuth2 client data.",
+          limited: "Too many attempts, please try again later.",
+        }[outcome],
+      );
+      expect(client.HasSubscription(oauth2Topic)).toBe(false);
+    } finally {
+      client.Discard();
+      await cleanup();
+    }
+  });
+}
+
+it("OAuth2 HTTP confirmation delivers only after consent and rejects replay", async () => {
+  const { buildServeHandler } = await import("./serve.ts");
+  const { app, cleanup } = await newTestApp();
+  const client = new DefaultClient();
+  try {
+    app.settings().trustedProxy.headers = ["x-test-ip"];
+    client.Subscribe(oauth2Topic);
     client.Set(RealtimeClientIPKey, "127.0.0.1");
-    client.Set(RealtimeOAuth2SubscriptionClientIPKey, "127.0.0.2");
     app.SubscriptionsBroker().Register(client);
-    const operation = {
-      kind: "oauth2.deliver" as const,
-      clientId: client.Id(),
-      requestIP: "127.0.0.3",
-      data: "{}",
-      mode: "probe" as const,
-    };
-    expect(deliverClusterOAuth2RedirectLocally(app, operation)).toBe("invalid");
-    expect(deliverClusterOAuth2RedirectLocally(app, { ...operation, mode: "deliver" })).toBe("invalid");
-    expect(client.HasSubscription("@oauth2")).toBe(true);
-    expect(deliverClusterOAuth2RedirectLocally(app, { ...operation, requestIP: "127.0.0.1" })).toBe("present");
-    expect(deliverClusterOAuth2RedirectLocally(app, { ...operation, requestIP: "127.0.0.2" })).toBe("present");
-    expect(deliverClusterOAuth2RedirectLocally(app, { ...operation, requestIP: "127.0.0.2", mode: "deliver" })).toBe(
-      "delivered",
+    const handler = buildServeHandler(app);
+    const redirect = await handler(
+      new Request(`http://localhost/api/oauth2-redirect?state=${client.Id()}&code=secret`, {
+        headers: { "x-test-ip": "127.0.0.2" },
+      }),
     );
-    expect(client.HasSubscription("@oauth2")).toBe(false);
+    expect(redirect.status).toBe(200);
+    const html = await redirect.text();
+    expect(html).toContain("127.0.0.1");
+    expect(html).toContain("127.0.0.2");
+    expect(html).not.toContain("secret");
+    const key = /name="key" value="([^"]+)"/.exec(html)?.[1];
+    expect(key).toBeTruthy();
+    const message = client.Channel()[Symbol.asyncIterator]().next();
+    const makeRequest = () =>
+      new Request("http://localhost/api/oauth2-redirect/confirm", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded", "x-test-ip": "127.0.0.2" },
+        body: new URLSearchParams({ state: client.Id(), key: key! }),
+      });
+    const confirmed = await handler(makeRequest());
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.text()).toContain("Authentication completed");
+    expect(new TextDecoder().decode((await message).value!.Data)).toContain('"code":"secret"');
+    expect((await handler(makeRequest())).status).toBe(400);
   } finally {
+    client.Discard();
+    await cleanup();
+  }
+});
+
+it("invalid OAuth2 requests preserve clients and do not allocate temporary state", async () => {
+  const { buildServeHandler } = await import("./serve.ts");
+  const { app, cleanup } = await newTestApp();
+  const client = new DefaultClient();
+  try {
+    client.Subscribe(oauth2Topic);
+    app.SubscriptionsBroker().Register(client);
+    const handler = buildServeHandler(app);
+    const post = (path: string, data: unknown) =>
+      handler(
+        new Request("http://localhost/api/" + path, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-real-ip": "127.0.0.1" },
+          body: JSON.stringify(data),
+        }),
+      );
+    expect((await post("oauth2-redirect", { state: client.Id(), code: 123 })).status).toBe(400);
+    expect(client.HasSubscription(oauth2Topic)).toBe(true);
+    const before = app.store().get("__pbRateLimiters__");
+    expect((await post("oauth2-redirect/confirm", { state: "missing", key: "wrong" })).status).toBe(400);
+    expect(app.store().get("__pbRateLimiters__")).toBe(before);
+    const apple = await handler(
+      new Request("http://localhost/api/oauth2-redirect", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          state: "missing",
+          code: "attacker-code",
+          user: JSON.stringify({ name: { firstName: "Spoof" } }),
+        }),
+      }),
+    );
+    expect(apple.status).toBe(400);
+    expect(app.store().get("@redirect_name_attacker-code")).toBeUndefined();
+  } finally {
+    client.Discard();
+    await cleanup();
+  }
+});
+
+it("OAuth2 system pages find packaged CSS outside the repository working directory", async () => {
+  const { tmpdir } = await import("node:os");
+  const moduleUrl = new URL("./internal/systemui/systemui.ts", import.meta.url).href;
+  const script = `import { RenderOAuth2RedirectSuccess } from ${JSON.stringify(moduleUrl)}; console.log(RenderOAuth2RedirectSuccess({ PageTitle: "Authentication completed" }));`;
+  const child = Bun.spawn([process.execPath, "-e", script], { cwd: tmpdir(), stdout: "pipe", stderr: "pipe" });
+  const html = await new Response(child.stdout).text();
+  const errors = await new Response(child.stderr).text();
+  expect(await child.exited).toBe(0);
+  expect(errors).toBe("");
+  expect(html).toMatch(/href="\/_\/assets\/index[^"]+\.css"/);
+});
+
+it("OAuth2 confirmation enforces its per-client attempt limit", async () => {
+  const { buildServeHandler } = await import("./serve.ts");
+  const { app, cleanup } = await newTestApp();
+  const client = new DefaultClient();
+  try {
+    app.settings().trustedProxy.headers = ["x-test-ip"];
+    app.SubscriptionsBroker().Register(client);
+    client.Set("confirmation", { State: client.Id(), Code: "code", Error: "", AppleUser: "" });
+    const handler = buildServeHandler(app);
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      client.Subscribe(oauth2Topic);
+      const message = client.Channel()[Symbol.asyncIterator]().next();
+      const response = await handler(
+        new Request("http://localhost/api/oauth2-redirect/confirm", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-test-ip": "127.0.0.2" },
+          body: JSON.stringify({ state: client.Id(), key: attempt === 1 ? null : "confirmation" }),
+        }),
+      );
+      expect(response.status).toBe(attempt === 1 || attempt === 4 ? 400 : 200);
+      const data = JSON.parse(new TextDecoder().decode((await message).value!.Data));
+      expect(data.error ?? "").toBe(
+        attempt === 1 ? "Cancelled authentication." : attempt === 4 ? "Too many attempts, please try again later." : "",
+      );
+    }
+  } finally {
+    client.Discard();
     await cleanup();
   }
 });

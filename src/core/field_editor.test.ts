@@ -129,7 +129,7 @@ describe("editor field", () => {
       ];
 
       for (const scenario of scenarios) {
-        const err = scenario.field.ValidateValue(null, app, scenario.record());
+        const err = scenario.field.ValidateValue(app, scenario.record());
         expect(Boolean(err), scenario.name).toBe(scenario.expectError);
       }
     } finally {
@@ -169,7 +169,7 @@ describe("editor field", () => {
       ];
 
       for (const scenario of scenarios) {
-        const errs = scenario.build().ValidateSettings(null, app, collection);
+        const errs = scenario.build().ValidateSettings(app, collection);
         testValidationErrors(errs, scenario.expectErrors);
       }
     } finally {

@@ -19,7 +19,7 @@ export class ExternalAuth extends BaseRecordProxy {
 
   // PreValidate implements the [PreValidator] interface and checks
   // whether the proxy is properly loaded.
-  PreValidate(_ctx: unknown, _app: App): Error | null {
+  PreValidate(_app: App): Error | null {
     if (!this.Record || this.Record.collection().name !== CollectionNameExternalAuths) {
       return new Error("missing or invalid ExternalAuth ProxyRecord");
     }

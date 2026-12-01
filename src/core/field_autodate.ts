@@ -95,12 +95,12 @@ export class AutodateField implements Field, SetterFinder, RecordInterceptor {
   }
 
   // ValidateValue implements [Field.ValidateValue] interface method.
-  ValidateValue(_ctx: unknown, _app: App, _record: RecordLike): Error | null {
+  ValidateValue(_app: App, _record: RecordLike): Error | null {
     return null;
   }
 
   // ValidateSettings implements [Field.ValidateSettings] interface method.
-  ValidateSettings(_ctx: unknown, app: App, collection: Collection): Error | null {
+  ValidateSettings(app: App, collection: Collection): Error | null {
     const errors: Record<string, Error> = {};
     const idErr = defaultFieldIdValidationRule(this.Id);
     if (idErr) {
@@ -171,7 +171,6 @@ export class AutodateField implements Field, SetterFinder, RecordInterceptor {
 
   // Intercept implements the [RecordInterceptor] interface.
   Intercept(
-    _ctx: unknown,
     _app: App,
     record: RecordLike,
     actionName: string,

@@ -1,9 +1,8 @@
 // Ported from pocketbase/core/base.go and pocketbase/core/base_backup.go (BaseApp remains in one file; backup logic moved to base_backup.ts).
-
-import "../migrations/index.ts";
-import "./fields_register.ts";
 import type { Database, SQLQueryBindings } from "bun:sqlite";
 import { AsyncLocalStorage } from "node:async_hooks";
+import "../migrations/index.ts";
+import "./fields_register.ts";
 import { mkdirSync, realpathSync, rmSync } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -14,6 +13,7 @@ import type { RequestInfo } from "./event_request.ts";
 import type { BatchRequestEvent } from "./event_request_batch.ts";
 import type { RecordProxy } from "./record_proxy.ts";
 import { clusterEnabled, runsClusterSingletons } from "../internal/cluster/context.ts";
+import { baseAppContext } from "../internal/compat/context.ts";
 import * as slog from "../internal/compat/slog.ts";
 import { ValidationErrors, newError, required } from "../internal/compat/validation.ts";
 import { Providers } from "../tools/auth/auth.ts";
@@ -84,6 +84,7 @@ import { dropCollectionIndexes, syncRecordTableSchema, syncRecordTableSchemaSync
 import { validateCollection, validateCollectionSync } from "./collection_validate.ts";
 import { GenerateDefaultRandomId, type PostValidator, type PreValidator } from "./db.ts";
 import { DefaultDBConnect } from "./db_connect.ts";
+import { contextDBBuilder } from "./db_context_builder.ts";
 import { baseImmediateLockRetry, baseLockRetry, baseLockRetrySync, defaultMaxLockRetries } from "./db_retry.ts";
 import { TableColumns, TableInfo, TableIndexes } from "./db_table.ts";
 import {
@@ -293,6 +294,97 @@ function getPreparedRecordWriteStmt(db: DbxDatabase, key: string, createSql: () 
 
 // BaseApp implements core.App and defines the base PocketBase app structure.
 export class BaseApp implements App {
+  #ctx: unknown = baseAppContext;
+  #contextDatabases = new Map<DbxDatabase, DbxDatabase>();
+  // Keep the hooks together to make app shallow copying lighter.
+  #hooks = {
+    onBootstrap: new Hook<BootstrapEvent>(),
+    onBootstrapClear: new Hook<BootstrapEvent>(),
+    onServe: new Hook<ServeEvent>(),
+    onTerminate: new Hook<TerminateEvent>(),
+    onCollectionsListRequest: new Hook<CollectionsListRequestEvent>(),
+    onCollectionViewRequest: new Hook<CollectionRequestEvent>(),
+    onCollectionCreateRequest: new Hook<CollectionRequestEvent>(),
+    onCollectionUpdateRequest: new Hook<CollectionRequestEvent>(),
+    onCollectionDeleteRequest: new Hook<CollectionRequestEvent>(),
+    onCollectionsImportRequest: new Hook<CollectionsImportRequestEvent>(),
+    onBatchRequest: new Hook<BatchRequestEvent>(),
+    onRealtimeConnectRequest: new Hook<RealtimeConnectRequestEvent>(),
+    onRealtimeMessageSend: new Hook<RealtimeMessageEvent>(),
+    onRealtimeSubscribeRequest: new Hook<RealtimeSubscribeRequestEvent>(),
+    onModelCreate: new Hook<ModelEvent>(),
+    onModelCreateExecute: new Hook<ModelEvent>(),
+    onModelAfterCreateSuccess: new Hook<ModelEvent>(),
+    onModelAfterCreateError: new Hook<ModelErrorEvent>(),
+    onModelUpdate: new Hook<ModelEvent>(),
+    onModelUpdateExecute: new Hook<ModelEvent>(),
+    onModelAfterUpdateSuccess: new Hook<ModelEvent>(),
+    onModelAfterUpdateError: new Hook<ModelErrorEvent>(),
+    onModelValidate: new Hook<ModelEvent>(),
+    onModelDelete: new Hook<ModelEvent>(),
+    onModelDeleteExecute: new Hook<ModelEvent>(),
+    onModelAfterDeleteSuccess: new Hook<ModelEvent>(),
+    onModelAfterDeleteError: new Hook<ModelErrorEvent>(),
+    onRecordValidate: new Hook<RecordEvent>(),
+    onRecordCreate: new Hook<RecordEvent>(),
+    onRecordCreateExecute: new Hook<RecordEvent>(),
+    onRecordAfterCreateSuccess: new Hook<RecordEvent>(),
+    onRecordAfterCreateError: new Hook<RecordErrorEvent>(),
+    onRecordUpdate: new Hook<RecordEvent>(),
+    onRecordUpdateExecute: new Hook<RecordEvent>(),
+    onRecordAfterUpdateSuccess: new Hook<RecordEvent>(),
+    onRecordAfterUpdateError: new Hook<RecordErrorEvent>(),
+    onRecordDelete: new Hook<RecordEvent>(),
+    onRecordDeleteExecute: new Hook<RecordEvent>(),
+    onRecordAfterDeleteSuccess: new Hook<RecordEvent>(),
+    onRecordAfterDeleteError: new Hook<RecordErrorEvent>(),
+    onRecordEnrich: new Hook<RecordEnrichEvent>(),
+    onRecordAuthWithPasswordRequest: new Hook<RecordAuthWithPasswordRequestEvent>(),
+    onRecordAuthWithOAuth2Request: new Hook<RecordAuthWithOAuth2RequestEvent>(),
+    onRecordAuthWithOTPRequest: new Hook<RecordAuthWithOTPRequestEvent>(),
+    onRecordAuthRequest: new Hook<RecordAuthRequestEvent>(),
+    onRecordAuthRefreshRequest: new Hook<RecordAuthRefreshRequestEvent>(),
+    onRecordCreateOTPRequest: new Hook<RecordCreateOTPRequestEvent>(),
+    onRecordRequestPasswordResetRequest: new Hook<RecordRequestPasswordResetRequestEvent>(),
+    onRecordConfirmPasswordResetRequest: new Hook<RecordConfirmPasswordResetRequestEvent>(),
+    onRecordRequestVerificationRequest: new Hook<RecordRequestVerificationRequestEvent>(),
+    onRecordConfirmVerificationRequest: new Hook<RecordConfirmVerificationRequestEvent>(),
+    onRecordRequestEmailChangeRequest: new Hook<RecordRequestEmailChangeRequestEvent>(),
+    onRecordConfirmEmailChangeRequest: new Hook<RecordConfirmEmailChangeRequestEvent>(),
+    onRecordsListRequest: new Hook<RecordsListRequestEvent>(),
+    onRecordViewRequest: new Hook<RecordRequestEvent>(),
+    onRecordCreateRequest: new Hook<RecordRequestEvent>(),
+    onRecordUpdateRequest: new Hook<RecordRequestEvent>(),
+    onRecordDeleteRequest: new Hook<RecordRequestEvent>(),
+    onSettingsListRequest: new Hook<SettingsListRequestEvent>(),
+    onSettingsUpdateRequest: new Hook<SettingsUpdateRequestEvent>(),
+    onSettingsReload: new Hook<SettingsReloadEvent>(),
+    onBackupCreate: new Hook<BackupEvent>(),
+    onBackupRestore: new Hook<BackupEvent>(),
+    onFileDownloadRequest: new Hook<FileDownloadRequestEvent>(),
+    onFileTokenRequest: new Hook<FileTokenRequestEvent>(),
+    onMailerSend: new Hook<MailerEvent>(),
+    onMailerRecordAuthAlertSend: new Hook<MailerRecordEvent>(),
+    onMailerRecordPasswordResetSend: new Hook<MailerRecordEvent>(),
+    onMailerRecordVerificationSend: new Hook<MailerRecordEvent>(),
+    onMailerRecordEmailChangeSend: new Hook<MailerRecordEvent>(),
+    onMailerRecordOTPSend: new Hook<MailerRecordEvent>(),
+    onFilesystemNewWriter: new Hook<FilesystemNewWriterEvent>(),
+    onFilesystemDelete: new Hook<FilesystemDeleteEvent>(),
+    onCollectionValidate: new Hook<CollectionEvent>(),
+    onCollectionCreate: new Hook<CollectionEvent>(),
+    onCollectionCreateExecute: new Hook<CollectionEvent>(),
+    onCollectionAfterCreateSuccess: new Hook<CollectionEvent>(),
+    onCollectionAfterCreateError: new Hook<CollectionErrorEvent>(),
+    onCollectionUpdate: new Hook<CollectionEvent>(),
+    onCollectionUpdateExecute: new Hook<CollectionEvent>(),
+    onCollectionAfterUpdateSuccess: new Hook<CollectionEvent>(),
+    onCollectionAfterUpdateError: new Hook<CollectionErrorEvent>(),
+    onCollectionDelete: new Hook<CollectionEvent>(),
+    onCollectionDeleteExecute: new Hook<CollectionEvent>(),
+    onCollectionAfterDeleteSuccess: new Hook<CollectionEvent>(),
+    onCollectionAfterDeleteError: new Hook<CollectionErrorEvent>(),
+  };
   #dataDir: string;
   #encryptionEnv: string;
   #settings: Settings;
@@ -311,105 +403,19 @@ export class BaseApp implements App {
   #logWriter: LogWriter | null = null;
   #hooksEnabled = false;
   // app event hooks
-  #onBootstrap!: Hook<BootstrapEvent>;
-  #onBootstrapClear!: Hook<BootstrapEvent>;
-  #onServe!: Hook<ServeEvent>;
-  #onTerminate!: Hook<TerminateEvent>;
   // collection API event hooks
-  #onCollectionsListRequest!: Hook<CollectionsListRequestEvent>;
-  #onCollectionViewRequest!: Hook<CollectionRequestEvent>;
-  #onCollectionCreateRequest!: Hook<CollectionRequestEvent>;
-  #onCollectionUpdateRequest!: Hook<CollectionRequestEvent>;
-  #onCollectionDeleteRequest!: Hook<CollectionRequestEvent>;
-  #onCollectionsImportRequest!: Hook<CollectionsImportRequestEvent>;
   // batch API event hooks
-  #onBatchRequest!: Hook<BatchRequestEvent>;
   // realtime API event hooks
-  #onRealtimeConnectRequest!: Hook<RealtimeConnectRequestEvent>;
-  #onRealtimeMessageSend!: Hook<RealtimeMessageEvent>;
-  #onRealtimeSubscribeRequest!: Hook<RealtimeSubscribeRequestEvent>;
   // db model hooks
-  #onModelCreate!: Hook<ModelEvent>;
-  #onModelCreateExecute!: Hook<ModelEvent>;
-  #onModelAfterCreateSuccess!: Hook<ModelEvent>;
-  #onModelAfterCreateError!: Hook<ModelErrorEvent>;
-  #onModelUpdate!: Hook<ModelEvent>;
-  #onModelUpdateExecute!: Hook<ModelEvent>;
-  #onModelAfterUpdateSuccess!: Hook<ModelEvent>;
-  #onModelAfterUpdateError!: Hook<ModelErrorEvent>;
-  #onModelValidate!: Hook<ModelEvent>;
-  #onModelDelete!: Hook<ModelEvent>;
-  #onModelDeleteExecute!: Hook<ModelEvent>;
-  #onModelAfterDeleteSuccess!: Hook<ModelEvent>;
-  #onModelAfterDeleteError!: Hook<ModelErrorEvent>;
   // db record hooks
-  #onRecordValidate!: Hook<RecordEvent>;
-  #onRecordCreate!: Hook<RecordEvent>;
-  #onRecordCreateExecute!: Hook<RecordEvent>;
-  #onRecordAfterCreateSuccess!: Hook<RecordEvent>;
-  #onRecordAfterCreateError!: Hook<RecordErrorEvent>;
-  #onRecordUpdate!: Hook<RecordEvent>;
-  #onRecordUpdateExecute!: Hook<RecordEvent>;
-  #onRecordAfterUpdateSuccess!: Hook<RecordEvent>;
-  #onRecordAfterUpdateError!: Hook<RecordErrorEvent>;
-  #onRecordDelete!: Hook<RecordEvent>;
-  #onRecordDeleteExecute!: Hook<RecordEvent>;
-  #onRecordAfterDeleteSuccess!: Hook<RecordEvent>;
-  #onRecordAfterDeleteError!: Hook<RecordErrorEvent>;
-  #onRecordEnrich!: Hook<RecordEnrichEvent>;
   // record auth API event hooks
-  #onRecordAuthWithPasswordRequest!: Hook<RecordAuthWithPasswordRequestEvent>;
-  #onRecordAuthWithOAuth2Request!: Hook<RecordAuthWithOAuth2RequestEvent>;
-  #onRecordAuthWithOTPRequest!: Hook<RecordAuthWithOTPRequestEvent>;
-  #onRecordAuthRequest!: Hook<RecordAuthRequestEvent>;
-  #onRecordAuthRefreshRequest!: Hook<RecordAuthRefreshRequestEvent>;
-  #onRecordCreateOTPRequest!: Hook<RecordCreateOTPRequestEvent>;
-  #onRecordRequestPasswordResetRequest!: Hook<RecordRequestPasswordResetRequestEvent>;
-  #onRecordConfirmPasswordResetRequest!: Hook<RecordConfirmPasswordResetRequestEvent>;
-  #onRecordRequestVerificationRequest!: Hook<RecordRequestVerificationRequestEvent>;
-  #onRecordConfirmVerificationRequest!: Hook<RecordConfirmVerificationRequestEvent>;
-  #onRecordRequestEmailChangeRequest!: Hook<RecordRequestEmailChangeRequestEvent>;
-  #onRecordConfirmEmailChangeRequest!: Hook<RecordConfirmEmailChangeRequestEvent>;
   // record crud API event hooks
-  #onRecordsListRequest!: Hook<RecordsListRequestEvent>;
-  #onRecordViewRequest!: Hook<RecordRequestEvent>;
-  #onRecordCreateRequest!: Hook<RecordRequestEvent>;
-  #onRecordUpdateRequest!: Hook<RecordRequestEvent>;
-  #onRecordDeleteRequest!: Hook<RecordRequestEvent>;
   // settings event hooks
-  #onSettingsListRequest!: Hook<SettingsListRequestEvent>;
-  #onSettingsUpdateRequest!: Hook<SettingsUpdateRequestEvent>;
-  #onSettingsReload!: Hook<SettingsReloadEvent>;
   // app event hooks
-  #onBackupCreate!: Hook<BackupEvent>;
-  #onBackupRestore!: Hook<BackupEvent>;
   // file api event hooks
-  #onFileDownloadRequest!: Hook<FileDownloadRequestEvent>;
-  #onFileTokenRequest!: Hook<FileTokenRequestEvent>;
   // mailer event hooks
-  #onMailerSend!: Hook<MailerEvent>;
-  #onMailerRecordAuthAlertSend!: Hook<MailerRecordEvent>;
-  #onMailerRecordPasswordResetSend!: Hook<MailerRecordEvent>;
-  #onMailerRecordVerificationSend!: Hook<MailerRecordEvent>;
-  #onMailerRecordEmailChangeSend!: Hook<MailerRecordEvent>;
-  #onMailerRecordOTPSend!: Hook<MailerRecordEvent>;
   // Internal filesystem hooks are intentionally not part of the public hook API.
-  #onFilesystemNewWriter!: Hook<FilesystemNewWriterEvent>;
-  #onFilesystemDelete!: Hook<FilesystemDeleteEvent>;
   // db collection hooks
-  #onCollectionValidate!: Hook<CollectionEvent>;
-  #onCollectionCreate!: Hook<CollectionEvent>;
-  #onCollectionCreateExecute!: Hook<CollectionEvent>;
-  #onCollectionAfterCreateSuccess!: Hook<CollectionEvent>;
-  #onCollectionAfterCreateError!: Hook<CollectionErrorEvent>;
-  #onCollectionUpdate!: Hook<CollectionEvent>;
-  #onCollectionUpdateExecute!: Hook<CollectionEvent>;
-  #onCollectionAfterUpdateSuccess!: Hook<CollectionEvent>;
-  #onCollectionAfterUpdateError!: Hook<CollectionErrorEvent>;
-  #onCollectionDelete!: Hook<CollectionEvent>;
-  #onCollectionDeleteExecute!: Hook<CollectionEvent>;
-  #onCollectionAfterDeleteSuccess!: Hook<CollectionEvent>;
-  #onCollectionAfterDeleteError!: Hook<CollectionErrorEvent>;
 
   declare cron: BaseApp["Cron"];
   declare isDev: BaseApp["IsDev"];
@@ -435,30 +441,17 @@ export class BaseApp implements App {
   declare restartAsync: NonNullable<BaseApp["RestartAsync"]>;
   declare save: BaseApp["Save"];
   declare saveNoValidate: BaseApp["SaveNoValidate"];
-  declare saveWithContext: BaseApp["SaveWithContext"];
-  declare saveNoValidateWithContext: BaseApp["SaveNoValidateWithContext"];
   declare saveSync: BaseApp["SaveSync"];
   declare saveNoValidateSync: BaseApp["SaveNoValidateSync"];
-  declare saveWithContextSync: BaseApp["SaveWithContextSync"];
-  declare saveNoValidateWithContextSync: BaseApp["SaveNoValidateWithContextSync"];
   declare auxSave: BaseApp["AuxSave"];
   declare auxSaveNoValidate: BaseApp["AuxSaveNoValidate"];
-  declare auxSaveWithContext: BaseApp["AuxSaveWithContext"];
-  declare auxSaveNoValidateWithContext: BaseApp["AuxSaveNoValidateWithContext"];
   declare auxSaveSync: BaseApp["AuxSaveSync"];
   declare auxSaveNoValidateSync: BaseApp["AuxSaveNoValidateSync"];
-  declare auxSaveWithContextSync: BaseApp["AuxSaveWithContextSync"];
-  declare auxSaveNoValidateWithContextSync: BaseApp["AuxSaveNoValidateWithContextSync"];
   declare delete: BaseApp["Delete"];
-  declare deleteWithContext: BaseApp["DeleteWithContext"];
   declare deleteSync: BaseApp["DeleteSync"];
-  declare deleteWithContextSync: BaseApp["DeleteWithContextSync"];
   declare auxDelete: BaseApp["AuxDelete"];
-  declare auxDeleteWithContext: BaseApp["AuxDeleteWithContext"];
   declare auxDeleteSync: BaseApp["AuxDeleteSync"];
-  declare auxDeleteWithContextSync: BaseApp["AuxDeleteWithContextSync"];
   declare validate: BaseApp["Validate"];
-  declare validateWithContext: BaseApp["ValidateWithContext"];
   declare validateSync: BaseApp["ValidateSync"];
   declare runInTransaction: BaseApp["RunInTransaction"];
   declare runInTransactionSync: BaseApp["RunInTransactionSync"];
@@ -552,92 +545,93 @@ export class BaseApp implements App {
   // resetHooks initializes all app hook handlers.
   private resetHooks(): void {
     this.#hooksEnabled = false;
-    this.#onBootstrap = new Hook();
-    this.#onBootstrapClear = new Hook();
-    this.#onServe = new Hook();
-    this.#onTerminate = new Hook();
-    this.#onCollectionsListRequest = new Hook();
-    this.#onCollectionViewRequest = new Hook();
-    this.#onCollectionCreateRequest = new Hook();
-    this.#onCollectionUpdateRequest = new Hook();
-    this.#onCollectionDeleteRequest = new Hook();
-    this.#onCollectionsImportRequest = new Hook();
-    this.#onBatchRequest = new Hook();
-    this.#onRealtimeConnectRequest = new Hook();
-    this.#onRealtimeMessageSend = new Hook();
-    this.#onRealtimeSubscribeRequest = new Hook();
-    this.#onModelCreate = new Hook();
-    this.#onModelCreateExecute = new Hook();
-    this.#onModelAfterCreateSuccess = new Hook();
-    this.#onModelAfterCreateError = new Hook();
-    this.#onModelUpdate = new Hook();
-    this.#onModelUpdateExecute = new Hook();
-    this.#onModelAfterUpdateSuccess = new Hook();
-    this.#onModelAfterUpdateError = new Hook();
-    this.#onModelValidate = new Hook();
-    this.#onModelDelete = new Hook();
-    this.#onModelDeleteExecute = new Hook();
-    this.#onModelAfterDeleteSuccess = new Hook();
-    this.#onModelAfterDeleteError = new Hook();
-    this.#onRecordValidate = new Hook();
-    this.#onRecordCreate = new Hook();
-    this.#onRecordCreateExecute = new Hook();
-    this.#onRecordAfterCreateSuccess = new Hook();
-    this.#onRecordAfterCreateError = new Hook();
-    this.#onRecordUpdate = new Hook();
-    this.#onRecordUpdateExecute = new Hook();
-    this.#onRecordAfterUpdateSuccess = new Hook();
-    this.#onRecordAfterUpdateError = new Hook();
-    this.#onRecordDelete = new Hook();
-    this.#onRecordDeleteExecute = new Hook();
-    this.#onRecordAfterDeleteSuccess = new Hook();
-    this.#onRecordAfterDeleteError = new Hook();
-    this.#onRecordEnrich = new Hook();
-    this.#onRecordAuthWithPasswordRequest = new Hook();
-    this.#onRecordAuthWithOAuth2Request = new Hook();
-    this.#onRecordAuthWithOTPRequest = new Hook();
-    this.#onRecordAuthRequest = new Hook();
-    this.#onRecordAuthRefreshRequest = new Hook();
-    this.#onRecordCreateOTPRequest = new Hook();
-    this.#onRecordRequestPasswordResetRequest = new Hook();
-    this.#onRecordConfirmPasswordResetRequest = new Hook();
-    this.#onRecordRequestVerificationRequest = new Hook();
-    this.#onRecordConfirmVerificationRequest = new Hook();
-    this.#onRecordRequestEmailChangeRequest = new Hook();
-    this.#onRecordConfirmEmailChangeRequest = new Hook();
-    this.#onRecordsListRequest = new Hook();
-    this.#onRecordViewRequest = new Hook();
-    this.#onRecordCreateRequest = new Hook();
-    this.#onRecordUpdateRequest = new Hook();
-    this.#onRecordDeleteRequest = new Hook();
-    this.#onSettingsListRequest = new Hook();
-    this.#onSettingsUpdateRequest = new Hook();
-    this.#onSettingsReload = new Hook();
-    this.#onBackupCreate = new Hook();
-    this.#onBackupRestore = new Hook();
-    this.#onFileDownloadRequest = new Hook();
-    this.#onFileTokenRequest = new Hook();
-    this.#onMailerSend = new Hook();
-    this.#onMailerRecordAuthAlertSend = new Hook();
-    this.#onMailerRecordPasswordResetSend = new Hook();
-    this.#onMailerRecordVerificationSend = new Hook();
-    this.#onMailerRecordEmailChangeSend = new Hook();
-    this.#onMailerRecordOTPSend = new Hook();
-    this.#onFilesystemNewWriter = new Hook();
-    this.#onFilesystemDelete = new Hook();
-    this.#onCollectionValidate = new Hook();
-    this.#onCollectionCreate = new Hook();
-    this.#onCollectionCreateExecute = new Hook();
-    this.#onCollectionAfterCreateSuccess = new Hook();
-    this.#onCollectionAfterCreateError = new Hook();
-    this.#onCollectionUpdate = new Hook();
-    this.#onCollectionUpdateExecute = new Hook();
-    this.#onCollectionAfterUpdateSuccess = new Hook();
-    this.#onCollectionAfterUpdateError = new Hook();
-    this.#onCollectionDelete = new Hook();
-    this.#onCollectionDeleteExecute = new Hook();
-    this.#onCollectionAfterDeleteSuccess = new Hook();
-    this.#onCollectionAfterDeleteError = new Hook();
+    this.#hooks = { ...this.#hooks };
+    this.#hooks.onBootstrap = new Hook();
+    this.#hooks.onBootstrapClear = new Hook();
+    this.#hooks.onServe = new Hook();
+    this.#hooks.onTerminate = new Hook();
+    this.#hooks.onCollectionsListRequest = new Hook();
+    this.#hooks.onCollectionViewRequest = new Hook();
+    this.#hooks.onCollectionCreateRequest = new Hook();
+    this.#hooks.onCollectionUpdateRequest = new Hook();
+    this.#hooks.onCollectionDeleteRequest = new Hook();
+    this.#hooks.onCollectionsImportRequest = new Hook();
+    this.#hooks.onBatchRequest = new Hook();
+    this.#hooks.onRealtimeConnectRequest = new Hook();
+    this.#hooks.onRealtimeMessageSend = new Hook();
+    this.#hooks.onRealtimeSubscribeRequest = new Hook();
+    this.#hooks.onModelCreate = new Hook();
+    this.#hooks.onModelCreateExecute = new Hook();
+    this.#hooks.onModelAfterCreateSuccess = new Hook();
+    this.#hooks.onModelAfterCreateError = new Hook();
+    this.#hooks.onModelUpdate = new Hook();
+    this.#hooks.onModelUpdateExecute = new Hook();
+    this.#hooks.onModelAfterUpdateSuccess = new Hook();
+    this.#hooks.onModelAfterUpdateError = new Hook();
+    this.#hooks.onModelValidate = new Hook();
+    this.#hooks.onModelDelete = new Hook();
+    this.#hooks.onModelDeleteExecute = new Hook();
+    this.#hooks.onModelAfterDeleteSuccess = new Hook();
+    this.#hooks.onModelAfterDeleteError = new Hook();
+    this.#hooks.onRecordValidate = new Hook();
+    this.#hooks.onRecordCreate = new Hook();
+    this.#hooks.onRecordCreateExecute = new Hook();
+    this.#hooks.onRecordAfterCreateSuccess = new Hook();
+    this.#hooks.onRecordAfterCreateError = new Hook();
+    this.#hooks.onRecordUpdate = new Hook();
+    this.#hooks.onRecordUpdateExecute = new Hook();
+    this.#hooks.onRecordAfterUpdateSuccess = new Hook();
+    this.#hooks.onRecordAfterUpdateError = new Hook();
+    this.#hooks.onRecordDelete = new Hook();
+    this.#hooks.onRecordDeleteExecute = new Hook();
+    this.#hooks.onRecordAfterDeleteSuccess = new Hook();
+    this.#hooks.onRecordAfterDeleteError = new Hook();
+    this.#hooks.onRecordEnrich = new Hook();
+    this.#hooks.onRecordAuthWithPasswordRequest = new Hook();
+    this.#hooks.onRecordAuthWithOAuth2Request = new Hook();
+    this.#hooks.onRecordAuthWithOTPRequest = new Hook();
+    this.#hooks.onRecordAuthRequest = new Hook();
+    this.#hooks.onRecordAuthRefreshRequest = new Hook();
+    this.#hooks.onRecordCreateOTPRequest = new Hook();
+    this.#hooks.onRecordRequestPasswordResetRequest = new Hook();
+    this.#hooks.onRecordConfirmPasswordResetRequest = new Hook();
+    this.#hooks.onRecordRequestVerificationRequest = new Hook();
+    this.#hooks.onRecordConfirmVerificationRequest = new Hook();
+    this.#hooks.onRecordRequestEmailChangeRequest = new Hook();
+    this.#hooks.onRecordConfirmEmailChangeRequest = new Hook();
+    this.#hooks.onRecordsListRequest = new Hook();
+    this.#hooks.onRecordViewRequest = new Hook();
+    this.#hooks.onRecordCreateRequest = new Hook();
+    this.#hooks.onRecordUpdateRequest = new Hook();
+    this.#hooks.onRecordDeleteRequest = new Hook();
+    this.#hooks.onSettingsListRequest = new Hook();
+    this.#hooks.onSettingsUpdateRequest = new Hook();
+    this.#hooks.onSettingsReload = new Hook();
+    this.#hooks.onBackupCreate = new Hook();
+    this.#hooks.onBackupRestore = new Hook();
+    this.#hooks.onFileDownloadRequest = new Hook();
+    this.#hooks.onFileTokenRequest = new Hook();
+    this.#hooks.onMailerSend = new Hook();
+    this.#hooks.onMailerRecordAuthAlertSend = new Hook();
+    this.#hooks.onMailerRecordPasswordResetSend = new Hook();
+    this.#hooks.onMailerRecordVerificationSend = new Hook();
+    this.#hooks.onMailerRecordEmailChangeSend = new Hook();
+    this.#hooks.onMailerRecordOTPSend = new Hook();
+    this.#hooks.onFilesystemNewWriter = new Hook();
+    this.#hooks.onFilesystemDelete = new Hook();
+    this.#hooks.onCollectionValidate = new Hook();
+    this.#hooks.onCollectionCreate = new Hook();
+    this.#hooks.onCollectionCreateExecute = new Hook();
+    this.#hooks.onCollectionAfterCreateSuccess = new Hook();
+    this.#hooks.onCollectionAfterCreateError = new Hook();
+    this.#hooks.onCollectionUpdate = new Hook();
+    this.#hooks.onCollectionUpdateExecute = new Hook();
+    this.#hooks.onCollectionAfterUpdateSuccess = new Hook();
+    this.#hooks.onCollectionAfterUpdateError = new Hook();
+    this.#hooks.onCollectionDelete = new Hook();
+    this.#hooks.onCollectionDeleteExecute = new Hook();
+    this.#hooks.onCollectionAfterDeleteSuccess = new Hook();
+    this.#hooks.onCollectionAfterDeleteError = new Hook();
   }
 
   dataDir(): string {
@@ -714,219 +708,219 @@ export class BaseApp implements App {
   }
 
   OnBootstrapClear(): Hook<BootstrapEvent> {
-    return this.#onBootstrapClear;
+    return this.#hooks.onBootstrapClear;
   }
 
   OnBootstrap(): Hook<BootstrapEvent> {
-    return this.#onBootstrap;
+    return this.#hooks.onBootstrap;
   }
 
   OnServe(): Hook<ServeEvent> {
-    return this.#onServe;
+    return this.#hooks.onServe;
   }
 
   OnTerminate(): Hook<TerminateEvent> {
-    return this.#onTerminate;
+    return this.#hooks.onTerminate;
   }
 
   OnCollectionsListRequest(): Hook<CollectionsListRequestEvent> {
-    return this.#onCollectionsListRequest;
+    return this.#hooks.onCollectionsListRequest;
   }
 
   OnCollectionViewRequest(): Hook<CollectionRequestEvent> {
-    return this.#onCollectionViewRequest;
+    return this.#hooks.onCollectionViewRequest;
   }
 
   OnCollectionCreateRequest(): Hook<CollectionRequestEvent> {
-    return this.#onCollectionCreateRequest;
+    return this.#hooks.onCollectionCreateRequest;
   }
 
   OnCollectionUpdateRequest(): Hook<CollectionRequestEvent> {
-    return this.#onCollectionUpdateRequest;
+    return this.#hooks.onCollectionUpdateRequest;
   }
 
   OnCollectionDeleteRequest(): Hook<CollectionRequestEvent> {
-    return this.#onCollectionDeleteRequest;
+    return this.#hooks.onCollectionDeleteRequest;
   }
 
   OnCollectionsImportRequest(): Hook<CollectionsImportRequestEvent> {
-    return this.#onCollectionsImportRequest;
+    return this.#hooks.onCollectionsImportRequest;
   }
 
   OnBatchRequest(): Hook<BatchRequestEvent> {
-    return this.#onBatchRequest;
+    return this.#hooks.onBatchRequest;
   }
 
   OnRealtimeConnectRequest(): Hook<RealtimeConnectRequestEvent> {
-    return this.#onRealtimeConnectRequest;
+    return this.#hooks.onRealtimeConnectRequest;
   }
 
   OnRealtimeMessageSend(): Hook<RealtimeMessageEvent> {
-    return this.#onRealtimeMessageSend;
+    return this.#hooks.onRealtimeMessageSend;
   }
 
   OnRealtimeSubscribeRequest(): Hook<RealtimeSubscribeRequestEvent> {
-    return this.#onRealtimeSubscribeRequest;
+    return this.#hooks.onRealtimeSubscribeRequest;
   }
 
   OnSettingsListRequest(): Hook<SettingsListRequestEvent> {
-    return this.#onSettingsListRequest;
+    return this.#hooks.onSettingsListRequest;
   }
 
   OnSettingsUpdateRequest(): Hook<SettingsUpdateRequestEvent> {
-    return this.#onSettingsUpdateRequest;
+    return this.#hooks.onSettingsUpdateRequest;
   }
 
   OnModelCreate(tags: string[] = []): ReturnType<typeof NewTaggedHook<ModelEvent>> {
-    return NewTaggedHook(this.#onModelCreate, ...tags);
+    return NewTaggedHook(this.#hooks.onModelCreate, ...tags);
   }
 
   OnModelCreateExecute(tags: string[] = []): ReturnType<typeof NewTaggedHook<ModelEvent>> {
-    return NewTaggedHook(this.#onModelCreateExecute, ...tags);
+    return NewTaggedHook(this.#hooks.onModelCreateExecute, ...tags);
   }
 
   OnModelAfterCreateSuccess(tags: string[] = []): ReturnType<typeof NewTaggedHook<ModelEvent>> {
-    return NewTaggedHook(this.#onModelAfterCreateSuccess, ...tags);
+    return NewTaggedHook(this.#hooks.onModelAfterCreateSuccess, ...tags);
   }
 
   OnModelAfterCreateError(tags: string[] = []): ReturnType<typeof NewTaggedHook<ModelErrorEvent>> {
-    return NewTaggedHook(this.#onModelAfterCreateError, ...tags);
+    return NewTaggedHook(this.#hooks.onModelAfterCreateError, ...tags);
   }
 
   OnModelUpdate(tags: string[] = []): ReturnType<typeof NewTaggedHook<ModelEvent>> {
-    return NewTaggedHook(this.#onModelUpdate, ...tags);
+    return NewTaggedHook(this.#hooks.onModelUpdate, ...tags);
   }
 
   OnModelUpdateExecute(tags: string[] = []): ReturnType<typeof NewTaggedHook<ModelEvent>> {
-    return NewTaggedHook(this.#onModelUpdateExecute, ...tags);
+    return NewTaggedHook(this.#hooks.onModelUpdateExecute, ...tags);
   }
 
   OnModelAfterUpdateSuccess(tags: string[] = []): ReturnType<typeof NewTaggedHook<ModelEvent>> {
-    return NewTaggedHook(this.#onModelAfterUpdateSuccess, ...tags);
+    return NewTaggedHook(this.#hooks.onModelAfterUpdateSuccess, ...tags);
   }
 
   OnModelAfterUpdateError(tags: string[] = []): ReturnType<typeof NewTaggedHook<ModelErrorEvent>> {
-    return NewTaggedHook(this.#onModelAfterUpdateError, ...tags);
+    return NewTaggedHook(this.#hooks.onModelAfterUpdateError, ...tags);
   }
 
   OnModelValidate(tags: string[] = []): ReturnType<typeof NewTaggedHook<ModelEvent>> {
-    return NewTaggedHook(this.#onModelValidate, ...tags);
+    return NewTaggedHook(this.#hooks.onModelValidate, ...tags);
   }
 
   OnModelDelete(tags: string[] = []): ReturnType<typeof NewTaggedHook<ModelEvent>> {
-    return NewTaggedHook(this.#onModelDelete, ...tags);
+    return NewTaggedHook(this.#hooks.onModelDelete, ...tags);
   }
 
   OnModelDeleteExecute(tags: string[] = []): ReturnType<typeof NewTaggedHook<ModelEvent>> {
-    return NewTaggedHook(this.#onModelDeleteExecute, ...tags);
+    return NewTaggedHook(this.#hooks.onModelDeleteExecute, ...tags);
   }
 
   OnModelAfterDeleteSuccess(tags: string[] = []): ReturnType<typeof NewTaggedHook<ModelEvent>> {
-    return NewTaggedHook(this.#onModelAfterDeleteSuccess, ...tags);
+    return NewTaggedHook(this.#hooks.onModelAfterDeleteSuccess, ...tags);
   }
 
   OnModelAfterDeleteError(tags: string[] = []): ReturnType<typeof NewTaggedHook<ModelErrorEvent>> {
-    return NewTaggedHook(this.#onModelAfterDeleteError, ...tags);
+    return NewTaggedHook(this.#hooks.onModelAfterDeleteError, ...tags);
   }
 
   OnRecordValidate(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordEvent>> {
-    return NewTaggedHook(this.#onRecordValidate, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordValidate, ...tags);
   }
 
   OnRecordCreate(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordEvent>> {
-    return NewTaggedHook(this.#onRecordCreate, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordCreate, ...tags);
   }
 
   OnRecordCreateExecute(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordEvent>> {
-    return NewTaggedHook(this.#onRecordCreateExecute, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordCreateExecute, ...tags);
   }
 
   OnRecordAfterCreateSuccess(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordEvent>> {
-    return NewTaggedHook(this.#onRecordAfterCreateSuccess, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordAfterCreateSuccess, ...tags);
   }
 
   OnRecordAfterCreateError(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordErrorEvent>> {
-    return NewTaggedHook(this.#onRecordAfterCreateError, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordAfterCreateError, ...tags);
   }
 
   OnRecordUpdate(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordEvent>> {
-    return NewTaggedHook(this.#onRecordUpdate, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordUpdate, ...tags);
   }
 
   OnRecordUpdateExecute(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordEvent>> {
-    return NewTaggedHook(this.#onRecordUpdateExecute, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordUpdateExecute, ...tags);
   }
 
   OnRecordAfterUpdateSuccess(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordEvent>> {
-    return NewTaggedHook(this.#onRecordAfterUpdateSuccess, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordAfterUpdateSuccess, ...tags);
   }
 
   OnRecordAfterUpdateError(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordErrorEvent>> {
-    return NewTaggedHook(this.#onRecordAfterUpdateError, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordAfterUpdateError, ...tags);
   }
 
   OnRecordDelete(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordEvent>> {
-    return NewTaggedHook(this.#onRecordDelete, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordDelete, ...tags);
   }
 
   OnRecordDeleteExecute(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordEvent>> {
-    return NewTaggedHook(this.#onRecordDeleteExecute, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordDeleteExecute, ...tags);
   }
 
   OnRecordAfterDeleteSuccess(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordEvent>> {
-    return NewTaggedHook(this.#onRecordAfterDeleteSuccess, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordAfterDeleteSuccess, ...tags);
   }
 
   OnRecordAfterDeleteError(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordErrorEvent>> {
-    return NewTaggedHook(this.#onRecordAfterDeleteError, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordAfterDeleteError, ...tags);
   }
 
   OnRecordEnrich(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordEnrichEvent>> {
-    return NewTaggedHook(this.#onRecordEnrich, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordEnrich, ...tags);
   }
 
   OnRecordAuthWithPasswordRequest(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordAuthWithPasswordRequestEvent>> {
-    return NewTaggedHook(this.#onRecordAuthWithPasswordRequest, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordAuthWithPasswordRequest, ...tags);
   }
 
   OnRecordAuthWithOAuth2Request(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordAuthWithOAuth2RequestEvent>> {
-    return NewTaggedHook(this.#onRecordAuthWithOAuth2Request, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordAuthWithOAuth2Request, ...tags);
   }
 
   OnRecordAuthWithOTPRequest(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordAuthWithOTPRequestEvent>> {
-    return NewTaggedHook(this.#onRecordAuthWithOTPRequest, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordAuthWithOTPRequest, ...tags);
   }
 
   OnRecordsListRequest(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordsListRequestEvent>> {
-    return NewTaggedHook(this.#onRecordsListRequest, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordsListRequest, ...tags);
   }
 
   OnRecordViewRequest(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordRequestEvent>> {
-    return NewTaggedHook(this.#onRecordViewRequest, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordViewRequest, ...tags);
   }
 
   OnRecordCreateRequest(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordRequestEvent>> {
-    return NewTaggedHook(this.#onRecordCreateRequest, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordCreateRequest, ...tags);
   }
 
   OnRecordUpdateRequest(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordRequestEvent>> {
-    return NewTaggedHook(this.#onRecordUpdateRequest, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordUpdateRequest, ...tags);
   }
 
   OnRecordDeleteRequest(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordRequestEvent>> {
-    return NewTaggedHook(this.#onRecordDeleteRequest, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordDeleteRequest, ...tags);
   }
 
   OnRecordAuthRequest(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordAuthRequestEvent>> {
-    return NewTaggedHook(this.#onRecordAuthRequest, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordAuthRequest, ...tags);
   }
 
   OnRecordAuthRefreshRequest(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordAuthRefreshRequestEvent>> {
-    return NewTaggedHook(this.#onRecordAuthRefreshRequest, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordAuthRefreshRequest, ...tags);
   }
 
   OnRecordCreateOTPRequest(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordCreateOTPRequestEvent>> {
-    return NewTaggedHook(this.#onRecordCreateOTPRequest, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordCreateOTPRequest, ...tags);
   }
 
   OnRecordRequestOTPRequest(tags: string[] = []): ReturnType<typeof NewTaggedHook<RecordCreateOTPRequestEvent>> {
@@ -936,133 +930,133 @@ export class BaseApp implements App {
   OnRecordRequestPasswordResetRequest(
     tags: string[] = [],
   ): ReturnType<typeof NewTaggedHook<RecordRequestPasswordResetRequestEvent>> {
-    return NewTaggedHook(this.#onRecordRequestPasswordResetRequest, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordRequestPasswordResetRequest, ...tags);
   }
 
   OnRecordConfirmPasswordResetRequest(
     tags: string[] = [],
   ): ReturnType<typeof NewTaggedHook<RecordConfirmPasswordResetRequestEvent>> {
-    return NewTaggedHook(this.#onRecordConfirmPasswordResetRequest, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordConfirmPasswordResetRequest, ...tags);
   }
 
   OnRecordRequestVerificationRequest(
     tags: string[] = [],
   ): ReturnType<typeof NewTaggedHook<RecordRequestVerificationRequestEvent>> {
-    return NewTaggedHook(this.#onRecordRequestVerificationRequest, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordRequestVerificationRequest, ...tags);
   }
 
   OnRecordConfirmVerificationRequest(
     tags: string[] = [],
   ): ReturnType<typeof NewTaggedHook<RecordConfirmVerificationRequestEvent>> {
-    return NewTaggedHook(this.#onRecordConfirmVerificationRequest, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordConfirmVerificationRequest, ...tags);
   }
 
   OnRecordRequestEmailChangeRequest(
     tags: string[] = [],
   ): ReturnType<typeof NewTaggedHook<RecordRequestEmailChangeRequestEvent>> {
-    return NewTaggedHook(this.#onRecordRequestEmailChangeRequest, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordRequestEmailChangeRequest, ...tags);
   }
 
   OnRecordConfirmEmailChangeRequest(
     tags: string[] = [],
   ): ReturnType<typeof NewTaggedHook<RecordConfirmEmailChangeRequestEvent>> {
-    return NewTaggedHook(this.#onRecordConfirmEmailChangeRequest, ...tags);
+    return NewTaggedHook(this.#hooks.onRecordConfirmEmailChangeRequest, ...tags);
   }
 
   OnSettingsReload(): Hook<SettingsReloadEvent> {
-    return this.#onSettingsReload;
+    return this.#hooks.onSettingsReload;
   }
 
   OnBackupCreate(): Hook<BackupEvent> {
-    return this.#onBackupCreate;
+    return this.#hooks.onBackupCreate;
   }
 
   OnBackupRestore(): Hook<BackupEvent> {
-    return this.#onBackupRestore;
+    return this.#hooks.onBackupRestore;
   }
 
   OnFileDownloadRequest(tags: string[] = []): ReturnType<typeof NewTaggedHook<FileDownloadRequestEvent>> {
-    return NewTaggedHook(this.#onFileDownloadRequest, ...tags);
+    return NewTaggedHook(this.#hooks.onFileDownloadRequest, ...tags);
   }
 
   OnFileTokenRequest(tags: string[] = []): ReturnType<typeof NewTaggedHook<FileTokenRequestEvent>> {
-    return NewTaggedHook(this.#onFileTokenRequest, ...tags);
+    return NewTaggedHook(this.#hooks.onFileTokenRequest, ...tags);
   }
 
   OnMailerSend(): Hook<MailerEvent> {
-    return this.#onMailerSend;
+    return this.#hooks.onMailerSend;
   }
 
   OnMailerRecordAuthAlertSend(tags: string[] = []): ReturnType<typeof NewTaggedHook<MailerRecordEvent>> {
-    return NewTaggedHook(this.#onMailerRecordAuthAlertSend, ...tags);
+    return NewTaggedHook(this.#hooks.onMailerRecordAuthAlertSend, ...tags);
   }
 
   OnMailerRecordPasswordResetSend(tags: string[] = []): ReturnType<typeof NewTaggedHook<MailerRecordEvent>> {
-    return NewTaggedHook(this.#onMailerRecordPasswordResetSend, ...tags);
+    return NewTaggedHook(this.#hooks.onMailerRecordPasswordResetSend, ...tags);
   }
 
   OnMailerRecordVerificationSend(tags: string[] = []): ReturnType<typeof NewTaggedHook<MailerRecordEvent>> {
-    return NewTaggedHook(this.#onMailerRecordVerificationSend, ...tags);
+    return NewTaggedHook(this.#hooks.onMailerRecordVerificationSend, ...tags);
   }
 
   OnMailerRecordEmailChangeSend(tags: string[] = []): ReturnType<typeof NewTaggedHook<MailerRecordEvent>> {
-    return NewTaggedHook(this.#onMailerRecordEmailChangeSend, ...tags);
+    return NewTaggedHook(this.#hooks.onMailerRecordEmailChangeSend, ...tags);
   }
 
   OnMailerRecordOTPSend(tags: string[] = []): ReturnType<typeof NewTaggedHook<MailerRecordEvent>> {
-    return NewTaggedHook(this.#onMailerRecordOTPSend, ...tags);
+    return NewTaggedHook(this.#hooks.onMailerRecordOTPSend, ...tags);
   }
 
   OnCollectionValidate(tags: string[] = []): ReturnType<typeof NewTaggedHook<CollectionEvent>> {
-    return NewTaggedHook(this.#onCollectionValidate, ...tags);
+    return NewTaggedHook(this.#hooks.onCollectionValidate, ...tags);
   }
 
   OnCollectionCreate(tags: string[] = []): ReturnType<typeof NewTaggedHook<CollectionEvent>> {
-    return NewTaggedHook(this.#onCollectionCreate, ...tags);
+    return NewTaggedHook(this.#hooks.onCollectionCreate, ...tags);
   }
 
   OnCollectionCreateExecute(tags: string[] = []): ReturnType<typeof NewTaggedHook<CollectionEvent>> {
-    return NewTaggedHook(this.#onCollectionCreateExecute, ...tags);
+    return NewTaggedHook(this.#hooks.onCollectionCreateExecute, ...tags);
   }
 
   OnCollectionAfterCreateSuccess(tags: string[] = []): ReturnType<typeof NewTaggedHook<CollectionEvent>> {
-    return NewTaggedHook(this.#onCollectionAfterCreateSuccess, ...tags);
+    return NewTaggedHook(this.#hooks.onCollectionAfterCreateSuccess, ...tags);
   }
 
   OnCollectionAfterCreateError(tags: string[] = []): ReturnType<typeof NewTaggedHook<CollectionErrorEvent>> {
-    return NewTaggedHook(this.#onCollectionAfterCreateError, ...tags);
+    return NewTaggedHook(this.#hooks.onCollectionAfterCreateError, ...tags);
   }
 
   OnCollectionUpdate(tags: string[] = []): ReturnType<typeof NewTaggedHook<CollectionEvent>> {
-    return NewTaggedHook(this.#onCollectionUpdate, ...tags);
+    return NewTaggedHook(this.#hooks.onCollectionUpdate, ...tags);
   }
 
   OnCollectionUpdateExecute(tags: string[] = []): ReturnType<typeof NewTaggedHook<CollectionEvent>> {
-    return NewTaggedHook(this.#onCollectionUpdateExecute, ...tags);
+    return NewTaggedHook(this.#hooks.onCollectionUpdateExecute, ...tags);
   }
 
   OnCollectionAfterUpdateSuccess(tags: string[] = []): ReturnType<typeof NewTaggedHook<CollectionEvent>> {
-    return NewTaggedHook(this.#onCollectionAfterUpdateSuccess, ...tags);
+    return NewTaggedHook(this.#hooks.onCollectionAfterUpdateSuccess, ...tags);
   }
 
   OnCollectionAfterUpdateError(tags: string[] = []): ReturnType<typeof NewTaggedHook<CollectionErrorEvent>> {
-    return NewTaggedHook(this.#onCollectionAfterUpdateError, ...tags);
+    return NewTaggedHook(this.#hooks.onCollectionAfterUpdateError, ...tags);
   }
 
   OnCollectionDelete(tags: string[] = []): ReturnType<typeof NewTaggedHook<CollectionEvent>> {
-    return NewTaggedHook(this.#onCollectionDelete, ...tags);
+    return NewTaggedHook(this.#hooks.onCollectionDelete, ...tags);
   }
 
   OnCollectionDeleteExecute(tags: string[] = []): ReturnType<typeof NewTaggedHook<CollectionEvent>> {
-    return NewTaggedHook(this.#onCollectionDeleteExecute, ...tags);
+    return NewTaggedHook(this.#hooks.onCollectionDeleteExecute, ...tags);
   }
 
   OnCollectionAfterDeleteSuccess(tags: string[] = []): ReturnType<typeof NewTaggedHook<CollectionEvent>> {
-    return NewTaggedHook(this.#onCollectionAfterDeleteSuccess, ...tags);
+    return NewTaggedHook(this.#hooks.onCollectionAfterDeleteSuccess, ...tags);
   }
 
   OnCollectionAfterDeleteError(tags: string[] = []): ReturnType<typeof NewTaggedHook<CollectionErrorEvent>> {
-    return NewTaggedHook(this.#onCollectionAfterDeleteError, ...tags);
+    return NewTaggedHook(this.#hooks.onCollectionAfterDeleteError, ...tags);
   }
 
   onBootstrapClear() {
@@ -1766,7 +1760,41 @@ export class BaseApp implements App {
     clone.#transactionDbs = this.#transactionDbs;
     clone.#databaseContext = this.#databaseContext;
     clone.#logger = this.#logger;
+    clone.#ctx = this.#ctx;
+    clone.#logWriter = this.#logWriter;
+    clone.#hooks = this.#hooks;
+    clone.#hooksEnabled = this.#hooksEnabled;
     return clone;
+  }
+
+  // Context returns the context associated with the current app instance.
+  Context(): unknown {
+    return this.#ctx;
+  }
+  context(): unknown {
+    return this.Context();
+  }
+
+  // WithContext creates a new shallow copy of the current app with its context set to the given one.
+  // The context groups the execution duration of queries, transactions and other app operations.
+  // All queries from the new instance use this context; a context without a deadline has no limits.
+  WithContext(ctx: unknown): App {
+    const clone = this.cloneWithSharedState();
+    clone.#ctx = ctx;
+    return clone;
+  }
+  withContext(ctx: unknown): App {
+    return this.WithContext(ctx);
+  }
+
+  private contextDatabase(db: DbxDatabase): DbxDatabase {
+    if (this.#ctx === baseAppContext || !db) return db;
+    let wrapped = this.#contextDatabases.get(db);
+    if (!wrapped) {
+      wrapped = contextDBBuilder(db, this.#ctx);
+      this.#contextDatabases.set(db, wrapped);
+    }
+    return wrapped;
   }
 
   UnsafeWithoutHooks(): App {
@@ -1792,7 +1820,7 @@ export class BaseApp implements App {
 
   db(): Database {
     const context = this.#databaseContext.getStore();
-    return context?.activeDb ?? context?.mainTxDb ?? this.#db!;
+    return this.contextDatabase(context?.activeDb ?? context?.mainTxDb ?? this.#db!);
   }
 
   ConcurrentDB(): Database {
@@ -1805,7 +1833,7 @@ export class BaseApp implements App {
 
   NonconcurrentDB(): Database {
     const context = this.#databaseContext.getStore();
-    return context?.mainTxDb ?? this.transactionDb("main");
+    return this.contextDatabase(context?.mainTxDb ?? this.transactionDb("main"));
   }
 
   nonconcurrentDB(): Database {
@@ -1821,7 +1849,7 @@ export class BaseApp implements App {
   }
 
   auxDb(): Database {
-    return this.#databaseContext.getStore()?.auxTxDb ?? this.#auxDb!;
+    return this.contextDatabase(this.#databaseContext.getStore()?.auxTxDb ?? this.#auxDb!);
   }
 
   AuxConcurrentDB(): Database {
@@ -1834,7 +1862,7 @@ export class BaseApp implements App {
 
   AuxNonconcurrentDB(): Database {
     const context = this.#databaseContext.getStore();
-    return context?.auxTxDb ?? this.transactionDb("auxiliary");
+    return this.contextDatabase(context?.auxTxDb ?? this.transactionDb("auxiliary"));
   }
 
   auxNonconcurrentDB(): Database {
@@ -2559,32 +2587,35 @@ export class BaseApp implements App {
   }
 
   onFilesystemNewWriter(): Hook<FilesystemNewWriterEvent> {
-    return this.#onFilesystemNewWriter;
+    return this.#hooks.onFilesystemNewWriter;
   }
 
   onFilesystemDelete(): Hook<FilesystemDeleteEvent> {
-    return this.#onFilesystemDelete;
+    return this.#hooks.onFilesystemDelete;
   }
 
   private attachFilesystemHooks(fsys: System): System {
+    fsys.SetContext(this.Context());
     const clustered = clusterEnabled();
-    if (clustered || this.#onFilesystemDelete.Length() > 0) {
+    if (clustered || this.#hooks.onFilesystemDelete.Length() > 0) {
       fsys.OnDelete().BindFunc(async (originalEvent) => {
         if (clustered && this.store().has(StoreKeyActiveBackup)) {
           const { notifyClusterBackupFileMutation } = await import("../internal/cluster/worker.ts");
           await notifyClusterBackupFileMutation("backup.file-delete", originalEvent.FileKey);
         }
-        return this.#onFilesystemDelete.Trigger(new FilesystemDeleteEvent(this, originalEvent), () => originalEvent.Next());
+        return this.#hooks.onFilesystemDelete.Trigger(new FilesystemDeleteEvent(this, originalEvent), () =>
+          originalEvent.Next(),
+        );
       });
     }
 
-    if (clustered || this.#onFilesystemNewWriter.Length() > 0) {
+    if (clustered || this.#hooks.onFilesystemNewWriter.Length() > 0) {
       fsys.OnNewWriter().BindFunc(async (originalEvent) => {
         if (clustered && this.store().has(StoreKeyActiveBackup)) {
           const { notifyClusterBackupFileMutation } = await import("../internal/cluster/worker.ts");
           await notifyClusterBackupFileMutation("backup.file-write", originalEvent.FileKey);
         }
-        return this.#onFilesystemNewWriter.Trigger(new FilesystemNewWriterEvent(this, originalEvent), () =>
+        return this.#hooks.onFilesystemNewWriter.Trigger(new FilesystemNewWriterEvent(this, originalEvent), () =>
           originalEvent.Next(),
         );
       });
@@ -2594,28 +2625,34 @@ export class BaseApp implements App {
   }
 
   NewBackupsFilesystem() {
+    let fsys: System;
     if (this.#settings.backups.s3.enabled) {
       const s3 = this.#settings.backups.s3;
       if (!s3.bucket || !s3.region || !s3.endpoint || !s3.accessKey || !s3.secret) {
         throw new Error("missing or invalid s3 config");
       }
-      return NewS3(s3.bucket, s3.region, s3.endpoint, s3.accessKey, s3.secret, s3.forcePathStyle);
+      fsys = NewS3(s3.bucket, s3.region, s3.endpoint, s3.accessKey, s3.secret, s3.forcePathStyle);
+    } else {
+      fsys = NewLocal(join(this.#dataDir, LocalBackupsDirName));
     }
-
-    return NewLocal(join(this.#dataDir, LocalBackupsDirName));
+    fsys.SetContext(this.Context());
+    return fsys;
   }
 
   // NewBackupsFilesystemAsync is a PocketBun-only async alternative to NewBackupsFilesystem().
   async NewBackupsFilesystemAsync() {
+    let fsys: System;
     if (this.#settings.backups.s3.enabled) {
       const s3 = this.#settings.backups.s3;
       if (!s3.bucket || !s3.region || !s3.endpoint || !s3.accessKey || !s3.secret) {
         throw new Error("missing or invalid s3 config");
       }
-      return NewS3(s3.bucket, s3.region, s3.endpoint, s3.accessKey, s3.secret, s3.forcePathStyle);
+      fsys = NewS3(s3.bucket, s3.region, s3.endpoint, s3.accessKey, s3.secret, s3.forcePathStyle);
+    } else {
+      fsys = await NewLocalAsync(join(this.#dataDir, LocalBackupsDirName));
     }
-
-    return NewLocalAsync(join(this.#dataDir, LocalBackupsDirName));
+    fsys.SetContext(this.Context());
+    return fsys;
   }
 
   // CreateBackup creates a new backup of the current app pb_data directory.
@@ -2635,8 +2672,8 @@ export class BaseApp implements App {
   // take care manually to backup those since they are not part of the pb_data.
   //
   // Backups can be stored on S3 if it is configured in app.Settings().Backups.
-  async CreateBackup(ctx: unknown, name: string): Promise<Error | null> {
-    return CreateBackupHelper(this, ctx, name);
+  async CreateBackup(name: string): Promise<Error | null> {
+    return CreateBackupHelper(this, name);
   }
 
   // RestoreBackup restores the backup with the specified name and restarts
@@ -2671,8 +2708,8 @@ export class BaseApp implements App {
   // Note that if your pb_data has custom network mounts as subdirectories, then
   // it is possible the restore to fail during the `os.Rename` operations
   // (see https://github.com/pocketbase/pocketbase/issues/4647).
-  async RestoreBackup(ctx: unknown, name: string): Promise<Error | null> {
-    return RestoreBackupHelper(this, ctx, name);
+  async RestoreBackup(name: string): Promise<Error | null> {
+    return RestoreBackupHelper(this, name);
   }
 
   // Restart restarts (aka. replaces) the current running application process.
@@ -2823,28 +2860,12 @@ export class BaseApp implements App {
     return this.saveModel(model, false);
   }
 
-  async SaveWithContext(_ctx: unknown, model: Model): Promise<Error | null> {
-    return this.saveModel(model, true);
-  }
-
-  async SaveNoValidateWithContext(_ctx: unknown, model: Model): Promise<Error | null> {
-    return this.saveModel(model, false);
-  }
-
   // PocketBun keeps async Save for runtime flexibility; SaveSync preserves JSVM sync semantics.
   SaveSync(model: Model): Error | null {
     return this.saveModelSync(model, true);
   }
 
   SaveNoValidateSync(model: Model): Error | null {
-    return this.saveModelSync(model, false);
-  }
-
-  SaveWithContextSync(_ctx: unknown, model: Model): Error | null {
-    return this.saveModelSync(model, true);
-  }
-
-  SaveNoValidateWithContextSync(_ctx: unknown, model: Model): Error | null {
     return this.saveModelSync(model, false);
   }
 
@@ -2868,27 +2889,11 @@ export class BaseApp implements App {
     return this.withDatabase(this.auxDb() as DbxDatabase, () => this.saveModel(model, false));
   }
 
-  async AuxSaveWithContext(_ctx: unknown, model: Model): Promise<Error | null> {
-    return this.withDatabase(this.auxDb() as DbxDatabase, () => this.saveModel(model, true));
-  }
-
-  async AuxSaveNoValidateWithContext(_ctx: unknown, model: Model): Promise<Error | null> {
-    return this.withDatabase(this.auxDb() as DbxDatabase, () => this.saveModel(model, false));
-  }
-
   AuxSaveSync(model: Model): Error | null {
     return this.withDatabaseSync(this.auxDb() as DbxDatabase, () => this.saveModelSync(model, true));
   }
 
   AuxSaveNoValidateSync(model: Model): Error | null {
-    return this.withDatabaseSync(this.auxDb() as DbxDatabase, () => this.saveModelSync(model, false));
-  }
-
-  AuxSaveWithContextSync(_ctx: unknown, model: Model): Error | null {
-    return this.withDatabaseSync(this.auxDb() as DbxDatabase, () => this.saveModelSync(model, true));
-  }
-
-  AuxSaveNoValidateWithContextSync(_ctx: unknown, model: Model): Error | null {
     return this.withDatabaseSync(this.auxDb() as DbxDatabase, () => this.saveModelSync(model, false));
   }
 
@@ -2900,14 +2905,14 @@ export class BaseApp implements App {
     if (!this.#hooksEnabled) {
       return actionFunc();
     }
-    return record.callFieldInterceptors(null, this, action, actionFunc);
+    return record.callFieldInterceptors(this, action, actionFunc);
   }
 
   private runRecordInterceptorsSync(record: RecordModel, action: string, actionFunc: () => Error | null): Error | null {
     if (!this.#hooksEnabled) {
       return actionFunc();
     }
-    return record.callFieldInterceptorsSync(null, this, action, actionFunc);
+    return record.callFieldInterceptorsSync(this, action, actionFunc);
   }
 
   private async saveModel(model: Model, runValidation: boolean): Promise<Error | null> {
@@ -2920,14 +2925,14 @@ export class BaseApp implements App {
       const executeAction = record.IsNew() ? InterceptorActionCreateExecute : InterceptorActionUpdateExecute;
       const afterSuccess = isNew ? InterceptorActionAfterCreate : InterceptorActionAfterUpdate;
       const afterError = isNew ? InterceptorActionAfterCreateError : InterceptorActionAfterUpdateError;
-      const modelHook = isNew ? this.#onModelCreate : this.#onModelUpdate;
-      const modelExecuteHook = isNew ? this.#onModelCreateExecute : this.#onModelUpdateExecute;
-      const modelAfterSuccessHook = isNew ? this.#onModelAfterCreateSuccess : this.#onModelAfterUpdateSuccess;
-      const modelAfterErrorHook = isNew ? this.#onModelAfterCreateError : this.#onModelAfterUpdateError;
-      const recordHook = isNew ? this.#onRecordCreate : this.#onRecordUpdate;
-      const recordExecuteHook = isNew ? this.#onRecordCreateExecute : this.#onRecordUpdateExecute;
-      const recordAfterSuccessHook = isNew ? this.#onRecordAfterCreateSuccess : this.#onRecordAfterUpdateSuccess;
-      const recordAfterErrorHook = isNew ? this.#onRecordAfterCreateError : this.#onRecordAfterUpdateError;
+      const modelHook = isNew ? this.#hooks.onModelCreate : this.#hooks.onModelUpdate;
+      const modelExecuteHook = isNew ? this.#hooks.onModelCreateExecute : this.#hooks.onModelUpdateExecute;
+      const modelAfterSuccessHook = isNew ? this.#hooks.onModelAfterCreateSuccess : this.#hooks.onModelAfterUpdateSuccess;
+      const modelAfterErrorHook = isNew ? this.#hooks.onModelAfterCreateError : this.#hooks.onModelAfterUpdateError;
+      const recordHook = isNew ? this.#hooks.onRecordCreate : this.#hooks.onRecordUpdate;
+      const recordExecuteHook = isNew ? this.#hooks.onRecordCreateExecute : this.#hooks.onRecordUpdateExecute;
+      const recordAfterSuccessHook = isNew ? this.#hooks.onRecordAfterCreateSuccess : this.#hooks.onRecordAfterUpdateSuccess;
+      const recordAfterErrorHook = isNew ? this.#hooks.onRecordAfterCreateError : this.#hooks.onRecordAfterUpdateError;
       const recordTags = record.HookTags();
       const skipModelHook = modelHook.HasOnlyHandlerId(systemHookIdRecord) && !recordHook.CanTriggerOn(recordTags);
       const skipModelExecuteHook =
@@ -2937,20 +2942,20 @@ export class BaseApp implements App {
       const skipModelAfterErrorHook =
         modelAfterErrorHook.HasOnlyHandlerId(systemHookIdRecord) && !recordAfterErrorHook.CanTriggerOn(recordTags);
       const runPersist = async (): Promise<Error | null> =>
-        this.runRecordInterceptors(record, executeAction, () => {
+        (modelEvent.App as BaseApp).runRecordInterceptors(record, executeAction, () => {
           if (this.#hooksEnabled) {
-            const execErr = this.onRecordSaveExecute(record);
+            const execErr = (modelEvent.App as BaseApp).onRecordSaveExecute(record);
             if (execErr) {
               return execErr;
             }
           }
-          return this.persistRecord(record);
+          return (modelEvent.App as BaseApp).persistRecord(record);
         });
 
       const runValidatedExecute = async (): Promise<Error | null> =>
-        this.runRecordInterceptors(record, action, async () => {
+        (modelEvent.App as BaseApp).runRecordInterceptors(record, action, async () => {
           if (runValidation) {
-            const validateErr = await this.Validate(eventModel);
+            const validateErr = await (modelEvent.App as BaseApp).Validate(eventModel);
             if (validateErr) {
               return validateErr;
             }
@@ -2969,42 +2974,42 @@ export class BaseApp implements App {
 
       if (saveErr) {
         if (skipModelAfterErrorHook) {
-          const afterErr = await this.runRecordInterceptors(record, afterError, () => saveErr);
+          const afterErr = await (modelEvent.App as BaseApp).runRecordInterceptors(record, afterError, () => saveErr);
           return afterErr ?? saveErr;
         }
 
         const errorEvent = new ModelErrorEvent(modelEvent, saveErr);
         const afterErr = (await modelAfterErrorHook.Trigger(errorEvent, async () =>
-          this.runRecordInterceptors(record, afterError, () => errorEvent.Error),
+          (modelEvent.App as BaseApp).runRecordInterceptors(record, afterError, () => errorEvent.Error),
         )) as Error | null;
         return afterErr ?? errorEvent.Error;
       }
 
-      if (this.TxInfo()) {
-        this.TxInfo()!.OnComplete(async (txErr) => {
+      if ((modelEvent.App as BaseApp).TxInfo()) {
+        (modelEvent.App as BaseApp).TxInfo()!.OnComplete(async (txErr) => {
           if (txErr) {
             if (action === InterceptorActionCreate) {
               record.markNew(true);
             }
             if (skipModelAfterErrorHook) {
-              const result = await this.runRecordInterceptors(record, afterError, () => txErr);
+              const result = await (modelEvent.App as BaseApp).runRecordInterceptors(record, afterError, () => txErr);
               return result ?? null;
             }
 
             const errorEvent = new ModelErrorEvent(modelEvent, txErr);
             const result = (await modelAfterErrorHook.Trigger(errorEvent, async () =>
-              this.runRecordInterceptors(record, afterError, () => errorEvent.Error),
+              (modelEvent.App as BaseApp).runRecordInterceptors(record, afterError, () => errorEvent.Error),
             )) as Error | null;
             return result ?? null;
           }
 
           if (skipModelAfterSuccessHook) {
-            const result = await this.runRecordInterceptors(record, afterSuccess, () => null);
+            const result = await (modelEvent.App as BaseApp).runRecordInterceptors(record, afterSuccess, () => null);
             return result ?? null;
           }
 
           const result = (await modelAfterSuccessHook.Trigger(modelEvent, async () =>
-            this.runRecordInterceptors(record, afterSuccess, () => null),
+            (modelEvent.App as BaseApp).runRecordInterceptors(record, afterSuccess, () => null),
           )) as Error | null;
           return result ?? null;
         });
@@ -3012,9 +3017,9 @@ export class BaseApp implements App {
       }
 
       const afterErr = skipModelAfterSuccessHook
-        ? await this.runRecordInterceptors(record, afterSuccess, () => null)
+        ? await (modelEvent.App as BaseApp).runRecordInterceptors(record, afterSuccess, () => null)
         : ((await modelAfterSuccessHook.Trigger(modelEvent, async () =>
-            this.runRecordInterceptors(record, afterSuccess, () => null),
+            (modelEvent.App as BaseApp).runRecordInterceptors(record, afterSuccess, () => null),
           )) as Error | null);
       return afterErr ?? null;
     }
@@ -3024,51 +3029,52 @@ export class BaseApp implements App {
       const modelEvent = new ModelEvent(this, model, isNew ? ModelEventTypeCreate : ModelEventTypeUpdate);
       const runValidatedExecute = async (): Promise<Error | null> => {
         if (runValidation) {
-          const validateErr = await this.Validate(model);
+          const validateErr = await (modelEvent.App as BaseApp).Validate(model);
           if (validateErr) {
             return validateErr;
           }
         }
 
-        return (await (isNew ? this.OnModelCreateExecute() : this.OnModelUpdateExecute()).Trigger(modelEvent, () =>
-          this.saveSettings(model),
-        )) as Error | null;
+        return (await (
+          isNew ? (modelEvent.App as BaseApp).OnModelCreateExecute() : (modelEvent.App as BaseApp).OnModelUpdateExecute()
+        ).Trigger(modelEvent, () => (modelEvent.App as BaseApp).saveSettings(model))) as Error | null;
       };
 
-      const saveErr = (await (isNew ? this.OnModelCreate() : this.OnModelUpdate()).Trigger(
-        modelEvent,
-        runValidatedExecute,
-      )) as Error | null;
+      const saveErr = (await (
+        isNew ? (modelEvent.App as BaseApp).OnModelCreate() : (modelEvent.App as BaseApp).OnModelUpdate()
+      ).Trigger(modelEvent, runValidatedExecute)) as Error | null;
       if (saveErr) {
         const errorEvent = new ModelErrorEvent(modelEvent, saveErr);
-        const afterErr = (await (isNew ? this.OnModelAfterCreateError() : this.OnModelAfterUpdateError()).Trigger(
-          errorEvent,
-          () => errorEvent.Error,
-        )) as Error | null;
+        const afterErr = (await (
+          isNew ? (modelEvent.App as BaseApp).OnModelAfterCreateError() : (modelEvent.App as BaseApp).OnModelAfterUpdateError()
+        ).Trigger(errorEvent, () => errorEvent.Error)) as Error | null;
         return afterErr ?? errorEvent.Error;
       }
-      if (this.TxInfo()) {
-        this.TxInfo()!.OnComplete(async (txErr) => {
+      if ((modelEvent.App as BaseApp).TxInfo()) {
+        (modelEvent.App as BaseApp).TxInfo()!.OnComplete(async (txErr) => {
           if (txErr) {
             const errorEvent = new ModelErrorEvent(modelEvent, txErr);
-            const result = (await (isNew ? this.OnModelAfterCreateError() : this.OnModelAfterUpdateError()).Trigger(
-              errorEvent,
-              () => errorEvent.Error,
-            )) as Error | null;
+            const result = (await (
+              isNew
+                ? (modelEvent.App as BaseApp).OnModelAfterCreateError()
+                : (modelEvent.App as BaseApp).OnModelAfterUpdateError()
+            ).Trigger(errorEvent, () => errorEvent.Error)) as Error | null;
             return result ?? null;
           }
-          const result = (await (isNew ? this.OnModelAfterCreateSuccess() : this.OnModelAfterUpdateSuccess()).Trigger(
-            modelEvent,
-            () => null,
-          )) as Error | null;
+          const result = (await (
+            isNew
+              ? (modelEvent.App as BaseApp).OnModelAfterCreateSuccess()
+              : (modelEvent.App as BaseApp).OnModelAfterUpdateSuccess()
+          ).Trigger(modelEvent, () => null)) as Error | null;
           return result ?? null;
         });
         return null;
       }
-      const afterErr = (await (isNew ? this.OnModelAfterCreateSuccess() : this.OnModelAfterUpdateSuccess()).Trigger(
-        modelEvent,
-        () => null,
-      )) as Error | null;
+      const afterErr = (await (
+        isNew
+          ? (modelEvent.App as BaseApp).OnModelAfterCreateSuccess()
+          : (modelEvent.App as BaseApp).OnModelAfterUpdateSuccess()
+      ).Trigger(modelEvent, () => null)) as Error | null;
       return afterErr ?? null;
     }
 
@@ -3079,51 +3085,50 @@ export class BaseApp implements App {
     const isNew = model.isNew();
     const modelEvent = new ModelEvent(this, model, isNew ? ModelEventTypeCreate : ModelEventTypeUpdate);
     const runValidatedExecute = async (): Promise<Error | null> => {
-      this.prepareCollectionForSave(model);
+      (modelEvent.App as BaseApp).prepareCollectionForSave(model);
       if (runValidation) {
-        const validateErr = await this.Validate(model);
+        const validateErr = await (modelEvent.App as BaseApp).Validate(model);
         if (validateErr) {
           return validateErr;
         }
       }
-      return (await (isNew ? this.OnModelCreateExecute() : this.OnModelUpdateExecute()).Trigger(modelEvent, async () =>
-        this.saveCollection(model, false, true),
-      )) as Error | null;
+      return (await (
+        isNew ? (modelEvent.App as BaseApp).OnModelCreateExecute() : (modelEvent.App as BaseApp).OnModelUpdateExecute()
+      ).Trigger(modelEvent, async () => (modelEvent.App as BaseApp).saveCollection(model, false, true))) as Error | null;
     };
-    const saveErr = (await (isNew ? this.OnModelCreate() : this.OnModelUpdate()).Trigger(
-      modelEvent,
-      runValidatedExecute,
-    )) as Error | null;
+    const saveErr = (await (
+      isNew ? (modelEvent.App as BaseApp).OnModelCreate() : (modelEvent.App as BaseApp).OnModelUpdate()
+    ).Trigger(modelEvent, runValidatedExecute)) as Error | null;
     if (saveErr) {
       const errorEvent = new ModelErrorEvent(modelEvent, saveErr);
-      const afterErr = (await (isNew ? this.OnModelAfterCreateError() : this.OnModelAfterUpdateError()).Trigger(
-        errorEvent,
-        () => errorEvent.Error,
-      )) as Error | null;
+      const afterErr = (await (
+        isNew ? (modelEvent.App as BaseApp).OnModelAfterCreateError() : (modelEvent.App as BaseApp).OnModelAfterUpdateError()
+      ).Trigger(errorEvent, () => errorEvent.Error)) as Error | null;
       return afterErr ?? errorEvent.Error;
     }
-    if (this.TxInfo()) {
-      this.TxInfo()!.OnComplete(async (txErr) => {
+    if ((modelEvent.App as BaseApp).TxInfo()) {
+      (modelEvent.App as BaseApp).TxInfo()!.OnComplete(async (txErr) => {
         if (txErr) {
           const errorEvent = new ModelErrorEvent(modelEvent, txErr);
-          const result = (await (isNew ? this.OnModelAfterCreateError() : this.OnModelAfterUpdateError()).Trigger(
-            errorEvent,
-            () => errorEvent.Error,
-          )) as Error | null;
+          const result = (await (
+            isNew
+              ? (modelEvent.App as BaseApp).OnModelAfterCreateError()
+              : (modelEvent.App as BaseApp).OnModelAfterUpdateError()
+          ).Trigger(errorEvent, () => errorEvent.Error)) as Error | null;
           return result ?? null;
         }
-        const result = (await (isNew ? this.OnModelAfterCreateSuccess() : this.OnModelAfterUpdateSuccess()).Trigger(
-          modelEvent,
-          () => null,
-        )) as Error | null;
+        const result = (await (
+          isNew
+            ? (modelEvent.App as BaseApp).OnModelAfterCreateSuccess()
+            : (modelEvent.App as BaseApp).OnModelAfterUpdateSuccess()
+        ).Trigger(modelEvent, () => null)) as Error | null;
         return result ?? null;
       });
       return null;
     }
-    const afterErr = (await (isNew ? this.OnModelAfterCreateSuccess() : this.OnModelAfterUpdateSuccess()).Trigger(
-      modelEvent,
-      () => null,
-    )) as Error | null;
+    const afterErr = (await (
+      isNew ? (modelEvent.App as BaseApp).OnModelAfterCreateSuccess() : (modelEvent.App as BaseApp).OnModelAfterUpdateSuccess()
+    ).Trigger(modelEvent, () => null)) as Error | null;
     return afterErr ?? null;
   }
 
@@ -3137,14 +3142,14 @@ export class BaseApp implements App {
       const executeAction = isNew ? InterceptorActionCreateExecute : InterceptorActionUpdateExecute;
       const afterSuccess = isNew ? InterceptorActionAfterCreate : InterceptorActionAfterUpdate;
       const afterError = isNew ? InterceptorActionAfterCreateError : InterceptorActionAfterUpdateError;
-      const modelHook = isNew ? this.#onModelCreate : this.#onModelUpdate;
-      const modelExecuteHook = isNew ? this.#onModelCreateExecute : this.#onModelUpdateExecute;
-      const modelAfterSuccessHook = isNew ? this.#onModelAfterCreateSuccess : this.#onModelAfterUpdateSuccess;
-      const modelAfterErrorHook = isNew ? this.#onModelAfterCreateError : this.#onModelAfterUpdateError;
-      const recordHook = isNew ? this.#onRecordCreate : this.#onRecordUpdate;
-      const recordExecuteHook = isNew ? this.#onRecordCreateExecute : this.#onRecordUpdateExecute;
-      const recordAfterSuccessHook = isNew ? this.#onRecordAfterCreateSuccess : this.#onRecordAfterUpdateSuccess;
-      const recordAfterErrorHook = isNew ? this.#onRecordAfterCreateError : this.#onRecordAfterUpdateError;
+      const modelHook = isNew ? this.#hooks.onModelCreate : this.#hooks.onModelUpdate;
+      const modelExecuteHook = isNew ? this.#hooks.onModelCreateExecute : this.#hooks.onModelUpdateExecute;
+      const modelAfterSuccessHook = isNew ? this.#hooks.onModelAfterCreateSuccess : this.#hooks.onModelAfterUpdateSuccess;
+      const modelAfterErrorHook = isNew ? this.#hooks.onModelAfterCreateError : this.#hooks.onModelAfterUpdateError;
+      const recordHook = isNew ? this.#hooks.onRecordCreate : this.#hooks.onRecordUpdate;
+      const recordExecuteHook = isNew ? this.#hooks.onRecordCreateExecute : this.#hooks.onRecordUpdateExecute;
+      const recordAfterSuccessHook = isNew ? this.#hooks.onRecordAfterCreateSuccess : this.#hooks.onRecordAfterUpdateSuccess;
+      const recordAfterErrorHook = isNew ? this.#hooks.onRecordAfterCreateError : this.#hooks.onRecordAfterUpdateError;
       const recordTags = record.HookTags();
       const skipModelHook = modelHook.HasOnlyHandlerId(systemHookIdRecord) && !recordHook.CanTriggerOn(recordTags);
       const skipModelExecuteHook =
@@ -3155,20 +3160,20 @@ export class BaseApp implements App {
         modelAfterErrorHook.HasOnlyHandlerId(systemHookIdRecord) && !recordAfterErrorHook.CanTriggerOn(recordTags);
 
       const runPersist = (): Error | null =>
-        this.runRecordInterceptorsSync(record, executeAction, () => {
+        (modelEvent.App as BaseApp).runRecordInterceptorsSync(record, executeAction, () => {
           if (this.#hooksEnabled) {
-            const execErr = this.onRecordSaveExecute(record);
+            const execErr = (modelEvent.App as BaseApp).onRecordSaveExecute(record);
             if (execErr) {
               return execErr;
             }
           }
-          return this.persistRecordSync(record);
+          return (modelEvent.App as BaseApp).persistRecordSync(record);
         });
 
       const runValidatedExecute = (): Error | null =>
-        this.runRecordInterceptorsSync(record, action, () => {
+        (modelEvent.App as BaseApp).runRecordInterceptorsSync(record, action, () => {
           if (runValidation) {
-            const validateErr = this.ValidateSync(eventModel);
+            const validateErr = (modelEvent.App as BaseApp).ValidateSync(eventModel);
             if (validateErr) {
               return validateErr;
             }
@@ -3188,38 +3193,38 @@ export class BaseApp implements App {
 
       if (saveErr) {
         if (skipModelAfterErrorHook) {
-          const afterErr = this.runRecordInterceptorsSync(record, afterError, () => saveErr);
+          const afterErr = (modelEvent.App as BaseApp).runRecordInterceptorsSync(record, afterError, () => saveErr);
           return afterErr ?? saveErr;
         }
 
         const errorEvent = new ModelErrorEvent(modelEvent, saveErr);
         const afterResult = modelAfterErrorHook.Trigger(errorEvent, () =>
-          this.runRecordInterceptorsSync(record, afterError, () => errorEvent.Error),
+          (modelEvent.App as BaseApp).runRecordInterceptorsSync(record, afterError, () => errorEvent.Error),
         );
         const afterErr = ensureSyncHookResult(afterResult, "OnModelAfterSaveError");
         return afterErr ?? errorEvent.Error;
       }
 
-      if (this.TxInfo()) {
-        this.TxInfo()!.OnComplete((txErr) => {
+      if ((modelEvent.App as BaseApp).TxInfo()) {
+        (modelEvent.App as BaseApp).TxInfo()!.OnComplete((txErr) => {
           if (txErr) {
             if (action === InterceptorActionCreate) {
               record.markNew(true);
             }
             if (skipModelAfterErrorHook) {
-              return this.runRecordInterceptorsSync(record, afterError, () => txErr) ?? null;
+              return (modelEvent.App as BaseApp).runRecordInterceptorsSync(record, afterError, () => txErr) ?? null;
             }
             const errorEvent = new ModelErrorEvent(modelEvent, txErr);
             const result = modelAfterErrorHook.Trigger(errorEvent, () =>
-              this.runRecordInterceptorsSync(record, afterError, () => errorEvent.Error),
+              (modelEvent.App as BaseApp).runRecordInterceptorsSync(record, afterError, () => errorEvent.Error),
             );
             return ensureSyncHookResult(result, "OnModelAfterSaveError") ?? null;
           }
           if (skipModelAfterSuccessHook) {
-            return this.runRecordInterceptorsSync(record, afterSuccess, () => null) ?? null;
+            return (modelEvent.App as BaseApp).runRecordInterceptorsSync(record, afterSuccess, () => null) ?? null;
           }
           const result = modelAfterSuccessHook.Trigger(modelEvent, () =>
-            this.runRecordInterceptorsSync(record, afterSuccess, () => null),
+            (modelEvent.App as BaseApp).runRecordInterceptorsSync(record, afterSuccess, () => null),
           );
           return ensureSyncHookResult(result, "OnModelAfterSaveSuccess") ?? null;
         });
@@ -3227,11 +3232,11 @@ export class BaseApp implements App {
       }
 
       if (skipModelAfterSuccessHook) {
-        return this.runRecordInterceptorsSync(record, afterSuccess, () => null) ?? null;
+        return (modelEvent.App as BaseApp).runRecordInterceptorsSync(record, afterSuccess, () => null) ?? null;
       }
 
       const afterResult = modelAfterSuccessHook.Trigger(modelEvent, () =>
-        this.runRecordInterceptorsSync(record, afterSuccess, () => null),
+        (modelEvent.App as BaseApp).runRecordInterceptorsSync(record, afterSuccess, () => null),
       );
       const afterErr = ensureSyncHookResult(afterResult, "OnModelAfterSaveSuccess");
       return afterErr ?? null;
@@ -3242,51 +3247,55 @@ export class BaseApp implements App {
       const modelEvent = new ModelEvent(this, model, isNew ? ModelEventTypeCreate : ModelEventTypeUpdate);
       const runValidatedExecute = (): Error | null => {
         if (runValidation) {
-          const validateErr = this.ValidateSync(model);
+          const validateErr = (modelEvent.App as BaseApp).ValidateSync(model);
           if (validateErr) {
             return validateErr;
           }
         }
 
-        const execResult = (isNew ? this.OnModelCreateExecute() : this.OnModelUpdateExecute()).Trigger(modelEvent, () =>
-          this.saveSettings(model),
-        );
+        const execResult = (
+          isNew ? (modelEvent.App as BaseApp).OnModelCreateExecute() : (modelEvent.App as BaseApp).OnModelUpdateExecute()
+        ).Trigger(modelEvent, () => (modelEvent.App as BaseApp).saveSettings(model));
         return ensureSyncHookResult(execResult, "OnModelSaveExecute");
       };
 
-      const saveResult = (isNew ? this.OnModelCreate() : this.OnModelUpdate()).Trigger(modelEvent, runValidatedExecute);
+      const saveResult = (
+        isNew ? (modelEvent.App as BaseApp).OnModelCreate() : (modelEvent.App as BaseApp).OnModelUpdate()
+      ).Trigger(modelEvent, runValidatedExecute);
       const saveErr = ensureSyncHookResult(saveResult, "OnModelSave");
       if (saveErr) {
         const errorEvent = new ModelErrorEvent(modelEvent, saveErr);
-        const afterResult = (isNew ? this.OnModelAfterCreateError() : this.OnModelAfterUpdateError()).Trigger(
-          errorEvent,
-          () => errorEvent.Error,
-        );
+        const afterResult = (
+          isNew ? (modelEvent.App as BaseApp).OnModelAfterCreateError() : (modelEvent.App as BaseApp).OnModelAfterUpdateError()
+        ).Trigger(errorEvent, () => errorEvent.Error);
         const afterErr = ensureSyncHookResult(afterResult, "OnModelAfterSaveError");
         return afterErr ?? errorEvent.Error;
       }
-      if (this.TxInfo()) {
-        this.TxInfo()!.OnComplete((txErr) => {
+      if ((modelEvent.App as BaseApp).TxInfo()) {
+        (modelEvent.App as BaseApp).TxInfo()!.OnComplete((txErr) => {
           if (txErr) {
             const errorEvent = new ModelErrorEvent(modelEvent, txErr);
-            const result = (isNew ? this.OnModelAfterCreateError() : this.OnModelAfterUpdateError()).Trigger(
-              errorEvent,
-              () => errorEvent.Error,
-            );
+            const result = (
+              isNew
+                ? (modelEvent.App as BaseApp).OnModelAfterCreateError()
+                : (modelEvent.App as BaseApp).OnModelAfterUpdateError()
+            ).Trigger(errorEvent, () => errorEvent.Error);
             return ensureSyncHookResult(result, "OnModelAfterSaveError") ?? null;
           }
-          const result = (isNew ? this.OnModelAfterCreateSuccess() : this.OnModelAfterUpdateSuccess()).Trigger(
-            modelEvent,
-            () => null,
-          );
+          const result = (
+            isNew
+              ? (modelEvent.App as BaseApp).OnModelAfterCreateSuccess()
+              : (modelEvent.App as BaseApp).OnModelAfterUpdateSuccess()
+          ).Trigger(modelEvent, () => null);
           return ensureSyncHookResult(result, "OnModelAfterSaveSuccess") ?? null;
         });
         return null;
       }
-      const afterResult = (isNew ? this.OnModelAfterCreateSuccess() : this.OnModelAfterUpdateSuccess()).Trigger(
-        modelEvent,
-        () => null,
-      );
+      const afterResult = (
+        isNew
+          ? (modelEvent.App as BaseApp).OnModelAfterCreateSuccess()
+          : (modelEvent.App as BaseApp).OnModelAfterUpdateSuccess()
+      ).Trigger(modelEvent, () => null);
       const afterErr = ensureSyncHookResult(afterResult, "OnModelAfterSaveSuccess");
       return afterErr ?? null;
     }
@@ -3298,51 +3307,53 @@ export class BaseApp implements App {
     const isNew = model.isNew();
     const modelEvent = new ModelEvent(this, model, isNew ? ModelEventTypeCreate : ModelEventTypeUpdate);
     const runValidatedExecute = (): Error | null => {
-      this.prepareCollectionForSave(model);
+      (modelEvent.App as BaseApp).prepareCollectionForSave(model);
       if (runValidation) {
-        const validateErr = this.ValidateSync(model);
+        const validateErr = (modelEvent.App as BaseApp).ValidateSync(model);
         if (validateErr) {
           return validateErr;
         }
       }
-      const execResult = (isNew ? this.OnModelCreateExecute() : this.OnModelUpdateExecute()).Trigger(modelEvent, () =>
-        this.saveCollectionSync(model, false, true),
-      );
+      const execResult = (
+        isNew ? (modelEvent.App as BaseApp).OnModelCreateExecute() : (modelEvent.App as BaseApp).OnModelUpdateExecute()
+      ).Trigger(modelEvent, () => (modelEvent.App as BaseApp).saveCollectionSync(model, false, true));
       return ensureSyncHookResult(execResult, "OnModelSaveExecute");
     };
-    const saveResult = (isNew ? this.OnModelCreate() : this.OnModelUpdate()).Trigger(modelEvent, runValidatedExecute);
+    const saveResult = (
+      isNew ? (modelEvent.App as BaseApp).OnModelCreate() : (modelEvent.App as BaseApp).OnModelUpdate()
+    ).Trigger(modelEvent, runValidatedExecute);
     const saveErr = ensureSyncHookResult(saveResult, "OnModelSave");
     if (saveErr) {
       const errorEvent = new ModelErrorEvent(modelEvent, saveErr);
-      const afterResult = (isNew ? this.OnModelAfterCreateError() : this.OnModelAfterUpdateError()).Trigger(
-        errorEvent,
-        () => errorEvent.Error,
-      );
+      const afterResult = (
+        isNew ? (modelEvent.App as BaseApp).OnModelAfterCreateError() : (modelEvent.App as BaseApp).OnModelAfterUpdateError()
+      ).Trigger(errorEvent, () => errorEvent.Error);
       const afterErr = ensureSyncHookResult(afterResult, "OnModelAfterSaveError");
       return afterErr ?? errorEvent.Error;
     }
-    if (this.TxInfo()) {
-      this.TxInfo()!.OnComplete((txErr) => {
+    if ((modelEvent.App as BaseApp).TxInfo()) {
+      (modelEvent.App as BaseApp).TxInfo()!.OnComplete((txErr) => {
         if (txErr) {
           const errorEvent = new ModelErrorEvent(modelEvent, txErr);
-          const result = (isNew ? this.OnModelAfterCreateError() : this.OnModelAfterUpdateError()).Trigger(
-            errorEvent,
-            () => errorEvent.Error,
-          );
+          const result = (
+            isNew
+              ? (modelEvent.App as BaseApp).OnModelAfterCreateError()
+              : (modelEvent.App as BaseApp).OnModelAfterUpdateError()
+          ).Trigger(errorEvent, () => errorEvent.Error);
           return ensureSyncHookResult(result, "OnModelAfterSaveError") ?? null;
         }
-        const result = (isNew ? this.OnModelAfterCreateSuccess() : this.OnModelAfterUpdateSuccess()).Trigger(
-          modelEvent,
-          () => null,
-        );
+        const result = (
+          isNew
+            ? (modelEvent.App as BaseApp).OnModelAfterCreateSuccess()
+            : (modelEvent.App as BaseApp).OnModelAfterUpdateSuccess()
+        ).Trigger(modelEvent, () => null);
         return ensureSyncHookResult(result, "OnModelAfterSaveSuccess") ?? null;
       });
       return null;
     }
-    const afterResult = (isNew ? this.OnModelAfterCreateSuccess() : this.OnModelAfterUpdateSuccess()).Trigger(
-      modelEvent,
-      () => null,
-    );
+    const afterResult = (
+      isNew ? (modelEvent.App as BaseApp).OnModelAfterCreateSuccess() : (modelEvent.App as BaseApp).OnModelAfterUpdateSuccess()
+    ).Trigger(modelEvent, () => null);
     const afterErr = ensureSyncHookResult(afterResult, "OnModelAfterSaveSuccess");
     return afterErr ?? null;
   }
@@ -3357,59 +3368,58 @@ export class BaseApp implements App {
 
     const runValidatedExecute = async (): Promise<Error | null> => {
       if (runValidation) {
-        const validateErr = await this.Validate(model);
+        const validateErr = await (modelEvent.App as BaseApp).Validate(model);
         if (validateErr) {
           return validateErr;
         }
       }
 
-      return (await (isNew ? this.OnModelCreateExecute() : this.OnModelUpdateExecute()).Trigger(modelEvent, async () =>
-        this.persistGenericModel(model, runner),
-      )) as Error | null;
+      return (await (
+        isNew ? (modelEvent.App as BaseApp).OnModelCreateExecute() : (modelEvent.App as BaseApp).OnModelUpdateExecute()
+      ).Trigger(modelEvent, async () => (modelEvent.App as BaseApp).persistGenericModel(model, runner))) as Error | null;
     };
 
-    const saveErr = (await (isNew ? this.OnModelCreate() : this.OnModelUpdate()).Trigger(
-      modelEvent,
-      runValidatedExecute,
-    )) as Error | null;
+    const saveErr = (await (
+      isNew ? (modelEvent.App as BaseApp).OnModelCreate() : (modelEvent.App as BaseApp).OnModelUpdate()
+    ).Trigger(modelEvent, runValidatedExecute)) as Error | null;
     if (saveErr) {
       if (isNew) {
         model.MarkAsNew();
       }
       const errorEvent = new ModelErrorEvent(modelEvent, saveErr);
-      const afterErr = (await (isNew ? this.OnModelAfterCreateError() : this.OnModelAfterUpdateError()).Trigger(
-        errorEvent,
-        () => errorEvent.Error,
-      )) as Error | null;
+      const afterErr = (await (
+        isNew ? (modelEvent.App as BaseApp).OnModelAfterCreateError() : (modelEvent.App as BaseApp).OnModelAfterUpdateError()
+      ).Trigger(errorEvent, () => errorEvent.Error)) as Error | null;
       return afterErr ?? errorEvent.Error;
     }
 
-    if (this.TxInfo()) {
-      this.TxInfo()!.OnComplete(async (txErr) => {
+    if ((modelEvent.App as BaseApp).TxInfo()) {
+      (modelEvent.App as BaseApp).TxInfo()!.OnComplete(async (txErr) => {
         if (txErr) {
           if (isNew) {
             model.MarkAsNew();
           }
           const errorEvent = new ModelErrorEvent(modelEvent, txErr);
-          const result = (await (isNew ? this.OnModelAfterCreateError() : this.OnModelAfterUpdateError()).Trigger(
-            errorEvent,
-            () => errorEvent.Error,
-          )) as Error | null;
+          const result = (await (
+            isNew
+              ? (modelEvent.App as BaseApp).OnModelAfterCreateError()
+              : (modelEvent.App as BaseApp).OnModelAfterUpdateError()
+          ).Trigger(errorEvent, () => errorEvent.Error)) as Error | null;
           return result ?? null;
         }
-        const result = (await (isNew ? this.OnModelAfterCreateSuccess() : this.OnModelAfterUpdateSuccess()).Trigger(
-          modelEvent,
-          () => null,
-        )) as Error | null;
+        const result = (await (
+          isNew
+            ? (modelEvent.App as BaseApp).OnModelAfterCreateSuccess()
+            : (modelEvent.App as BaseApp).OnModelAfterUpdateSuccess()
+        ).Trigger(modelEvent, () => null)) as Error | null;
         return result ?? null;
       });
       return null;
     }
 
-    const afterErr = (await (isNew ? this.OnModelAfterCreateSuccess() : this.OnModelAfterUpdateSuccess()).Trigger(
-      modelEvent,
-      () => null,
-    )) as Error | null;
+    const afterErr = (await (
+      isNew ? (modelEvent.App as BaseApp).OnModelAfterCreateSuccess() : (modelEvent.App as BaseApp).OnModelAfterUpdateSuccess()
+    ).Trigger(modelEvent, () => null)) as Error | null;
     return afterErr ?? null;
   }
 
@@ -3419,83 +3429,81 @@ export class BaseApp implements App {
 
     const runValidatedExecute = (): Error | null => {
       if (runValidation) {
-        const validateErr = this.ValidateSync(model);
+        const validateErr = (modelEvent.App as BaseApp).ValidateSync(model);
         if (validateErr) {
           return validateErr;
         }
       }
 
-      const execResult = (isNew ? this.OnModelCreateExecute() : this.OnModelUpdateExecute()).Trigger(modelEvent, () =>
-        this.persistGenericModelSync(model),
-      );
+      const execResult = (
+        isNew ? (modelEvent.App as BaseApp).OnModelCreateExecute() : (modelEvent.App as BaseApp).OnModelUpdateExecute()
+      ).Trigger(modelEvent, () => (modelEvent.App as BaseApp).persistGenericModelSync(model));
       return ensureSyncHookResult(execResult, "OnModelSaveExecute");
     };
 
-    const saveResult = (isNew ? this.OnModelCreate() : this.OnModelUpdate()).Trigger(modelEvent, runValidatedExecute);
+    const saveResult = (
+      isNew ? (modelEvent.App as BaseApp).OnModelCreate() : (modelEvent.App as BaseApp).OnModelUpdate()
+    ).Trigger(modelEvent, runValidatedExecute);
     const saveErr = ensureSyncHookResult(saveResult, "OnModelSave");
     if (saveErr) {
       if (isNew) {
         model.MarkAsNew();
       }
       const errorEvent = new ModelErrorEvent(modelEvent, saveErr);
-      const afterResult = (isNew ? this.OnModelAfterCreateError() : this.OnModelAfterUpdateError()).Trigger(
-        errorEvent,
-        () => errorEvent.Error,
-      );
+      const afterResult = (
+        isNew ? (modelEvent.App as BaseApp).OnModelAfterCreateError() : (modelEvent.App as BaseApp).OnModelAfterUpdateError()
+      ).Trigger(errorEvent, () => errorEvent.Error);
       const afterErr = ensureSyncHookResult(afterResult, "OnModelAfterSaveError");
       return afterErr ?? errorEvent.Error;
     }
 
-    if (this.TxInfo()) {
-      this.TxInfo()!.OnComplete((txErr) => {
+    if ((modelEvent.App as BaseApp).TxInfo()) {
+      (modelEvent.App as BaseApp).TxInfo()!.OnComplete((txErr) => {
         if (txErr) {
           if (isNew) {
             model.MarkAsNew();
           }
           const errorEvent = new ModelErrorEvent(modelEvent, txErr);
-          const result = (isNew ? this.OnModelAfterCreateError() : this.OnModelAfterUpdateError()).Trigger(
-            errorEvent,
-            () => errorEvent.Error,
-          );
+          const result = (
+            isNew
+              ? (modelEvent.App as BaseApp).OnModelAfterCreateError()
+              : (modelEvent.App as BaseApp).OnModelAfterUpdateError()
+          ).Trigger(errorEvent, () => errorEvent.Error);
           return ensureSyncHookResult(result, "OnModelAfterSaveError") ?? null;
         }
-        const result = (isNew ? this.OnModelAfterCreateSuccess() : this.OnModelAfterUpdateSuccess()).Trigger(
-          modelEvent,
-          () => null,
-        );
+        const result = (
+          isNew
+            ? (modelEvent.App as BaseApp).OnModelAfterCreateSuccess()
+            : (modelEvent.App as BaseApp).OnModelAfterUpdateSuccess()
+        ).Trigger(modelEvent, () => null);
         return ensureSyncHookResult(result, "OnModelAfterSaveSuccess") ?? null;
       });
       return null;
     }
 
-    const afterResult = (isNew ? this.OnModelAfterCreateSuccess() : this.OnModelAfterUpdateSuccess()).Trigger(
-      modelEvent,
-      () => null,
-    );
+    const afterResult = (
+      isNew ? (modelEvent.App as BaseApp).OnModelAfterCreateSuccess() : (modelEvent.App as BaseApp).OnModelAfterUpdateSuccess()
+    ).Trigger(modelEvent, () => null);
     const afterErr = ensureSyncHookResult(afterResult, "OnModelAfterSaveSuccess");
     return afterErr ?? null;
   }
 
   async Validate(model: Model): Promise<Error | null> {
-    return this.ValidateWithContext(null, model);
-  }
-
-  async ValidateWithContext(ctx: unknown, model: Model): Promise<Error | null> {
     const preValidator = model as Partial<PreValidator>;
     if (typeof preValidator.PreValidate === "function") {
-      const preErr = preValidator.PreValidate(ctx, this);
+      const preErr = preValidator.PreValidate(this);
       if (preErr) {
         return preErr;
       }
     }
 
-    const event = new ModelEvent(this, model, ModelEventTypeValidate, ctx);
+    const event = new ModelEvent(this, model, ModelEventTypeValidate);
     event.AllowAsync = true;
 
     const runValidateNext = (modelEvent: ModelEvent): Error | null | Promise<Error | null> => {
       const postValidator = model as Partial<PostValidator>;
       if (typeof postValidator.PostValidate === "function") {
-        const postErr = postValidator.PostValidate(ctx, this);
+        const postErr = postValidator.PostValidate(modelEvent.App);
         if (postErr) {
           return postErr;
         }
@@ -3509,13 +3517,13 @@ export class BaseApp implements App {
     };
 
     const isCollectionModel = !resolveRecordProxy(model) && model instanceof Collection;
-    const triggerResult = this.#onModelValidate.Trigger(event, (modelEvent) => {
+    const triggerResult = this.#hooks.onModelValidate.Trigger(event, (modelEvent) => {
       if (!isCollectionModel) {
         return runValidateNext(modelEvent);
       }
 
-      const original = model.isNew() ? null : this.findCollectionById(model.LastSavedPK());
-      return this.validateCollection(model, original).then((validationErr) => {
+      const original = model.isNew() ? null : (modelEvent.App as BaseApp).findCollectionById(model.LastSavedPK());
+      return (modelEvent.App as BaseApp).validateCollection(model, original).then((validationErr) => {
         if (validationErr) {
           return validationErr;
         }
@@ -3534,7 +3542,7 @@ export class BaseApp implements App {
   ValidateSync(model: Model): Error | null {
     const preValidator = model as Partial<PreValidator>;
     if (typeof preValidator.PreValidate === "function") {
-      const preErr = preValidator.PreValidate(null, this);
+      const preErr = preValidator.PreValidate(this);
       if (preErr) {
         return preErr;
       }
@@ -3542,11 +3550,11 @@ export class BaseApp implements App {
 
     const event = new ModelEvent(this, model, ModelEventTypeValidate);
     event.AllowAsync = false;
-    const result = this.#onModelValidate.Trigger(event, (modelEvent) => {
+    const result = this.#hooks.onModelValidate.Trigger(event, (modelEvent) => {
       const recordInfo = resolveRecordProxy(model);
       if (!recordInfo && model instanceof Collection) {
-        const original = model.isNew() ? null : this.findCollectionById(model.LastSavedPK());
-        const validationErr = this.validateCollectionSync(model, original);
+        const original = model.isNew() ? null : (modelEvent.App as BaseApp).findCollectionById(model.LastSavedPK());
+        const validationErr = (modelEvent.App as BaseApp).validateCollectionSync(model, original);
         if (validationErr) {
           return validationErr;
         }
@@ -3554,7 +3562,7 @@ export class BaseApp implements App {
 
       const postValidator = model as Partial<PostValidator>;
       if (typeof postValidator.PostValidate === "function") {
-        const postErr = postValidator.PostValidate(null, this);
+        const postErr = postValidator.PostValidate(modelEvent.App);
         if (postErr) {
           return postErr;
         }
@@ -3579,14 +3587,16 @@ export class BaseApp implements App {
       const executeAction = InterceptorActionDeleteExecute;
       const afterSuccess = InterceptorActionAfterDelete;
       const afterError = InterceptorActionAfterDeleteError;
-      const modelDeleteHook = this.OnModelDelete();
-      const modelDeleteExecuteHook = this.OnModelDeleteExecute();
-      const modelAfterDeleteSuccessHook = this.OnModelAfterDeleteSuccess();
-      const modelAfterDeleteErrorHook = this.OnModelAfterDeleteError();
+      const modelDeleteHook = (modelEvent.App as BaseApp).OnModelDelete();
+      const modelDeleteExecuteHook = (modelEvent.App as BaseApp).OnModelDeleteExecute();
+      const modelAfterDeleteSuccessHook = (modelEvent.App as BaseApp).OnModelAfterDeleteSuccess();
+      const modelAfterDeleteErrorHook = (modelEvent.App as BaseApp).OnModelAfterDeleteError();
 
       const runDelete = async (): Promise<Error | null> =>
-        this.runRecordInterceptors(record, action, async () =>
-          this.runRecordInterceptors(record, executeAction, () => this.deleteRecord(record)),
+        (modelEvent.App as BaseApp).runRecordInterceptors(record, action, async () =>
+          (modelEvent.App as BaseApp).runRecordInterceptors(record, executeAction, () =>
+            (modelEvent.App as BaseApp).deleteRecord(record),
+          ),
         );
       const runDeleteExecute = async (): Promise<Error | null> => {
         // Deviation: skip hook trigger wiring when there are no handlers.
@@ -3604,39 +3614,39 @@ export class BaseApp implements App {
 
       if (deleteErr) {
         if (modelAfterDeleteErrorHook.Length() === 0) {
-          const afterErr = await this.runRecordInterceptors(record, afterError, () => deleteErr);
+          const afterErr = await (modelEvent.App as BaseApp).runRecordInterceptors(record, afterError, () => deleteErr);
           return afterErr ?? deleteErr;
         }
 
         const errorEvent = new ModelErrorEvent(modelEvent, deleteErr);
         const afterErr = (await modelAfterDeleteErrorHook.Trigger(errorEvent, async () =>
-          this.runRecordInterceptors(record, afterError, () => errorEvent.Error),
+          (modelEvent.App as BaseApp).runRecordInterceptors(record, afterError, () => errorEvent.Error),
         )) as Error | null;
         return afterErr ?? errorEvent.Error;
       }
 
-      if (this.TxInfo()) {
-        this.TxInfo()!.OnComplete(async (txErr) => {
+      if ((modelEvent.App as BaseApp).TxInfo()) {
+        (modelEvent.App as BaseApp).TxInfo()!.OnComplete(async (txErr) => {
           if (txErr) {
             if (modelAfterDeleteErrorHook.Length() === 0) {
-              const result = await this.runRecordInterceptors(record, afterError, () => txErr);
+              const result = await (modelEvent.App as BaseApp).runRecordInterceptors(record, afterError, () => txErr);
               return result ?? null;
             }
 
             const errorEvent = new ModelErrorEvent(modelEvent, txErr);
             const result = (await modelAfterDeleteErrorHook.Trigger(errorEvent, async () =>
-              this.runRecordInterceptors(record, afterError, () => errorEvent.Error),
+              (modelEvent.App as BaseApp).runRecordInterceptors(record, afterError, () => errorEvent.Error),
             )) as Error | null;
             return result ?? null;
           }
 
           if (modelAfterDeleteSuccessHook.Length() === 0) {
-            const result = await this.runRecordInterceptors(record, afterSuccess, () => null);
+            const result = await (modelEvent.App as BaseApp).runRecordInterceptors(record, afterSuccess, () => null);
             return result ?? null;
           }
 
           const result = (await modelAfterDeleteSuccessHook.Trigger(modelEvent, async () =>
-            this.runRecordInterceptors(record, afterSuccess, () => null),
+            (modelEvent.App as BaseApp).runRecordInterceptors(record, afterSuccess, () => null),
           )) as Error | null;
           return result ?? null;
         });
@@ -3645,9 +3655,9 @@ export class BaseApp implements App {
 
       const afterErr =
         modelAfterDeleteSuccessHook.Length() === 0
-          ? await this.runRecordInterceptors(record, afterSuccess, () => null)
+          ? await (modelEvent.App as BaseApp).runRecordInterceptors(record, afterSuccess, () => null)
           : ((await modelAfterDeleteSuccessHook.Trigger(modelEvent, async () =>
-              this.runRecordInterceptors(record, afterSuccess, () => null),
+              (modelEvent.App as BaseApp).runRecordInterceptors(record, afterSuccess, () => null),
             )) as Error | null);
       return afterErr ?? null;
     }
@@ -3657,27 +3667,39 @@ export class BaseApp implements App {
     }
 
     const modelEvent = new ModelEvent(this, model, ModelEventTypeDelete);
-    const deleteErr = (await this.OnModelDelete().Trigger(modelEvent, () =>
-      this.OnModelDeleteExecute().Trigger(modelEvent, () => this.deleteCollection(model)),
-    )) as Error | null;
+    const deleteErr = (await (modelEvent.App as BaseApp)
+      .OnModelDelete()
+      .Trigger(modelEvent, () =>
+        (modelEvent.App as BaseApp)
+          .OnModelDeleteExecute()
+          .Trigger(modelEvent, () => (modelEvent.App as BaseApp).deleteCollection(model)),
+      )) as Error | null;
     if (deleteErr) {
       const errorEvent = new ModelErrorEvent(modelEvent, deleteErr);
-      const afterErr = (await this.OnModelAfterDeleteError().Trigger(errorEvent, () => errorEvent.Error)) as Error | null;
+      const afterErr = (await (modelEvent.App as BaseApp)
+        .OnModelAfterDeleteError()
+        .Trigger(errorEvent, () => errorEvent.Error)) as Error | null;
       return afterErr ?? errorEvent.Error;
     }
-    if (this.TxInfo()) {
-      this.TxInfo()!.OnComplete(async (txErr) => {
+    if ((modelEvent.App as BaseApp).TxInfo()) {
+      (modelEvent.App as BaseApp).TxInfo()!.OnComplete(async (txErr) => {
         if (txErr) {
           const errorEvent = new ModelErrorEvent(modelEvent, txErr);
-          const result = (await this.OnModelAfterDeleteError().Trigger(errorEvent, () => errorEvent.Error)) as Error | null;
+          const result = (await (modelEvent.App as BaseApp)
+            .OnModelAfterDeleteError()
+            .Trigger(errorEvent, () => errorEvent.Error)) as Error | null;
           return result ?? null;
         }
-        const result = (await this.OnModelAfterDeleteSuccess().Trigger(modelEvent, () => null)) as Error | null;
+        const result = (await (modelEvent.App as BaseApp)
+          .OnModelAfterDeleteSuccess()
+          .Trigger(modelEvent, () => null)) as Error | null;
         return result ?? null;
       });
       return null;
     }
-    const afterErr = (await this.OnModelAfterDeleteSuccess().Trigger(modelEvent, () => null)) as Error | null;
+    const afterErr = (await (modelEvent.App as BaseApp)
+      .OnModelAfterDeleteSuccess()
+      .Trigger(modelEvent, () => null)) as Error | null;
     return afterErr ?? null;
   }
 
@@ -3690,14 +3712,16 @@ export class BaseApp implements App {
       const executeAction = InterceptorActionDeleteExecute;
       const afterSuccess = InterceptorActionAfterDelete;
       const afterError = InterceptorActionAfterDeleteError;
-      const modelDeleteHook = this.OnModelDelete();
-      const modelDeleteExecuteHook = this.OnModelDeleteExecute();
-      const modelAfterDeleteSuccessHook = this.OnModelAfterDeleteSuccess();
-      const modelAfterDeleteErrorHook = this.OnModelAfterDeleteError();
+      const modelDeleteHook = (modelEvent.App as BaseApp).OnModelDelete();
+      const modelDeleteExecuteHook = (modelEvent.App as BaseApp).OnModelDeleteExecute();
+      const modelAfterDeleteSuccessHook = (modelEvent.App as BaseApp).OnModelAfterDeleteSuccess();
+      const modelAfterDeleteErrorHook = (modelEvent.App as BaseApp).OnModelAfterDeleteError();
 
       const runDelete = (): Error | null =>
-        this.runRecordInterceptorsSync(record, action, () =>
-          this.runRecordInterceptorsSync(record, executeAction, () => this.deleteRecordSync(record)),
+        (modelEvent.App as BaseApp).runRecordInterceptorsSync(record, action, () =>
+          (modelEvent.App as BaseApp).runRecordInterceptorsSync(record, executeAction, () =>
+            (modelEvent.App as BaseApp).deleteRecordSync(record),
+          ),
         );
       const runDeleteExecute = (): Error | null => {
         if (modelDeleteExecuteHook.Length() === 0) {
@@ -3713,32 +3737,32 @@ export class BaseApp implements App {
 
       if (deleteErr) {
         if (modelAfterDeleteErrorHook.Length() === 0) {
-          const afterErr = this.runRecordInterceptorsSync(record, afterError, () => deleteErr);
+          const afterErr = (modelEvent.App as BaseApp).runRecordInterceptorsSync(record, afterError, () => deleteErr);
           return afterErr ?? deleteErr;
         }
 
         const errorEvent = new ModelErrorEvent(modelEvent, deleteErr);
         const afterErr = ensureSyncHookResult(
           modelAfterDeleteErrorHook.Trigger(errorEvent, () =>
-            this.runRecordInterceptorsSync(record, afterError, () => errorEvent.Error),
+            (modelEvent.App as BaseApp).runRecordInterceptorsSync(record, afterError, () => errorEvent.Error),
           ),
           "OnModelAfterDeleteError",
         );
         return afterErr ?? errorEvent.Error;
       }
 
-      if (this.TxInfo()) {
-        this.TxInfo()!.OnComplete((txErr) => {
+      if ((modelEvent.App as BaseApp).TxInfo()) {
+        (modelEvent.App as BaseApp).TxInfo()!.OnComplete((txErr) => {
           if (txErr) {
             if (modelAfterDeleteErrorHook.Length() === 0) {
-              const result = this.runRecordInterceptorsSync(record, afterError, () => txErr);
+              const result = (modelEvent.App as BaseApp).runRecordInterceptorsSync(record, afterError, () => txErr);
               return result ?? null;
             }
 
             const errorEvent = new ModelErrorEvent(modelEvent, txErr);
             const result = ensureSyncHookResult(
               modelAfterDeleteErrorHook.Trigger(errorEvent, () =>
-                this.runRecordInterceptorsSync(record, afterError, () => errorEvent.Error),
+                (modelEvent.App as BaseApp).runRecordInterceptorsSync(record, afterError, () => errorEvent.Error),
               ),
               "OnModelAfterDeleteError",
             );
@@ -3746,13 +3770,13 @@ export class BaseApp implements App {
           }
 
           if (modelAfterDeleteSuccessHook.Length() === 0) {
-            const result = this.runRecordInterceptorsSync(record, afterSuccess, () => null);
+            const result = (modelEvent.App as BaseApp).runRecordInterceptorsSync(record, afterSuccess, () => null);
             return result ?? null;
           }
 
           const result = ensureSyncHookResult(
             modelAfterDeleteSuccessHook.Trigger(modelEvent, () =>
-              this.runRecordInterceptorsSync(record, afterSuccess, () => null),
+              (modelEvent.App as BaseApp).runRecordInterceptorsSync(record, afterSuccess, () => null),
             ),
             "OnModelAfterDeleteSuccess",
           );
@@ -3763,10 +3787,10 @@ export class BaseApp implements App {
 
       const afterErr =
         modelAfterDeleteSuccessHook.Length() === 0
-          ? this.runRecordInterceptorsSync(record, afterSuccess, () => null)
+          ? (modelEvent.App as BaseApp).runRecordInterceptorsSync(record, afterSuccess, () => null)
           : ensureSyncHookResult(
               modelAfterDeleteSuccessHook.Trigger(modelEvent, () =>
-                this.runRecordInterceptorsSync(record, afterSuccess, () => null),
+                (modelEvent.App as BaseApp).runRecordInterceptorsSync(record, afterSuccess, () => null),
               ),
               "OnModelAfterDeleteSuccess",
             );
@@ -3779,33 +3803,37 @@ export class BaseApp implements App {
 
     const modelEvent = new ModelEvent(this, model, ModelEventTypeDelete);
     const deleteErr = ensureSyncHookResult(
-      this.OnModelDelete().Trigger(modelEvent, () =>
-        this.OnModelDeleteExecute().Trigger(modelEvent, () => this.deleteCollection(model)),
-      ),
+      (modelEvent.App as BaseApp)
+        .OnModelDelete()
+        .Trigger(modelEvent, () =>
+          (modelEvent.App as BaseApp)
+            .OnModelDeleteExecute()
+            .Trigger(modelEvent, () => (modelEvent.App as BaseApp).deleteCollection(model)),
+        ),
       "OnModelDelete",
     );
     if (deleteErr) {
       const errorEvent = new ModelErrorEvent(modelEvent, deleteErr);
       const afterErr = ensureSyncHookResult(
-        this.OnModelAfterDeleteError().Trigger(errorEvent, () => errorEvent.Error),
+        (modelEvent.App as BaseApp).OnModelAfterDeleteError().Trigger(errorEvent, () => errorEvent.Error),
         "OnModelAfterDeleteError",
       );
       return afterErr ?? errorEvent.Error;
     }
-    if (this.TxInfo()) {
-      this.TxInfo()!.OnComplete((txErr) => {
+    if ((modelEvent.App as BaseApp).TxInfo()) {
+      (modelEvent.App as BaseApp).TxInfo()!.OnComplete((txErr) => {
         if (txErr) {
           const errorEvent = new ModelErrorEvent(modelEvent, txErr);
-          const result = this.OnModelAfterDeleteError().Trigger(errorEvent, () => errorEvent.Error);
+          const result = (modelEvent.App as BaseApp).OnModelAfterDeleteError().Trigger(errorEvent, () => errorEvent.Error);
           return ensureSyncHookResult(result, "OnModelAfterDeleteError") ?? null;
         }
-        const result = this.OnModelAfterDeleteSuccess().Trigger(modelEvent, () => null);
+        const result = (modelEvent.App as BaseApp).OnModelAfterDeleteSuccess().Trigger(modelEvent, () => null);
         return ensureSyncHookResult(result, "OnModelAfterDeleteSuccess") ?? null;
       });
       return null;
     }
     const afterErr = ensureSyncHookResult(
-      this.OnModelAfterDeleteSuccess().Trigger(modelEvent, () => null),
+      (modelEvent.App as BaseApp).OnModelAfterDeleteSuccess().Trigger(modelEvent, () => null),
       "OnModelAfterDeleteSuccess",
     );
     return afterErr ?? null;
@@ -3864,28 +3892,12 @@ export class BaseApp implements App {
     return this.RunInTransaction(fn);
   }
 
-  async DeleteWithContext(_ctx: unknown, model: Model): Promise<Error | null> {
-    return this.Delete(model);
-  }
-
-  DeleteWithContextSync(_ctx: unknown, model: Model): Error | null {
-    return this.DeleteSync(model);
-  }
-
   async AuxDelete(model: Model): Promise<Error | null> {
     return this.withDatabase(this.auxDb() as DbxDatabase, () => this.Delete(model));
   }
 
-  async AuxDeleteWithContext(_ctx: unknown, model: Model): Promise<Error | null> {
-    return this.AuxDelete(model);
-  }
-
   AuxDeleteSync(model: Model): Error | null {
     return this.withDatabaseSync(this.auxDb() as DbxDatabase, () => this.DeleteSync(model));
-  }
-
-  AuxDeleteWithContextSync(_ctx: unknown, model: Model): Error | null {
-    return this.AuxDeleteSync(model);
   }
 
   // TruncateCollection deletes all records associated with the provided collection.
@@ -3951,7 +3963,7 @@ export class BaseApp implements App {
         continue;
       }
 
-      const err = field.ValidateValue(null, this, record);
+      const err = field.ValidateValue(this, record);
       if (err) {
         if (!errors) {
           errors = {};
@@ -3968,8 +3980,8 @@ export class BaseApp implements App {
       const asyncValidator = field as unknown as Partial<AsyncFieldValueValidator>;
       const maybeErr =
         typeof asyncValidator.ValidateValueAsync === "function"
-          ? asyncValidator.ValidateValueAsync(null, this, record)
-          : field.ValidateValue(null, this, record);
+          ? asyncValidator.ValidateValueAsync(this, record)
+          : field.ValidateValue(this, record);
       const err = maybeErr instanceof Promise ? ((await maybeErr) as Error | null) : (maybeErr as Error | null);
       if (err) {
         if (!errors) {
@@ -4324,11 +4336,13 @@ export class BaseApp implements App {
 
     const modelEvent = new ModelEvent(this, model, ModelEventTypeDelete);
 
-    const deleteErr = (await this.OnModelDelete().Trigger(modelEvent, () =>
-      this.OnModelDeleteExecute().Trigger(modelEvent, async () =>
+    const deleteErr = (await (modelEvent.App as BaseApp).OnModelDelete().Trigger(modelEvent, () =>
+      (modelEvent.App as BaseApp).OnModelDeleteExecute().Trigger(modelEvent, async () =>
         baseLockRetry(() => {
           try {
-            this.db().run(`delete from {{${model.TableName()}}} where [[id]] = ?`, [normalizeDbValue(pk)]);
+            (modelEvent.App as BaseApp)
+              .db()
+              .run(`delete from {{${model.TableName()}}} where [[id]] = ?`, [normalizeDbValue(pk)]);
             return null;
           } catch (error) {
             return error as Error;
@@ -4339,24 +4353,32 @@ export class BaseApp implements App {
 
     if (deleteErr) {
       const errorEvent = new ModelErrorEvent(modelEvent, deleteErr);
-      const afterErr = (await this.OnModelAfterDeleteError().Trigger(errorEvent, () => errorEvent.Error)) as Error | null;
+      const afterErr = (await (modelEvent.App as BaseApp)
+        .OnModelAfterDeleteError()
+        .Trigger(errorEvent, () => errorEvent.Error)) as Error | null;
       return afterErr ?? errorEvent.Error;
     }
 
-    if (this.TxInfo()) {
-      this.TxInfo()!.OnComplete(async (txErr) => {
+    if ((modelEvent.App as BaseApp).TxInfo()) {
+      (modelEvent.App as BaseApp).TxInfo()!.OnComplete(async (txErr) => {
         if (txErr) {
           const errorEvent = new ModelErrorEvent(modelEvent, txErr);
-          const result = (await this.OnModelAfterDeleteError().Trigger(errorEvent, () => errorEvent.Error)) as Error | null;
+          const result = (await (modelEvent.App as BaseApp)
+            .OnModelAfterDeleteError()
+            .Trigger(errorEvent, () => errorEvent.Error)) as Error | null;
           return result ?? null;
         }
-        const result = (await this.OnModelAfterDeleteSuccess().Trigger(modelEvent, () => null)) as Error | null;
+        const result = (await (modelEvent.App as BaseApp)
+          .OnModelAfterDeleteSuccess()
+          .Trigger(modelEvent, () => null)) as Error | null;
         return result ?? null;
       });
       return null;
     }
 
-    const afterErr = (await this.OnModelAfterDeleteSuccess().Trigger(modelEvent, () => null)) as Error | null;
+    const afterErr = (await (modelEvent.App as BaseApp)
+      .OnModelAfterDeleteSuccess()
+      .Trigger(modelEvent, () => null)) as Error | null;
     return afterErr ?? null;
   }
 
@@ -4369,11 +4391,13 @@ export class BaseApp implements App {
     const modelEvent = new ModelEvent(this, model, ModelEventTypeDelete);
 
     const deleteErr = ensureSyncHookResult(
-      this.OnModelDelete().Trigger(modelEvent, () =>
-        this.OnModelDeleteExecute().Trigger(modelEvent, () =>
+      (modelEvent.App as BaseApp).OnModelDelete().Trigger(modelEvent, () =>
+        (modelEvent.App as BaseApp).OnModelDeleteExecute().Trigger(modelEvent, () =>
           baseLockRetrySync(() => {
             try {
-              this.db().run(`delete from {{${model.TableName()}}} where [[id]] = ?`, [normalizeDbValue(pk)]);
+              (modelEvent.App as BaseApp)
+                .db()
+                .run(`delete from {{${model.TableName()}}} where [[id]] = ?`, [normalizeDbValue(pk)]);
               return null;
             } catch (error) {
               return error as Error;
@@ -4387,27 +4411,27 @@ export class BaseApp implements App {
     if (deleteErr) {
       const errorEvent = new ModelErrorEvent(modelEvent, deleteErr);
       const afterErr = ensureSyncHookResult(
-        this.OnModelAfterDeleteError().Trigger(errorEvent, () => errorEvent.Error),
+        (modelEvent.App as BaseApp).OnModelAfterDeleteError().Trigger(errorEvent, () => errorEvent.Error),
         "OnModelAfterDeleteError",
       );
       return afterErr ?? errorEvent.Error;
     }
 
-    if (this.TxInfo()) {
-      this.TxInfo()!.OnComplete((txErr) => {
+    if ((modelEvent.App as BaseApp).TxInfo()) {
+      (modelEvent.App as BaseApp).TxInfo()!.OnComplete((txErr) => {
         if (txErr) {
           const errorEvent = new ModelErrorEvent(modelEvent, txErr);
-          const result = this.OnModelAfterDeleteError().Trigger(errorEvent, () => errorEvent.Error);
+          const result = (modelEvent.App as BaseApp).OnModelAfterDeleteError().Trigger(errorEvent, () => errorEvent.Error);
           return ensureSyncHookResult(result, "OnModelAfterDeleteError") ?? null;
         }
-        const result = this.OnModelAfterDeleteSuccess().Trigger(modelEvent, () => null);
+        const result = (modelEvent.App as BaseApp).OnModelAfterDeleteSuccess().Trigger(modelEvent, () => null);
         return ensureSyncHookResult(result, "OnModelAfterDeleteSuccess") ?? null;
       });
       return null;
     }
 
     const afterErr = ensureSyncHookResult(
-      this.OnModelAfterDeleteSuccess().Trigger(modelEvent, () => null),
+      (modelEvent.App as BaseApp).OnModelAfterDeleteSuccess().Trigger(modelEvent, () => null),
       "OnModelAfterDeleteSuccess",
     );
     return afterErr ?? null;
@@ -4923,8 +4947,8 @@ export class BaseApp implements App {
 
         const model = me.Model;
         if (model && model.PK() === ParamsKeySettings) {
-          const postErr = this.settings().PostScan();
-          const reloadErr = this.ReloadSettings();
+          const postErr = me.App.settings().PostScan();
+          const reloadErr = me.App.ReloadSettings();
           if (postErr && reloadErr) {
             return new Error(`${postErr.message}; ${reloadErr.message}`);
           }
@@ -4941,9 +4965,9 @@ export class BaseApp implements App {
 
         const model = me.Model;
         if (model && model.PK() === ParamsKeySettings) {
-          const postErr = this.settings().PostScan();
+          const postErr = me.App.settings().PostScan();
           // PocketBun-only async path: keep settings save hooks non-blocking when save pipeline is async.
-          const reloadErr = await this.ReloadSettingsAsync();
+          const reloadErr = await (me.App as BaseApp).ReloadSettingsAsync();
           if (postErr && reloadErr) {
             return new Error(`${postErr.message}; ${reloadErr.message}`);
           }
@@ -4991,7 +5015,7 @@ export class BaseApp implements App {
       Func: (event) => {
         let oldCollection: Collection;
         try {
-          oldCollection = this.FindCachedCollectionByNameOrId(event.Collection?.id ?? "");
+          oldCollection = event.App.FindCachedCollectionByNameOrId(event.Collection?.id ?? "");
         } catch (error) {
           return error as Error;
         }
@@ -5002,7 +5026,7 @@ export class BaseApp implements App {
           }
 
           let hasChange = false;
-          const rules = this.settings().rateLimits.rules;
+          const rules = event.App.settings().rateLimits.rules;
           for (const rule of rules) {
             if (rule.label && rule.label.startsWith(`${oldCollection.name}:`)) {
               rule.label = rule.label.replace(`${oldCollection.name}:`, `${event.Collection.name}:`);
@@ -5011,7 +5035,7 @@ export class BaseApp implements App {
           }
 
           if (hasChange) {
-            this.settings().rateLimits.rules = rules;
+            event.App.settings().rateLimits.rules = rules;
           }
 
           return hasChange;
@@ -5023,7 +5047,7 @@ export class BaseApp implements App {
           }
 
           if (syncRenamedRateLimitRules()) {
-            const saveErr = this.SaveSync(this.settings());
+            const saveErr = event.App.SaveSync(event.App.settings());
             if (saveErr) {
               return saveErr;
             }
@@ -5038,7 +5062,7 @@ export class BaseApp implements App {
           }
 
           if (syncRenamedRateLimitRules()) {
-            const saveErr = await this.Save(this.settings());
+            const saveErr = await event.App.Save(event.App.settings());
             if (saveErr) {
               return saveErr;
             }
@@ -5498,7 +5522,7 @@ export class BaseApp implements App {
     onRecordDeleteExecuteHook.Bind({
       Id: systemHookIdRecord,
       Priority: 99,
-      Func: (event) => this.handleRecordDeleteExecute(event),
+      Func: (event) => (event.App as BaseApp).handleRecordDeleteExecute(event),
     });
 
     this.OnModelAfterDeleteSuccess([RecordModelTypeHookTag]).Bind({
@@ -5546,7 +5570,7 @@ export class BaseApp implements App {
         if (!e.Record) {
           return e.Next();
         }
-        return e.Record.callFieldInterceptors(e.Context, e.App, InterceptorActionValidate, () => {
+        return e.Record.callFieldInterceptors(e.App, InterceptorActionValidate, () => {
           const runNext = (): Error | null | Promise<Error | null> => {
             const nextResult = e.Next();
             if (nextResult instanceof Promise) {
@@ -5555,8 +5579,8 @@ export class BaseApp implements App {
             return nextResult as Error | null;
           };
 
-          if (e.AllowAsync && this.hasAsyncRecordValidator(e.Record as RecordModel)) {
-            return this.validateRecordAsync(e.Record as RecordModel).then((err) => {
+          if (e.AllowAsync && (e.App as BaseApp).hasAsyncRecordValidator(e.Record as RecordModel)) {
+            return (e.App as BaseApp).validateRecordAsync(e.Record as RecordModel).then((err) => {
               if (err) {
                 return err;
               }
@@ -5564,7 +5588,7 @@ export class BaseApp implements App {
             });
           }
 
-          const err = this.validateRecord(e.Record as RecordModel);
+          const err = (e.App as BaseApp).validateRecord(e.Record as RecordModel);
           if (err) {
             return err;
           }
@@ -5943,30 +5967,17 @@ const baseAppMethodAliases = [
   ["restartAsync", "RestartAsync"],
   ["save", "Save"],
   ["saveNoValidate", "SaveNoValidate"],
-  ["saveWithContext", "SaveWithContext"],
-  ["saveNoValidateWithContext", "SaveNoValidateWithContext"],
   ["saveSync", "SaveSync"],
   ["saveNoValidateSync", "SaveNoValidateSync"],
-  ["saveWithContextSync", "SaveWithContextSync"],
-  ["saveNoValidateWithContextSync", "SaveNoValidateWithContextSync"],
   ["auxSave", "AuxSave"],
   ["auxSaveNoValidate", "AuxSaveNoValidate"],
-  ["auxSaveWithContext", "AuxSaveWithContext"],
-  ["auxSaveNoValidateWithContext", "AuxSaveNoValidateWithContext"],
   ["auxSaveSync", "AuxSaveSync"],
   ["auxSaveNoValidateSync", "AuxSaveNoValidateSync"],
-  ["auxSaveWithContextSync", "AuxSaveWithContextSync"],
-  ["auxSaveNoValidateWithContextSync", "AuxSaveNoValidateWithContextSync"],
   ["delete", "Delete"],
-  ["deleteWithContext", "DeleteWithContext"],
   ["deleteSync", "DeleteSync"],
-  ["deleteWithContextSync", "DeleteWithContextSync"],
   ["auxDelete", "AuxDelete"],
-  ["auxDeleteWithContext", "AuxDeleteWithContext"],
   ["auxDeleteSync", "AuxDeleteSync"],
-  ["auxDeleteWithContextSync", "AuxDeleteWithContextSync"],
   ["validate", "Validate"],
-  ["validateWithContext", "ValidateWithContext"],
   ["validateSync", "ValidateSync"],
   ["runInTransaction", "RunInTransaction"],
   ["runInTransactionSync", "RunInTransactionSync"],

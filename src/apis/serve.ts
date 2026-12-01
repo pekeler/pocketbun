@@ -1,5 +1,3 @@
-// Ported from pocketbase/apis/serve.go
-
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -13,8 +11,11 @@ import {
   runsClusterSingletons,
   validateWorkerCount,
 } from "../internal/cluster/context.ts";
+// Ported from pocketbase/apis/serve.go
+import { contextSignal } from "../internal/compat/context.ts";
 import { Router } from "../tools/router/router.ts";
 import { FireAndForget } from "../tools/routine/routine.ts";
+import { DistDirFS } from "../ui/embed.ts";
 import { NewRouter, Static, StaticWildcardParam } from "./base.ts";
 import { DefaultInstallerFunc, loadInstallerAsync } from "./installer.ts";
 import { RequestEventKeySkipSuccessActivityLog } from "./middlewares.ts";
@@ -45,10 +46,7 @@ type BuiltServeHandler = {
 };
 
 const serveModuleDir = dirname(fileURLToPath(import.meta.url));
-const adminDistPath = resolveServeAssetPath(serveModuleDir, [
-  "../../vendor/pocketbase-admin-ui/dist",
-  "../vendor/pocketbase-admin-ui/dist",
-]);
+const adminDistPath = DistDirFS.root;
 // PocketBun-only: brand the vendored Admin UI at runtime without modifying upstream assets.
 const adminBrandingScriptFileName = "pocketbun-branding.js";
 const adminBrandingScriptRoute = `/_/${adminBrandingScriptFileName}`;
@@ -107,6 +105,7 @@ function buildServeHandlerWithEvent(
   config: ServeConfig = {},
   allowAsyncServeHooks: boolean,
 ): BuiltServeHandler | Promise<BuiltServeHandler> {
+  const parentSignal = contextSignal(app.Context());
   const router = NewRouter(app);
   router.Bind(
     CORS({
@@ -140,6 +139,7 @@ function buildServeHandlerWithEvent(
         serveEvent,
         handler: router.buildHandler(
           ({ request, requestUrl, params, remoteAddress, remoteAddressResolver, pattern }) => {
+            if (parentSignal) request = new Request(request, { signal: AbortSignal.any([request.signal, parentSignal]) });
             return new RequestEvent({ app, request, requestUrl, params, remoteAddress, remoteAddressResolver, pattern });
           },
           { lazyRemoteAddress: true, lazyRequestUrl: true },
@@ -155,6 +155,7 @@ function buildServeHandlerWithEvent(
     serveEvent,
     handler: router.buildHandler(
       ({ request, requestUrl, params, remoteAddress, remoteAddressResolver, pattern }) => {
+        if (parentSignal) request = new Request(request, { signal: AbortSignal.any([request.signal, parentSignal]) });
         return new RequestEvent({ app, request, requestUrl, params, remoteAddress, remoteAddressResolver, pattern });
       },
       { lazyRemoteAddress: true, lazyRequestUrl: true },

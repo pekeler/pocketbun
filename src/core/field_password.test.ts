@@ -247,7 +247,7 @@ describe("password field", () => {
       ];
 
       for (const scenario of scenarios) {
-        const err = scenario.field.ValidateValue(null, app, scenario.setup());
+        const err = scenario.field.ValidateValue(app, scenario.setup());
         expect(Boolean(err)).toBe(scenario.expectError);
       }
     } finally {
@@ -335,7 +335,7 @@ describe("password field", () => {
         const field = scenario.build();
         collection.Fields.Add(field);
 
-        const errs = field.ValidateSettings(null, app, collection);
+        const errs = field.ValidateSettings(app, collection);
         testValidationErrors(errs, scenario.expectErrors);
       }
     } finally {

@@ -21,7 +21,6 @@ import {
   encodeClusterRealtimeRecord,
   RealtimeClientAuthKey,
   RealtimeClientIPKey,
-  RealtimeOAuth2SubscriptionClientIPKey,
 } from "./realtime.ts";
 import { buildServeHandler } from "./serve.ts";
 
@@ -147,7 +146,6 @@ describe("realtime subscribe", () => {
     client.Unsubscribe();
     client.Unset(RealtimeClientAuthKey);
     client.Unset(RealtimeClientIPKey);
-    client.Unset(RealtimeOAuth2SubscriptionClientIPKey);
   };
 
   const validSubscriptionsLimit = Array.from({ length: 1000 }, (_, i) => JSON.stringify(i));
@@ -238,7 +236,6 @@ describe("realtime subscribe", () => {
         app.SubscriptionsBroker().Register(client);
       },
       afterTest: () => {
-        expect(client.Get(RealtimeOAuth2SubscriptionClientIPKey)).toBeUndefined();
         resetClient();
       },
     },
@@ -256,7 +253,6 @@ describe("realtime subscribe", () => {
         app.SubscriptionsBroker().Register(client);
       },
       afterTest: () => {
-        expect(client.Get(RealtimeOAuth2SubscriptionClientIPKey)).toBe("127.0.0.2");
         resetClient();
       },
     },

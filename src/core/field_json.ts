@@ -110,7 +110,7 @@ export class JSONField implements Field, MaxBodySizeCalculator {
   }
 
   // ValidateValue implements [Field.ValidateValue] interface method.
-  ValidateValue(_ctx: unknown, _app: App, record: RecordLike): Error | null {
+  ValidateValue(_app: App, record: RecordLike): Error | null {
     const raw = record.GetRaw(this.Name);
     if (!(raw instanceof JSONRaw)) {
       return ErrUnsupportedValueType;
@@ -136,7 +136,7 @@ export class JSONField implements Field, MaxBodySizeCalculator {
   }
 
   // ValidateSettings implements [Field.ValidateSettings] interface method.
-  ValidateSettings(_ctx: unknown, _app: App, _collection: Collection): Error | null {
+  ValidateSettings(_app: App, _collection: Collection): Error | null {
     const errors: Record<string, Error> = {};
     const idErr = defaultFieldIdValidationRule(this.Id);
     if (idErr) {

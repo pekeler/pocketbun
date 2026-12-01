@@ -3,6 +3,7 @@
 import type { Collection } from "./collection_model.ts";
 import type { Record as RecordModel } from "./record_model.ts";
 import { toStringValue } from "../internal/compat/cast.ts";
+import { contextError } from "../internal/compat/context.ts";
 import { newError, ValidationErrors, ErrRequired } from "../internal/compat/validation.ts";
 import { File } from "../tools/filesystem/file.ts";
 import { NotFoundError, ThumbSizeRegex } from "../tools/filesystem/filesystem.ts";
@@ -181,7 +182,7 @@ export class FileField
   }
 
   // ValidateSettings implements [Field.ValidateSettings] interface method.
-  ValidateSettings(_ctx: unknown, _app: App, _collection: Collection): Error | null {
+  ValidateSettings(_app: App, _collection: Collection): Error | null {
     const errors: Record<string, Error> = {};
     const idErr = defaultFieldIdValidationRule(this.Id);
     if (idErr) {
@@ -219,7 +220,7 @@ export class FileField
   }
 
   // ValidateValue implements [Field.ValidateValue] interface method.
-  ValidateValue(_ctx: unknown, app: App, record: RecordLike): Error | null {
+  ValidateValue(app: App, record: RecordLike): Error | null {
     const files = this.toSliceValue(record.GetRaw(this.Name));
     if (files.length === 0) {
       if (this.Required) {
@@ -279,7 +280,7 @@ export class FileField
     return null;
   }
 
-  async ValidateValueAsync(_ctx: unknown, app: App, record: RecordLike): Promise<Error | null> {
+  async ValidateValueAsync(app: App, record: RecordLike): Promise<Error | null> {
     const files = this.toSliceValue(record.GetRaw(this.Name));
     if (files.length === 0) {
       if (this.Required) {
@@ -365,7 +366,6 @@ export class FileField
   //
   // note: files delete after records deletion is handled globally by the app FileManager hook
   async Intercept(
-    ctx: unknown,
     app: App,
     record: RecordLike,
     actionName: string,
@@ -376,14 +376,14 @@ export class FileField
       case InterceptorActionUpdateExecute: {
         const oldValue = this.getLatestOldValue(app, record);
 
-        const uploadErr = await this.processFilesToUpload(ctx, app, record);
+        const uploadErr = await this.processFilesToUpload(app.Context(), app, record);
         if (uploadErr) {
           return uploadErr;
         }
 
         const execErr = await actionFunc();
         if (execErr) {
-          const cleanupErr = await this.afterRecordExecuteFailure(ctx, app, record);
+          const cleanupErr = await this.afterRecordExecuteFailure(null, app, record);
           if (cleanupErr) {
             return new Error(`${execErr.message}; ${cleanupErr.message}`);
           }
@@ -400,7 +400,7 @@ export class FileField
           return actionFunc();
         }
 
-        const [failedToDelete, deleteErr] = await this.deleteNewlyUploadedFiles(ctx, app, record);
+        const [failedToDelete, deleteErr] = await this.deleteNewlyUploadedFiles(null, app, record);
         if (deleteErr) {
           app
             .Logger()
@@ -416,7 +416,7 @@ export class FileField
         record.SetRaw(`${deletedFilesPrefix}${this.Name}`, null);
 
         if (record.IsNew()) {
-          const err = await this.deleteEmptyRecordDir(ctx, app, record);
+          const err = await this.deleteEmptyRecordDir(app, record);
           if (err) {
             app.Logger().Warn("Failed to delete empty dir after new record commit failure", "error", err);
           }
@@ -428,7 +428,7 @@ export class FileField
       case InterceptorActionAfterUpdate: {
         record.SetRaw(`${uploadedFilesPrefix}${this.Name}`, null);
 
-        const err = await this.processFilesToDelete(ctx, app, record);
+        const err = await this.processFilesToDelete(app.Context(), app, record);
         if (err) {
           return err;
         }
@@ -645,9 +645,9 @@ export class FileField
     return err;
   }
 
-  private async deleteEmptyRecordDir(ctx: unknown, app: App, record: RecordLike): Promise<Error | null> {
+  private async deleteEmptyRecordDir(app: App, record: RecordLike): Promise<Error | null> {
     await using fsys = await newFilesystemAsync(app);
-    fsys.SetContext(ctx);
+    fsys.SetContext(null); // Ensure cleanup runs even when the app context was cancelled.
 
     const dir = (record as unknown as RecordModel).BaseFilesPath();
     if (!(await fsys.IsEmptyDir(dir))) {
@@ -716,7 +716,7 @@ export class FileField
         await fsys.UploadFile(upload, path);
         succeeded.push(upload.Name);
       } catch (error) {
-        await this.deleteFilesByNamesList(ctx, app, record, succeeded);
+        await this.deleteFilesByNamesList(newContextIfInvalid(ctx), app, record, succeeded);
         return new Error(`failed to upload all files: ${(error as Error).message}`);
       }
     }
@@ -792,3 +792,8 @@ export class FileField
 }
 
 Fields[FieldTypeFile] = () => new FileField();
+
+// newContextIfInvalid returns a new background context if the provided one was cancelled.
+function newContextIfInvalid(ctx: unknown): unknown {
+  return contextError(ctx) ? null : ctx;
+}

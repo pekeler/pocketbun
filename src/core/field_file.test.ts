@@ -377,7 +377,7 @@ describe("file field", () => {
       ];
 
       for (const scenario of scenarios) {
-        const err = scenario.field.ValidateValue(null, app, scenario.record());
+        const err = scenario.field.ValidateValue(app, scenario.record());
         expect(Boolean(err)).toBe(scenario.expectError);
       }
     } finally {
@@ -414,10 +414,10 @@ describe("file field", () => {
       const record = NewRecord(collection);
       record.SetRaw("file", upload);
 
-      const syncErr = field.ValidateValue(null, app, record);
+      const syncErr = field.ValidateValue(app, record);
       expect(syncErr).not.toBeNull();
 
-      const asyncErr = await field.ValidateValueAsync(null, app, record);
+      const asyncErr = await field.ValidateValueAsync(app, record);
       expect(asyncErr).toBeNull();
 
       const modelAsyncErr = await app.Validate(record);
@@ -549,7 +549,7 @@ describe("file field", () => {
         const collection = NewBaseCollection("test_collection");
         collection.Fields.Add(field);
 
-        const err = field.ValidateSettings(null, app, collection);
+        const err = field.ValidateSettings(app, collection);
         testValidationErrors(err, scenario.expectErrors);
       }
     } finally {
@@ -879,3 +879,60 @@ async function checkRecordFiles(app: App, record: ReturnType<typeof NewRecord>, 
     await fsys.Close();
   }
 }
+
+it("file cleanup survives cancellation after upload and before persistence", async () => {
+  const { TimeoutContext } = await import("../internal/compat/context.ts");
+  const { app, cleanup } = await newTestApp();
+  const ctx = new TimeoutContext(60);
+  try {
+    const collection = NewBaseCollection("cancelled_file_cleanup");
+    const field = Object.assign(new FileField(), { Name: "file" });
+    collection.Fields.Add(field);
+    expect(await app.Save(collection)).toBeNull();
+    const record = NewRecord(collection);
+    record.Id = "testrecord00001";
+    const file = NewFileFromBytes(new TextEncoder().encode("test"), "upload.txt");
+    record.Set("file", file);
+    const failure = new Error("persistence failed");
+    expect(
+      await field.Intercept(app.withContext(ctx), record, "createExecute", () => {
+        ctx.cancel();
+        return failure;
+      }),
+    ).toBe(failure);
+    await using fsys = app.NewFilesystem();
+    expect(await fsys.Exists(`${record.BaseFilesPath()}/${file.Name}`)).toBe(false);
+  } finally {
+    ctx.cancel();
+    await cleanup();
+  }
+});
+
+it("partial file uploads are removed even when the upload context is cancelled", async () => {
+  const { TimeoutContext } = await import("../internal/compat/context.ts");
+  const { app, cleanup } = await newTestApp();
+  const ctx = new TimeoutContext(60);
+  try {
+    const collection = NewBaseCollection("cancelled_partial_upload");
+    const field = Object.assign(new FileField(), { Name: "files", MaxSelect: 2 });
+    collection.Fields.Add(field);
+    expect(await app.Save(collection)).toBeNull();
+    const record = NewRecord(collection);
+    record.Id = "testrecord00001";
+    const files = [NewFileFromBytes(new Uint8Array([1]), "first.txt"), NewFileFromBytes(new Uint8Array([2]), "second.txt")];
+    record.Set("files", files);
+    let writers = 0;
+    app.onFilesystemNewWriter().BindFunc(async (event) => {
+      if (++writers === 2) ctx.cancel();
+      await event.Next();
+      return null;
+    });
+    const error = await field.Intercept(app.withContext(ctx), record, "createExecute", () => null);
+    expect(error?.message).toContain("failed to upload all files");
+    await using fsys = app.NewFilesystem();
+    for (const file of files) expect(await fsys.Exists(`${record.BaseFilesPath()}/${file.Name}`)).toBe(false);
+  } finally {
+    ctx.cancel();
+    await cleanup();
+  }
+});

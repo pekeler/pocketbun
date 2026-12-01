@@ -65,14 +65,14 @@ export interface Field {
   Type(): string;
   ColumnType(app: unknown): string;
   PrepareValue(record: RecordLike, raw: unknown): unknown;
-  ValidateValue(ctx: unknown, app: unknown, record: RecordLike): Error | null;
-  ValidateSettings(ctx: unknown, app: unknown, collection: Collection): Error | null;
+  ValidateValue(app: unknown, record: RecordLike): Error | null;
+  ValidateSettings(app: unknown, collection: Collection): Error | null;
 }
 
 // AsyncFieldValueValidator defines an optional field interface for async
 // value validation in non-blocking runtime paths.
 export interface AsyncFieldValueValidator {
-  ValidateValueAsync(ctx: unknown, app: unknown, record: RecordLike): Error | null | Promise<Error | null>;
+  ValidateValueAsync(app: unknown, record: RecordLike): Error | null | Promise<Error | null>;
 }
 
 // AsyncValidationRequirement defines an optional field interface for
@@ -115,7 +115,6 @@ export interface MultiValuer {
 // Record related operations (create, delete, validate, etc.).
 export interface RecordInterceptor {
   Intercept(
-    ctx: unknown,
     app: unknown,
     record: RecordLike,
     actionName: string,

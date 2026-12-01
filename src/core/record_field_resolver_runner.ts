@@ -34,6 +34,9 @@ export const FieldTypeJSON = "json";
 export const FieldTypeGeoPoint = "geoPoint";
 
 // maxNestedRels defines the max allowed nested relations depth.
+// concatDelimiter contains invalid collection/field characters to prevent alias collisions.
+const concatDelimiter = "-";
+
 const maxNestedRels = 6;
 
 // list of auth filter fields that don't require join with the auth
@@ -116,7 +119,7 @@ class Runner {
 
     this.multiMatch.targetTableAlias = this.activeTableAlias;
     this.multiMatch.fromTableName = columnify(this.activeCollectionName);
-    this.multiMatch.fromTableAlias = `__mm_${this.activeTableAlias}`;
+    this.multiMatch.fromTableAlias = `__mm${concatDelimiter}${this.activeTableAlias}`;
     this.multiMatchActiveTableAlias = this.multiMatch.fromTableAlias;
   }
 
@@ -134,16 +137,17 @@ class Runner {
 
     this.activeCollectionName = collection.name;
     if (alias) {
-      this.activeTableAlias = columnify(`__collection_alias_${alias}`) + this.resolver.joinAliasSuffix;
+      this.activeTableAlias = columnify(`__collection_alias${concatDelimiter}${alias}`) + this.resolver.joinAliasSuffix;
     } else {
-      this.activeTableAlias = columnify(`__collection_${this.activeCollectionName}`) + this.resolver.joinAliasSuffix;
+      this.activeTableAlias =
+        columnify(`__collection${concatDelimiter}${this.activeCollectionName}`) + this.resolver.joinAliasSuffix;
     }
 
     this.withMultiMatch = true;
 
     this.resolver.registerJoin(columnify(collection.name), this.activeTableAlias, null);
 
-    this.multiMatchActiveTableAlias = `__mm_${this.activeTableAlias}`;
+    this.multiMatchActiveTableAlias = `__mm${concatDelimiter}${this.activeTableAlias}`;
     this.multiMatch.joins.push({
       tableName: columnify(collection.name),
       tableAlias: this.multiMatchActiveTableAlias,
@@ -165,14 +169,14 @@ class Runner {
 
     const collection = info.auth.collection();
     this.activeCollectionName = collection.name;
-    this.activeTableAlias = `__auth_${columnify(this.activeCollectionName)}${this.resolver.joinAliasSuffix}`;
+    this.activeTableAlias = `__auth${concatDelimiter}${columnify(this.activeCollectionName)}${this.resolver.joinAliasSuffix}`;
 
     this.resolver.registerJoin(columnify(this.activeCollectionName), this.activeTableAlias, {
       sql: `{{${this.activeTableAlias}}}.{{id}}=?`,
       params: [info.auth.id],
     });
 
-    this.multiMatchActiveTableAlias = `__mm_${this.activeTableAlias}`;
+    this.multiMatchActiveTableAlias = `__mm${concatDelimiter}${this.activeTableAlias}`;
     this.multiMatch.joins.push({
       tableName: columnify(this.activeCollectionName),
       tableAlias: this.multiMatchActiveTableAlias,
@@ -263,7 +267,7 @@ class Runner {
 
     const placeholder = this.resolver.nextGeneratedName("dataEach");
     const cleanFieldName = columnify(bodyField.name);
-    const jeAlias = `__dataEach_je_${cleanFieldName}${this.resolver.joinAliasSuffix}`;
+    const jeAlias = `__dataEach_je${concatDelimiter}${cleanFieldName}${this.resolver.joinAliasSuffix}`;
     this.resolver.registerJoin(`json_each({:${placeholder}})`, jeAlias, null, [bodyItemsRaw]);
 
     const result: ResolverResult = {
@@ -279,7 +283,7 @@ class Runner {
 
     if (this.withMultiMatch) {
       const placeholder2 = `mm${placeholder}`;
-      const jeAlias2 = `__mm_${jeAlias}`;
+      const jeAlias2 = `__mm${concatDelimiter}${jeAlias}`;
       this.multiMatch.joins.push({
         tableName: `json_each({:${placeholder2}})`,
         tableAlias: jeAlias2,
@@ -305,7 +309,9 @@ class Runner {
     }
 
     this.activeCollectionName = relCollection.name;
-    this.activeTableAlias = columnify(`__data_${relCollection.name}_${bodyField.name}`) + this.resolver.joinAliasSuffix;
+    this.activeTableAlias =
+      columnify(`__data${concatDelimiter}${relCollection.name}${concatDelimiter}${bodyField.name}`) +
+      this.resolver.joinAliasSuffix;
 
     const relJoinExpr =
       dataRelIds.length === 1
@@ -320,7 +326,7 @@ class Runner {
       this.withMultiMatch = true;
     }
 
-    this.multiMatchActiveTableAlias = `__mm_${this.activeTableAlias}`;
+    this.multiMatchActiveTableAlias = `__mm${concatDelimiter}${this.activeTableAlias}`;
     const relMultiMatchExpr =
       dataRelIds.length === 1
         ? `[[${this.multiMatchActiveTableAlias}.id]]=?`
@@ -431,7 +437,7 @@ class Runner {
 
         const cleanProp = columnify(prop);
         const cleanBackFieldName = columnify(backField.name);
-        const newTableAlias = `${this.activeTableAlias}_${cleanProp}${this.resolver.joinAliasSuffix}`;
+        const newTableAlias = `${this.activeTableAlias}${concatDelimiter}${cleanProp}${this.resolver.joinAliasSuffix}`;
         const newCollectionName = columnify(backCollection.name);
 
         const isBackRelMultiple = isMultiValuerMultiple(backField);
@@ -442,7 +448,7 @@ class Runner {
             params: [],
           });
         } else {
-          const jeAlias = `__je_${newTableAlias}`;
+          const jeAlias = `__je${concatDelimiter}${newTableAlias}`;
           this.resolver.registerJoin(newCollectionName, newTableAlias, {
             sql: `[[${this.activeTableAlias}.id]] IN (SELECT [[${jeAlias}.value]] FROM ${JSONEach(
               `${newTableAlias}.${cleanBackFieldName}`,
@@ -461,7 +467,7 @@ class Runner {
           this.withMultiMatch = !hasUniqueIndex;
         }
 
-        const newTableAlias2 = `${this.multiMatchActiveTableAlias}_${cleanProp}${this.resolver.joinAliasSuffix}`;
+        const newTableAlias2 = `${this.multiMatchActiveTableAlias}${concatDelimiter}${cleanProp}${this.resolver.joinAliasSuffix}`;
 
         if (!isBackRelMultiple) {
           this.multiMatch.joins.push({
@@ -473,7 +479,7 @@ class Runner {
             },
           });
         } else {
-          const jeAlias2 = `__je_${newTableAlias2}`;
+          const jeAlias2 = `__je${concatDelimiter}${newTableAlias2}`;
           this.multiMatch.joins.push({
             tableName: newCollectionName,
             tableAlias: newTableAlias2,
@@ -506,7 +512,7 @@ class Runner {
 
       const cleanFieldName = columnify(field.name);
       const prefixedFieldName = `${this.activeTableAlias}.${cleanFieldName}`;
-      const newTableAlias = `${this.activeTableAlias}_${cleanFieldName}${this.resolver.joinAliasSuffix}`;
+      const newTableAlias = `${this.activeTableAlias}${concatDelimiter}${cleanFieldName}${this.resolver.joinAliasSuffix}`;
       const newCollectionName = relCollection.name;
 
       if (!isMultiValuerMultiple(field)) {
@@ -515,7 +521,7 @@ class Runner {
           params: [],
         });
       } else {
-        const jeAlias = `__je_${newTableAlias}`;
+        const jeAlias = `__je${concatDelimiter}${newTableAlias}`;
         this.resolver.registerJoin(JSONEach(prefixedFieldName), jeAlias, null);
         this.resolver.registerJoin(columnify(newCollectionName), newTableAlias, {
           sql: `[[${newTableAlias}.id]] = [[${jeAlias}.value]]`,
@@ -530,7 +536,7 @@ class Runner {
         this.withMultiMatch = true;
       }
 
-      const newTableAlias2 = `${this.multiMatchActiveTableAlias}_${cleanFieldName}`;
+      const newTableAlias2 = `${this.multiMatchActiveTableAlias}${concatDelimiter}${cleanFieldName}`;
       const prefixedFieldName2 = `${this.multiMatchActiveTableAlias}.${cleanFieldName}`;
 
       if (!isMultiValuerMultiple(field)) {
@@ -543,7 +549,7 @@ class Runner {
           },
         });
       } else {
-        const jeAlias2 = `${this.multiMatchActiveTableAlias}_${cleanFieldName}_je`;
+        const jeAlias2 = `${this.multiMatchActiveTableAlias}${concatDelimiter}${cleanFieldName}${concatDelimiter}je`;
         this.multiMatch.joins.push(
           {
             tableName: JSONEach(prefixedFieldName2),
@@ -599,7 +605,7 @@ class Runner {
     }
 
     if (modifier === eachModifier && isMultiValuerField(field)) {
-      const jeAlias = `__je_${this.activeTableAlias}_${cleanFieldName}${this.resolver.joinAliasSuffix}`;
+      const jeAlias = `__je${concatDelimiter}${this.activeTableAlias}${concatDelimiter}${cleanFieldName}${this.resolver.joinAliasSuffix}`;
       this.resolver.registerJoin(JSONEach(`${this.activeTableAlias}.${cleanFieldName}`), jeAlias, null);
 
       const result: ResolverResult = {
@@ -613,7 +619,7 @@ class Runner {
       }
 
       if (this.withMultiMatch) {
-        const jeAlias2 = `__je_${this.multiMatchActiveTableAlias}_${cleanFieldName}${this.resolver.joinAliasSuffix}`;
+        const jeAlias2 = `__je${concatDelimiter}${this.multiMatchActiveTableAlias}${concatDelimiter}${cleanFieldName}${this.resolver.joinAliasSuffix}`;
         this.multiMatch.joins.push({
           tableName: JSONEach(`${this.multiMatchActiveTableAlias}.${cleanFieldName}`),
           tableAlias: jeAlias2,

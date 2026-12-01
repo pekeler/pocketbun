@@ -71,17 +71,17 @@ describe("backups", () => {
       const expectedAppNamePrefix = `test_${"a".repeat(45)}`;
 
       app.store().set(StoreKeyActiveBackup, "");
-      const pendingErr = await app.CreateBackup({}, "test.zip");
+      const pendingErr = await app.CreateBackup("test.zip");
       expect(pendingErr).not.toBeNull();
       app.store().remove(StoreKeyActiveBackup);
 
-      const autoErr = await app.CreateBackup({}, "");
+      const autoErr = await app.CreateBackup("");
       expect(autoErr).toBeNull();
 
-      const customErr = await app.CreateBackup({}, "custom");
+      const customErr = await app.CreateBackup("custom");
       expect(customErr).toBeNull();
 
-      const replaceErr = await app.CreateBackup({}, "custom");
+      const replaceErr = await app.CreateBackup("custom");
       expect(replaceErr).toBeNull();
 
       const backupsDir = join(app.DataDir(), LocalBackupsDirName);
@@ -136,7 +136,7 @@ describe("backups", () => {
         return backup;
       });
 
-      expect(await app.CreateBackup({}, "consistent.zip")).toBeNull();
+      expect(await app.CreateBackup("consistent.zip")).toBeNull();
       expect(created).toBeTrue();
       const backupPath = join(app.DataDir(), LocalBackupsDirName, "consistent.zip");
       await ExtractAsync(backupPath, extracted);
@@ -155,18 +155,18 @@ describe("backups", () => {
   it("RestoreBackup", async () => {
     const { app, cleanup } = await newTestApp();
     try {
-      const initialErr = await app.CreateBackup({}, "initial");
+      const initialErr = await app.CreateBackup("initial");
       expect(initialErr).toBeNull();
 
-      const testErr = await app.CreateBackup({}, "test");
+      const testErr = await app.CreateBackup("test");
       expect(testErr).toBeNull();
 
       app.store().set(StoreKeyActiveBackup, "");
-      const pendingErr = await app.RestoreBackup({}, "test");
+      const pendingErr = await app.RestoreBackup("test");
       expect(pendingErr).not.toBeNull();
       app.store().remove(StoreKeyActiveBackup);
 
-      const missingErr = await app.RestoreBackup({}, "missing");
+      const missingErr = await app.RestoreBackup("missing");
       expect(missingErr).not.toBeNull();
     } finally {
       await cleanup();
@@ -185,14 +185,14 @@ describe("backups", () => {
       await verifyPocketBaseBackupFixture(backupPath);
 
       if (process.platform === "win32") {
-        const error = await app.RestoreBackup({}, name);
+        const error = await app.RestoreBackup(name);
         expect(error?.message).toBe("restore is not supported on Windows");
         return;
       }
 
       // Keep this test process alive so it can reopen the restored databases.
       (app as unknown as { RestartAsync: () => Promise<Error | null> }).RestartAsync = async () => null;
-      expect(await app.RestoreBackup({}, name)).toBeNull();
+      expect(await app.RestoreBackup(name)).toBeNull();
       await app.clearBootstrap();
 
       // Bootstrapping applies the restored PocketBase log-retention settings,
@@ -211,4 +211,19 @@ describe("backups", () => {
       await cleanup();
     }
   });
+});
+
+it("app context cancellation prevents backup creation and releases its lease", async () => {
+  const { TimeoutContext } = await import("../internal/compat/context.ts");
+  const { app, cleanup } = await newTestApp();
+  const ctx = new TimeoutContext(0);
+  try {
+    const error = await app.withContext(ctx).CreateBackup("cancelled.zip");
+    expect(error?.message).toContain("context deadline exceeded");
+    expect(app.store().get(StoreKeyActiveBackup)).toBeUndefined();
+    expect(await app.CreateBackup("uncancelled.zip")).toBeNull();
+  } finally {
+    ctx.cancel();
+    await cleanup();
+  }
 });

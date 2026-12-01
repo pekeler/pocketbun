@@ -270,12 +270,10 @@ export async function deliverClusterOAuth2Redirect(
   clientId: string,
   requestIP: string,
   data: string,
-): Promise<"delivered" | "absent" | "duplicate" | "invalid"> {
-  const result = await requestCoordinator({ kind: "oauth2.deliver", clientId, requestIP, data, mode: "deliver" });
-  if (result === "delivered" || result === "duplicate" || result === "invalid") {
-    return result;
-  }
-  return "absent";
+  mode: "probe" | "deliver" = "deliver",
+): Promise<string> {
+  const result = await requestCoordinator({ kind: "oauth2.deliver", clientId, requestIP, data, mode });
+  return typeof result === "string" ? result : "absent";
 }
 
 export async function acquireClusterBackupLease(name: string): Promise<string | null> {

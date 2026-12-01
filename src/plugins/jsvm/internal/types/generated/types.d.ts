@@ -337,6 +337,13 @@ declare function nullArray(): Array<any>;
  */
 declare function nullObject(): { get(key: string): any; set(key: string, value: any): void };
 
+interface TimeoutContext extends context.Context {} // merge
+/** Creates a cancellable context with a timeout in seconds and optional parent. */
+declare class TimeoutContext implements context.Context {
+  constructor(seconds: number, parentCtx?: context.Context);
+  cancel(): void;
+}
+
 interface Context extends context.Context {} // merge
 /**
  * Context creates a new empty Go context.Context.
@@ -3636,6 +3643,9 @@ namespace dbx {
    * and those manipulating DB data or schema (e.g. INSERT statements, CREATE TABLE statements).
    */
   interface Builder {
+    /** Unwrap returns the underlying database builder. */
+    unwrap(): Builder;
+
     [key: string]: any;
     /**
      * NewQuery creates a new Query object with the given SQL statement.
@@ -3780,7 +3790,10 @@ namespace dbx {
   /**
    * BaseBuilder provides a basic implementation of the Builder interface.
    */
-  interface BaseBuilder {}
+  interface BaseBuilder {
+    /** Unwrap returns the underlying database builder. */
+    unwrap(): Builder;
+  }
   interface newBaseBuilder {
     /**
      * NewBaseBuilder creates a new BaseBuilder instance.
@@ -4458,6 +4471,9 @@ namespace dbx {
    */
   type _sJrkBZt = Builder;
   interface DB extends _sJrkBZt {
+    /** Unwrap returns the underlying database builder. */
+    unwrap(): Builder;
+
     /**
      * FieldMapper maps struct fields to DB columns. Defaults to DefaultFieldMapFunc.
      */
@@ -5674,7 +5690,10 @@ namespace dbx {
    * Tx enhances sql.Tx with additional querying methods.
    */
   type _sYPglDs = Builder;
-  interface Tx extends _sYPglDs {}
+  interface Tx extends _sYPglDs {
+    /** Unwrap returns the underlying database builder. */
+    unwrap(): Builder;
+  }
   interface Tx {
     /**
      * Commit commits the transaction.
@@ -6164,6 +6183,11 @@ namespace core {
    * on a specific wrapped app struct (hence the large interface size).
    */
   interface App {
+    /** Context returns the context associated with the current app instance. */
+    context(): context.Context;
+    /** Creates a shallow app copy whose operations share the supplied context. */
+    withContext(ctx: context.Context): App;
+
     [key: string]: any;
     /**
      * unsafeWithoutHooks returns a shallow copy of the current app WITHOUT any registered hooks.
@@ -6285,7 +6309,7 @@ namespace core {
      * Please refer to the godoc of the specific CoreApp implementation
      * for details on the backup procedures.
      */
-    createBackup(ctx: context.Context, name: string): void;
+    createBackup(name: string): void;
     /**
      * restoreBackup restores the backup with the specified name and restarts
      * the current running application process.
@@ -6298,7 +6322,7 @@ namespace core {
      *
      * NB! This feature is experimental and currently is expected to work only on UNIX based systems.
      */
-    restoreBackup(ctx: context.Context, name: string): void;
+    restoreBackup(name: string): void;
     /**
      * restart restarts (aka. replaces) the current running application process.
      *
@@ -6493,19 +6517,9 @@ namespace core {
      */
     delete(model: Model): void;
     /**
-     * Delete deletes the specified model from the regular app database
-     * (the context could be used to limit the query execution).
-     */
-    deleteWithContext(ctx: context.Context, model: Model): void;
-    /**
      * auxDelete deletes the specified model from the auxiliary database.
      */
     auxDelete(model: Model): void;
-    /**
-     * auxDeleteWithContext deletes the specified model from the auxiliary database
-     * (the context could be used to limit the query execution).
-     */
-    auxDeleteWithContext(ctx: context.Context, model: Model): void;
     /**
      * save validates and saves the specified model into the regular app database.
      *
@@ -6513,24 +6527,11 @@ namespace core {
      */
     save(model: Model): void;
     /**
-     * saveWithContext is the same as [app.save()] but allows specifying a context to limit the db execution.
-     *
-     * If you don't want to run validations, use [app.saveNoValidateWithContext()].
-     */
-    saveWithContext(ctx: context.Context, model: Model): void;
-    /**
      * saveNoValidate saves the specified model into the regular app database without performing validations.
      *
      * If you want to also run validations before persisting, use [app.save()].
      */
     saveNoValidate(model: Model): void;
-    /**
-     * saveNoValidateWithContext is the same as [app.saveNoValidate()]
-     * but allows specifying a context to limit the db execution.
-     *
-     * If you want to also run validations before persisting, use [app.saveWithContext()].
-     */
-    saveNoValidateWithContext(ctx: context.Context, model: Model): void;
     /**
      * auxSave validates and saves the specified model into the auxiliary app database.
      *
@@ -6538,32 +6539,15 @@ namespace core {
      */
     auxSave(model: Model): void;
     /**
-     * auxSaveWithContext is the same as [app.auxSave()] but allows specifying a context to limit the db execution.
-     *
-     * If you don't want to run validations, use [app.auxSaveNoValidateWithContext()].
-     */
-    auxSaveWithContext(ctx: context.Context, model: Model): void;
-    /**
      * auxSaveNoValidate saves the specified model into the auxiliary app database without performing validations.
      *
      * If you want to also run validations before persisting, use [app.auxSave()].
      */
     auxSaveNoValidate(model: Model): void;
     /**
-     * auxSaveNoValidateWithContext is the same as [app.auxSaveNoValidate()]
-     * but allows specifying a context to limit the db execution.
-     *
-     * If you want to also run validations before persisting, use [app.auxSaveWithContext()].
-     */
-    auxSaveNoValidateWithContext(ctx: context.Context, model: Model): void;
-    /**
      * validate triggers the onModelValidate hook for the specified model.
      */
     validate(model: Model): void;
-    /**
-     * validateWithContext is the same as validate but allows specifying the ModelEvent context.
-     */
-    validateWithContext(ctx: context.Context, model: Model): void;
     /**
      * runInTransaction wraps fn into a transaction for the regular app database.
      *
@@ -7879,7 +7863,7 @@ namespace core {
      * preValidate implements the [PreValidator] interface and checks
      * whether the proxy is properly loaded.
      */
-    preValidate(ctx: context.Context, app: App): void;
+    preValidate(app: App): void;
   }
   interface AuthOrigin {
     /**
@@ -7942,6 +7926,11 @@ namespace core {
     updated(): types.DateTime;
   }
   interface BaseApp {
+    /** Context returns the context associated with the current app instance. */
+    context(): context.Context;
+    /** Creates a shallow app copy whose operations share the supplied context. */
+    withContext(ctx: context.Context): App;
+
     /**
      * findAllAuthOriginsByRecord returns all AuthOrigin models linked to the provided auth record (in DESC order).
      */
@@ -8551,7 +8540,7 @@ namespace core {
      *
      * Backups can be stored on S3 if it is configured in app.settings().backups.
      */
-    createBackup(ctx: context.Context, name: string): void;
+    createBackup(name: string): void;
   }
   interface BaseApp {
     /**
@@ -8594,7 +8583,7 @@ namespace core {
      * it is possible the restore to fail during the `os.Rename` operations
      * (see https://github.com/pocketbase/pocketbase/issues/4647).
      */
-    restoreBackup(ctx: context.Context, name: string): void;
+    restoreBackup(name: string): void;
   }
   interface BaseApp {
     /**
@@ -9187,7 +9176,7 @@ namespace core {
     /**
      * preValidate defines a function that runs BEFORE the validation hooks.
      */
-    preValidate(ctx: context.Context, app: App): void;
+    preValidate(app: App): void;
   }
   /**
    * PostValidator defines an optional model interface for registering a
@@ -9199,7 +9188,7 @@ namespace core {
      * postValidate defines a function that runs AFTER the successful
      * execution of the validation hooks.
      */
-    postValidate(ctx: context.Context, app: App): void;
+    postValidate(app: App): void;
   }
   interface generateDefaultRandomId {
     /**
@@ -9228,26 +9217,14 @@ namespace core {
      */
     delete(model: Model): void;
   }
-  interface BaseApp {
-    /**
-     * Delete deletes the specified model from the regular app database
-     * (the context could be used to limit the query execution).
-     */
-    deleteWithContext(ctx: context.Context, model: Model): void;
-  }
+  interface BaseApp {}
   interface BaseApp {
     /**
      * auxDelete deletes the specified model from the auxiliary database.
      */
     auxDelete(model: Model): void;
   }
-  interface BaseApp {
-    /**
-     * auxDeleteWithContext deletes the specified model from the auxiliary database
-     * (the context could be used to limit the query execution).
-     */
-    auxDeleteWithContext(ctx: context.Context, model: Model): void;
-  }
+  interface BaseApp {}
   interface BaseApp {
     /**
      * save validates and saves the specified model into the regular app database.
@@ -9256,14 +9233,7 @@ namespace core {
      */
     save(model: Model): void;
   }
-  interface BaseApp {
-    /**
-     * saveWithContext is the same as [app.save()] but allows specifying a context to limit the db execution.
-     *
-     * If you don't want to run validations, use [app.saveNoValidateWithContext()].
-     */
-    saveWithContext(ctx: context.Context, model: Model): void;
-  }
+  interface BaseApp {}
   interface BaseApp {
     /**
      * saveNoValidate saves the specified model into the regular app database without performing validations.
@@ -9272,15 +9242,7 @@ namespace core {
      */
     saveNoValidate(model: Model): void;
   }
-  interface BaseApp {
-    /**
-     * saveNoValidateWithContext is the same as [app.saveNoValidate()]
-     * but allows specifying a context to limit the db execution.
-     *
-     * If you want to also run validations before persisting, use [app.saveWithContext()].
-     */
-    saveNoValidateWithContext(ctx: context.Context, model: Model): void;
-  }
+  interface BaseApp {}
   interface BaseApp {
     /**
      * auxSave validates and saves the specified model into the auxiliary app database.
@@ -9289,14 +9251,7 @@ namespace core {
      */
     auxSave(model: Model): void;
   }
-  interface BaseApp {
-    /**
-     * auxSaveWithContext is the same as [app.auxSave()] but allows specifying a context to limit the db execution.
-     *
-     * If you don't want to run validations, use [app.auxSaveNoValidateWithContext()].
-     */
-    auxSaveWithContext(ctx: context.Context, model: Model): void;
-  }
+  interface BaseApp {}
   interface BaseApp {
     /**
      * auxSaveNoValidate saves the specified model into the auxiliary app database without performing validations.
@@ -9305,31 +9260,21 @@ namespace core {
      */
     auxSaveNoValidate(model: Model): void;
   }
-  interface BaseApp {
-    /**
-     * auxSaveNoValidateWithContext is the same as [app.auxSaveNoValidate()]
-     * but allows specifying a context to limit the db execution.
-     *
-     * If you want to also run validations before persisting, use [app.auxSaveWithContext()].
-     */
-    auxSaveNoValidateWithContext(ctx: context.Context, model: Model): void;
-  }
+  interface BaseApp {}
   interface BaseApp {
     /**
      * validate triggers the onModelValidate hook for the specified model.
      */
     validate(model: Model): void;
   }
-  interface BaseApp {
-    /**
-     * validateWithContext is the same as validate but allows specifying the ModelEvent context.
-     */
-    validateWithContext(ctx: context.Context, model: Model): void;
-  }
+  interface BaseApp {}
   /**
    * note: expects both builder to use the same driver
    */
-  interface dualDBBuilder {}
+  interface dualDBBuilder {
+    /** Unwrap returns the underlying database builder. */
+    unwrap(): dbx.Builder;
+  }
   interface dualDBBuilder {
     /**
      * select implements the [dbx.Builder.Select] interface method.
@@ -9781,7 +9726,6 @@ namespace core {
   type _sxlrfzD = hook.Event;
   interface BackupEvent extends _sxlrfzD {
     app: App;
-    context: context.Context;
     name: string; // the name of the backup to create/restore.
     exclude: Array<string>; // list of dir entries to exclude from the backup create/restore.
   }
@@ -9877,7 +9821,6 @@ namespace core {
   }
   interface ModelEvent extends _sEannTf {
     app: App;
-    context: context.Context;
     /**
      * Could be any of the ModelEventType* constants, like:
      * - create
@@ -9894,7 +9837,6 @@ namespace core {
   type _sovJGgW = hook.Event & baseRecordEventData;
   interface RecordEvent extends _sovJGgW {
     app: App;
-    context: context.Context;
     /**
      * Could be any of the ModelEventType* constants, like:
      * - create
@@ -9911,7 +9853,6 @@ namespace core {
   type _shbiVHp = hook.Event & baseCollectionEventData;
   interface CollectionEvent extends _shbiVHp {
     app: App;
-    context: context.Context;
     /**
      * Could be any of the ModelEventType* constants, like:
      * - create
@@ -10098,7 +10039,7 @@ namespace core {
      * preValidate implements the [PreValidator] interface and checks
      * whether the proxy is properly loaded.
      */
-    preValidate(ctx: context.Context, app: App): void;
+    preValidate(app: App): void;
   }
   interface ExternalAuth {
     /**
@@ -10261,11 +10202,11 @@ namespace core {
     /**
      * ValidateSettings validates the current field value associated with the provided record.
      */
-    validateValue(ctx: context.Context, app: App, record: Record): void;
+    validateValue(app: App, record: Record): void;
     /**
      * validateSettings validates the current field settings.
      */
-    validateSettings(ctx: context.Context, app: App, collection: Collection): void;
+    validateSettings(app: App, collection: Collection): void;
   }
   /**
    * MaxBodySizeCalculator defines an optional field interface for
@@ -10353,7 +10294,7 @@ namespace core {
      * Note that users must call actionFunc() manually if they want to
      * execute the specific record action.
      */
-    intercept(ctx: context.Context, app: App, record: Record, actionName: string, actionFunc: () => void): void;
+    intercept(app: App, record: Record, actionName: string, actionFunc: () => void): void;
   }
   interface defaultFieldIdValidationRule {
     /**
@@ -10478,13 +10419,13 @@ namespace core {
     /**
      * validateValue implements [Field.validateValue] interface method.
      */
-    validateValue(ctx: context.Context, app: App, record: Record): void;
+    validateValue(app: App, record: Record): void;
   }
   interface AutodateField {
     /**
      * validateSettings implements [Field.validateSettings] interface method.
      */
-    validateSettings(ctx: context.Context, app: App, collection: Collection): void;
+    validateSettings(app: App, collection: Collection): void;
   }
   interface AutodateField {
     /**
@@ -10496,7 +10437,7 @@ namespace core {
     /**
      * intercept implements the [RecordInterceptor] interface.
      */
-    intercept(ctx: context.Context, app: App, record: Record, actionName: string, actionFunc: () => void): void;
+    intercept(app: App, record: Record, actionName: string, actionFunc: () => void): void;
   }
   /**
    * BoolField defines "bool" type field to store a single true/false value.
@@ -10607,13 +10548,13 @@ namespace core {
     /**
      * validateValue implements [Field.validateValue] interface method.
      */
-    validateValue(ctx: context.Context, app: App, record: Record): void;
+    validateValue(app: App, record: Record): void;
   }
   interface BoolField {
     /**
      * validateSettings implements [Field.validateSettings] interface method.
      */
-    validateSettings(ctx: context.Context, app: App, collection: Collection): void;
+    validateSettings(app: App, collection: Collection): void;
   }
   /**
    * DateField defines "date" type field to store a single [types.DateTime] value.
@@ -10736,13 +10677,13 @@ namespace core {
     /**
      * validateValue implements [Field.validateValue] interface method.
      */
-    validateValue(ctx: context.Context, app: App, record: Record): void;
+    validateValue(app: App, record: Record): void;
   }
   interface DateField {
     /**
      * validateSettings implements [Field.validateSettings] interface method.
      */
-    validateSettings(ctx: context.Context, app: App, collection: Collection): void;
+    validateSettings(app: App, collection: Collection): void;
   }
   /**
    * EditorField defines "editor" type field to store HTML formatted text.
@@ -10867,13 +10808,13 @@ namespace core {
     /**
      * validateValue implements [Field.validateValue] interface method.
      */
-    validateValue(ctx: context.Context, app: App, record: Record): void;
+    validateValue(app: App, record: Record): void;
   }
   interface EditorField {
     /**
      * validateSettings implements [Field.validateSettings] interface method.
      */
-    validateSettings(ctx: context.Context, app: App, collection: Collection): void;
+    validateSettings(app: App, collection: Collection): void;
   }
   interface EditorField {
     /**
@@ -11002,13 +10943,13 @@ namespace core {
     /**
      * validateValue implements [Field.validateValue] interface method.
      */
-    validateValue(ctx: context.Context, app: App, record: Record): void;
+    validateValue(app: App, record: Record): void;
   }
   interface EmailField {
     /**
      * validateSettings implements [Field.validateSettings] interface method.
      */
-    validateSettings(ctx: context.Context, app: App, collection: Collection): void;
+    validateSettings(app: App, collection: Collection): void;
   }
   /**
    * FileField defines "file" type field for managing record file(s).
@@ -11203,13 +11144,13 @@ namespace core {
     /**
      * validateSettings implements [Field.validateSettings] interface method.
      */
-    validateSettings(ctx: context.Context, app: App, collection: Collection): void;
+    validateSettings(app: App, collection: Collection): void;
   }
   interface FileField {
     /**
      * validateValue implements [Field.validateValue] interface method.
      */
-    validateValue(ctx: context.Context, app: App, record: Record): void;
+    validateValue(app: App, record: Record): void;
   }
   interface FileField {
     /**
@@ -11223,7 +11164,7 @@ namespace core {
      *
      * note: files delete after records deletion is handled globally by the app FileManager hook
      */
-    intercept(ctx: context.Context, app: App, record: Record, actionName: string, actionFunc: () => void): void;
+    intercept(app: App, record: Record, actionName: string, actionFunc: () => void): void;
   }
   interface FileField {
     /**
@@ -11355,13 +11296,13 @@ namespace core {
     /**
      * validateValue implements [Field.validateValue] interface method.
      */
-    validateValue(ctx: context.Context, app: App, record: Record): void;
+    validateValue(app: App, record: Record): void;
   }
   interface GeoPointField {
     /**
      * validateSettings implements [Field.validateSettings] interface method.
      */
-    validateSettings(ctx: context.Context, app: App, collection: Collection): void;
+    validateSettings(app: App, collection: Collection): void;
   }
   /**
    * JSONField defines "json" type field for storing any serialized JSON value.
@@ -11479,13 +11420,13 @@ namespace core {
     /**
      * validateValue implements [Field.validateValue] interface method.
      */
-    validateValue(ctx: context.Context, app: App, record: Record): void;
+    validateValue(app: App, record: Record): void;
   }
   interface JSONField {
     /**
      * validateSettings implements [Field.validateSettings] interface method.
      */
-    validateSettings(ctx: context.Context, app: App, collection: Collection): void;
+    validateSettings(app: App, collection: Collection): void;
   }
   interface JSONField {
     /**
@@ -11627,13 +11568,13 @@ namespace core {
     /**
      * validateValue implements [Field.validateValue] interface method.
      */
-    validateValue(ctx: context.Context, app: App, record: Record): void;
+    validateValue(app: App, record: Record): void;
   }
   interface NumberField {
     /**
      * validateSettings implements [Field.validateSettings] interface method.
      */
-    validateSettings(ctx: context.Context, app: App, collection: Collection): void;
+    validateSettings(app: App, collection: Collection): void;
   }
   interface NumberField {
     /**
@@ -11798,19 +11739,19 @@ namespace core {
     /**
      * validateValue implements [Field.validateValue] interface method.
      */
-    validateValue(ctx: context.Context, app: App, record: Record): void;
+    validateValue(app: App, record: Record): void;
   }
   interface PasswordField {
     /**
      * validateSettings implements [Field.validateSettings] interface method.
      */
-    validateSettings(ctx: context.Context, app: App, collection: Collection): void;
+    validateSettings(app: App, collection: Collection): void;
   }
   interface PasswordField {
     /**
      * intercept implements the [RecordInterceptor] interface.
      */
-    intercept(ctx: context.Context, app: App, record: Record, actionName: string, actionFunc: () => void): void;
+    intercept(app: App, record: Record, actionName: string, actionFunc: () => void): void;
   }
   interface PasswordField {
     /**
@@ -12004,13 +11945,13 @@ namespace core {
     /**
      * validateValue implements [Field.validateValue] interface method.
      */
-    validateValue(ctx: context.Context, app: App, record: Record): void;
+    validateValue(app: App, record: Record): void;
   }
   interface RelationField {
     /**
      * validateSettings implements [Field.validateSettings] interface method.
      */
-    validateSettings(ctx: context.Context, app: App, collection: Collection): void;
+    validateSettings(app: App, collection: Collection): void;
   }
   interface RelationField {
     /**
@@ -12175,13 +12116,13 @@ namespace core {
     /**
      * validateValue implements [Field.validateValue] interface method.
      */
-    validateValue(ctx: context.Context, app: App, record: Record): void;
+    validateValue(app: App, record: Record): void;
   }
   interface SelectField {
     /**
      * validateSettings implements [Field.validateSettings] interface method.
      */
-    validateSettings(ctx: context.Context, app: App, collection: Collection): void;
+    validateSettings(app: App, collection: Collection): void;
   }
   interface SelectField {
     /**
@@ -12339,7 +12280,7 @@ namespace core {
     /**
      * validateValue implements [Field.validateValue] interface method.
      */
-    validateValue(ctx: context.Context, app: App, record: Record): void;
+    validateValue(app: App, record: Record): void;
   }
   interface TextField {
     /**
@@ -12351,13 +12292,13 @@ namespace core {
     /**
      * validateSettings implements [Field.validateSettings] interface method.
      */
-    validateSettings(ctx: context.Context, app: App, collection: Collection): void;
+    validateSettings(app: App, collection: Collection): void;
   }
   interface TextField {
     /**
      * intercept implements the [RecordInterceptor] interface.
      */
-    intercept(ctx: context.Context, app: App, record: Record, actionName: string, actionFunc: () => void): void;
+    intercept(app: App, record: Record, actionName: string, actionFunc: () => void): void;
   }
   interface TextField {
     /**
@@ -12486,13 +12427,13 @@ namespace core {
     /**
      * validateValue implements [Field.validateValue] interface method.
      */
-    validateValue(ctx: context.Context, app: App, record: Record): void;
+    validateValue(app: App, record: Record): void;
   }
   interface URLField {
     /**
      * validateSettings implements [Field.validateSettings] interface method.
      */
-    validateSettings(ctx: context.Context, app: App, collection: Collection): void;
+    validateSettings(app: App, collection: Collection): void;
   }
   interface newFieldsList {
     /**
@@ -12728,7 +12669,7 @@ namespace core {
      * preValidate implements the [PreValidator] interface and checks
      * whether the proxy is properly loaded.
      */
-    preValidate(ctx: context.Context, app: App): void;
+    preValidate(app: App): void;
   }
   interface MFA {
     /**
@@ -12948,7 +12889,7 @@ namespace core {
      * preValidate implements the [PreValidator] interface and checks
      * whether the proxy is properly loaded.
      */
-    preValidate(ctx: context.Context, app: App): void;
+    preValidate(app: App): void;
   }
   interface OTP {
     /**
@@ -13963,7 +13904,7 @@ namespace core {
      * postValidate implements the [PostValidator] interface and defines
      * the Settings model validations.
      */
-    postValidate(ctx: context.Context, app: App): void;
+    postValidate(app: App): void;
   }
   interface Settings {
     /**
@@ -14405,12 +14346,7 @@ namespace forms {
      */
     (app: CoreApp, record: core.Record): RecordUpsert;
   }
-  interface RecordUpsert {
-    /**
-     * setContext assigns ctx as context of the current form.
-     */
-    setContext(ctx: context.Context): void;
-  }
+  interface RecordUpsert {}
   interface RecordUpsert {
     /**
      * setApp replaces the current form app instance.

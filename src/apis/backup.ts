@@ -5,6 +5,7 @@ import { newBackupsFilesystemAsync, type App } from "../core/app.ts";
 import { RequestEvent } from "../core/event_request.ts";
 import { TokenTypeFile } from "../core/record_tokens.ts";
 import { StoreKeyActiveBackup } from "../core/store.ts";
+import { contextSignal } from "../internal/compat/context.ts";
 import { isIPInList } from "../internal/compat/ip.ts";
 import { FireAndForget } from "../tools/routine/routine.ts";
 import { ParseDateTime, type DateTime } from "../tools/types/index.ts";
@@ -45,7 +46,7 @@ async function backupsList(app: App, event: RequestEvent): Promise<Response> {
 
   await using managedFsys = fsys;
   try {
-    managedFsys.SetContext(controller.signal);
+    managedFsys.SetContext(AbortSignal.any([controller.signal, contextSignal(app.Context()) ?? controller.signal]));
     const backups = await managedFsys.List("");
     const result: BackupFileInfo[] = backups.map((obj) => ({
       key: obj.Key,
@@ -90,7 +91,7 @@ async function backupDownload(app: App, event: RequestEvent): Promise<Response> 
 
   let releaseFilesystem = false;
   try {
-    fsys.SetContext(controller.signal);
+    fsys.SetContext(AbortSignal.any([controller.signal, contextSignal(app.Context()) ?? controller.signal]));
     const key = decodeURIComponent(event.params.key ?? "");
 
     const headers = headersToObject(event.request.headers);
@@ -131,7 +132,7 @@ async function backupDelete(app: App, event: RequestEvent): Promise<Response> {
 
   await using managedFsys = fsys;
   try {
-    managedFsys.SetContext(controller.signal);
+    managedFsys.SetContext(AbortSignal.any([controller.signal, contextSignal(app.Context()) ?? controller.signal]));
     const key = decodeURIComponent(event.params.key ?? "");
 
     const active = app.store().get(StoreKeyActiveBackup);
@@ -171,7 +172,7 @@ async function backupRestore(app: App, event: RequestEvent): Promise<Response> {
 
   await using managedFsys = fsys;
   try {
-    managedFsys.SetContext(controller.signal);
+    managedFsys.SetContext(AbortSignal.any([controller.signal, contextSignal(app.Context()) ?? controller.signal]));
     if (!(await managedFsys.Exists(key))) {
       return badRequest(event, "Missing or invalid backup file.", null);
     }
@@ -187,7 +188,7 @@ async function backupRestore(app: App, event: RequestEvent): Promise<Response> {
         // wait max 10 minutes to fetch the backup
         const restoreTimeout = setTimeout(() => restoreController.abort(), 10 * 60_000);
         try {
-          const err = await app.RestoreBackup(restoreController.signal, key);
+          const err = await app.WithContext(restoreController.signal).RestoreBackup(key);
           if (err) {
             app.Logger().Error("Failed to restore backup", "key", key, "error", err.message);
           }

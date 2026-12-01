@@ -155,7 +155,7 @@ describe("json field", () => {
       ];
 
       for (const scenario of scenarios) {
-        const err = scenario.field.ValidateValue(null, app, scenario.setup());
+        const err = scenario.field.ValidateValue(app, scenario.setup());
         expect(Boolean(err)).toBe(scenario.expectError);
       }
     } finally {
@@ -196,7 +196,7 @@ describe("json field", () => {
       ];
 
       for (const scenario of scenarios) {
-        const errs = scenario.build().ValidateSettings(null, app, collection);
+        const errs = scenario.build().ValidateSettings(app, collection);
         testValidationErrors(errs, scenario.expectErrors);
       }
     } finally {
@@ -230,11 +230,11 @@ it("validates jsonv2 names and numbers while reading legacy JSON", async () => {
     const record = NewRecord(collection);
     for (const raw of ['{"a":1,"a":2}', '{"a":{"b":1,"b":2}}', String.raw`{"a":1,"\u0061":2}`, "[1e999]"]) {
       record.SetRaw("test", new JSONRaw(raw));
-      expect(field.ValidateValue(null, app, record)?.message).toBe("Must be a valid json value");
+      expect(field.ValidateValue(app, record)?.message).toBe("Must be a valid json value");
     }
     for (const raw of ['[{"a":1},{"a":2}]', '{"a":{"a":1}}', '{"a":"1e999 { ","b":"a:"}']) {
       record.SetRaw("test", new JSONRaw(raw));
-      expect(field.ValidateValue(null, app, record)).toBeNull();
+      expect(field.ValidateValue(app, record)).toBeNull();
     }
     record.SetRaw("test", new JSONRaw('{"a":1,"a":2}'));
     expect(JSON.parse(record.MarshalJSON()).test).toEqual({ a: 2 });

@@ -354,7 +354,7 @@ describe("text field", () => {
       ];
 
       for (const scenario of scenarios) {
-        const err = scenario.field.ValidateValue(null, app, scenario.setup());
+        const err = scenario.field.ValidateValue(app, scenario.setup());
         expect(Boolean(err)).toBe(scenario.expectError);
       }
     } finally {
@@ -506,7 +506,7 @@ describe("text field", () => {
         }
         collection.Fields.Add(field);
 
-        const errs = field.ValidateSettings(null, app, collection);
+        const errs = field.ValidateSettings(app, collection);
         testValidationErrors(errs, scenario.expectErrors);
       }
     } finally {
@@ -570,7 +570,7 @@ describe("text field", () => {
         let actionCalls = 0;
         const record = scenario.build();
 
-        const err = scenario.field.Intercept(null, app, record, scenario.actionName, () => {
+        const err = scenario.field.Intercept(app, record, scenario.actionName, () => {
           actionCalls += 1;
           return null;
         });

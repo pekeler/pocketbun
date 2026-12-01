@@ -2,6 +2,7 @@
 
 import type { Database } from "bun:sqlite";
 import type { App } from "./app.ts";
+import { DbxDatabase } from "../tools/dbx/database.ts";
 
 type TxContext = {
   app: App;
@@ -26,7 +27,8 @@ export async function RunInTransaction(
   }
 
   const db = ctx.db();
-  const release = await acquireTransaction(db);
+  const underlying = db instanceof DbxDatabase ? db.unwrap() : db;
+  const release = await acquireTransaction(underlying);
   const txInfo = new TxAppInfo(true);
   let txErr: Error | null = null;
   let started = false;
@@ -48,7 +50,7 @@ export async function RunInTransaction(
     });
 
     if (txErr) {
-      db.run("ROLLBACK");
+      underlying.run("ROLLBACK");
     } else {
       db.run("COMMIT");
     }
@@ -57,7 +59,7 @@ export async function RunInTransaction(
     txErr = joinErrors(txErr, asError(error));
     if (started) {
       try {
-        db.run("ROLLBACK");
+        underlying.run("ROLLBACK");
       } catch (rollbackError) {
         txErr = joinErrors(txErr, asError(rollbackError));
       }
@@ -80,10 +82,11 @@ export function RunInTransactionSync(ctx: TxContext, fn: (txApp: App) => Error |
   }
 
   const db = ctx.db();
-  if (activeTransactions.has(db) || transactionQueues.has(db)) {
+  const underlying = db instanceof DbxDatabase ? db.unwrap() : db;
+  if (activeTransactions.has(underlying) || transactionQueues.has(underlying)) {
     return new Error("cannot start a synchronous transaction while an asynchronous transaction is active");
   }
-  activeTransactions.add(db);
+  activeTransactions.add(underlying);
   const txInfo = new TxAppInfo(false);
   let txErr: Error | null = null;
   let started = false;
@@ -100,7 +103,7 @@ export function RunInTransactionSync(ctx: TxContext, fn: (txApp: App) => Error |
     });
 
     if (txErr) {
-      db.run("ROLLBACK");
+      underlying.run("ROLLBACK");
     } else {
       db.run("COMMIT");
     }
@@ -109,13 +112,13 @@ export function RunInTransactionSync(ctx: TxContext, fn: (txApp: App) => Error |
     txErr = joinErrors(txErr, asError(error));
     if (started) {
       try {
-        db.run("ROLLBACK");
+        underlying.run("ROLLBACK");
       } catch (rollbackError) {
         txErr = joinErrors(txErr, asError(rollbackError));
       }
     }
   } finally {
-    activeTransactions.delete(db);
+    activeTransactions.delete(underlying);
   }
 
   const afterErr = txInfo.runAfterFuncsSync(txErr);

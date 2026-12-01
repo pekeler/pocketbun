@@ -680,7 +680,6 @@ export class Record {
   }
 
   callFieldInterceptors(
-    ctx: unknown,
     app: unknown,
     actionName: string,
     actionFunc: () => Error | null | Promise<Error | null>,
@@ -703,7 +702,7 @@ export class Record {
         if (current.CanInterceptAction?.(actionName) === false) {
           continue;
         }
-        return current.Intercept(ctx, app, this, actionName, run);
+        return current.Intercept(app, this, actionName, run);
       }
       return actionFunc();
     };
@@ -711,8 +710,8 @@ export class Record {
     return run();
   }
 
-  callFieldInterceptorsSync(ctx: unknown, app: unknown, actionName: string, actionFunc: () => Error | null): Error | null {
-    const result = this.callFieldInterceptors(ctx, app, actionName, actionFunc);
+  callFieldInterceptorsSync(app: unknown, actionName: string, actionFunc: () => Error | null): Error | null {
+    const result = this.callFieldInterceptors(app, actionName, actionFunc);
     if (result instanceof Promise) {
       return new Error("async field interceptors are not supported in sync save");
     }

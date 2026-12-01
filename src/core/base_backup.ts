@@ -69,7 +69,7 @@ const lostFoundDirName = "lost+found";
 // As in PocketBase, a file created around the main database boundary can become
 // an unused storage file in the backup, which is harmless. Files staged before a
 // delete keep the database snapshot from referencing a missing backup entry.
-export async function CreateBackup(app: App, ctx: unknown, name: string): Promise<Error | null> {
+export async function CreateBackup(app: App, name: string): Promise<Error | null> {
   const leaseToken = await acquireBackupLease(app, name);
   if (!leaseToken) {
     return new Error("try again later - another backup/restore operation has already been started");
@@ -77,7 +77,7 @@ export async function CreateBackup(app: App, ctx: unknown, name: string): Promis
 
   try {
     // default root dir entries to exclude from the backup generation
-    const event = new BackupEvent(app, ctx, name, [
+    const event = new BackupEvent(app, name, [
       LocalBackupsDirName,
       LocalTempDirName,
       LocalNotifyDirName,
@@ -181,7 +181,6 @@ export async function CreateBackup(app: App, ctx: unknown, name: string): Promis
       // ---
       try {
         await using fsys = await newBackupsFilesystemAsync(e.App);
-        fsys.SetContext(e.Context);
         const file = await NewFileFromPathAsync(tempPath);
         file.OriginalName = e.Name;
         file.Name = file.OriginalName;
@@ -349,7 +348,7 @@ function isArchivePathExcluded(path: string, excludes: string[]): boolean {
 // Note that if your pb_data has custom network mounts as subdirectories, then
 // it is possible the restore to fail during the `os.Rename` operations
 // (see https://github.com/pocketbase/pocketbase/issues/4647).
-export async function RestoreBackup(app: App, ctx: unknown, name: string): Promise<Error | null> {
+export async function RestoreBackup(app: App, name: string): Promise<Error | null> {
   const leaseToken = await acquireBackupLease(app, name);
   if (!leaseToken) {
     return new Error("try again later - another backup/restore operation has already been started");
@@ -358,7 +357,7 @@ export async function RestoreBackup(app: App, ctx: unknown, name: string): Promi
   let clusterQuiesced = false;
   try {
     // default root dir entries to exclude from the backup restore
-    const event = new BackupEvent(app, ctx, name, [
+    const event = new BackupEvent(app, name, [
       LocalBackupsDirName,
       LocalTempDirName,
       LocalNotifyDirName,
@@ -379,7 +378,6 @@ export async function RestoreBackup(app: App, ctx: unknown, name: string): Promi
 
       try {
         await using fsys = await newBackupsFilesystemAsync(e.App);
-        fsys.SetContext(e.Context);
         if (!(await fsys.Exists(name))) {
           return new Error(`missing or invalid backup file ${JSON.stringify(name)} to restore`);
         }
@@ -567,7 +565,7 @@ export function registerAutobackupHooks(app: App): void {
         const autoPrefix = "@auto_pb_backup_";
         const name = generateBackupName(app, autoPrefix);
 
-        const backupErr = await app.CreateBackup(null, name);
+        const backupErr = await app.CreateBackup(name);
         if (backupErr) {
           app.Logger().Error("[Backup cron] Failed to create backup", "name", name, "error", backupErr.message);
 

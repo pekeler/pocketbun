@@ -89,6 +89,10 @@ export type Logger = SlogLogger;
 // create common and pluggable helpers and methods that doesn't rely
 // on a specific wrapped app struct (hence the large interface size).
 export interface App {
+  Context(): unknown;
+  context(): unknown;
+  WithContext(ctx: unknown): App;
+  withContext(ctx: unknown): App;
   dataDir(): string;
   DataDir(): string;
   encryptionEnv(): string;
@@ -165,7 +169,7 @@ export interface App {
   //
   // Please refer to the godoc of the specific core.App implementation
   // for details on the backup procedures.
-  CreateBackup(ctx: unknown, name: string): Promise<Error | null>;
+  CreateBackup(name: string): Promise<Error | null>;
   // RestoreBackup restores the backup with the specified name and restarts
   // the current running application process.
   //
@@ -176,7 +180,7 @@ export interface App {
   // for details on the restore procedures.
   //
   // NB! This feature is experimental and currently is expected to work only on UNIX based systems.
-  RestoreBackup(ctx: unknown, name: string): Promise<Error | null>;
+  RestoreBackup(name: string): Promise<Error | null>;
   // Restart restarts (aka. replaces) the current running application process.
   //
   // NB! It relies on execve which is supported only on UNIX based systems.
@@ -185,30 +189,17 @@ export interface App {
   RestartAsync?(): Promise<Error | null>;
   Save(model: Model): Promise<Error | null>;
   SaveNoValidate(model: Model): Promise<Error | null>;
-  SaveWithContext(ctx: unknown, model: Model): Promise<Error | null>;
-  SaveNoValidateWithContext(ctx: unknown, model: Model): Promise<Error | null>;
   SaveSync(model: Model): Error | null;
   SaveNoValidateSync(model: Model): Error | null;
-  SaveWithContextSync(ctx: unknown, model: Model): Error | null;
-  SaveNoValidateWithContextSync(ctx: unknown, model: Model): Error | null;
   AuxSave(model: Model): Promise<Error | null>;
   AuxSaveNoValidate(model: Model): Promise<Error | null>;
-  AuxSaveWithContext(ctx: unknown, model: Model): Promise<Error | null>;
-  AuxSaveNoValidateWithContext(ctx: unknown, model: Model): Promise<Error | null>;
   AuxSaveSync(model: Model): Error | null;
   AuxSaveNoValidateSync(model: Model): Error | null;
-  AuxSaveWithContextSync(ctx: unknown, model: Model): Error | null;
-  AuxSaveNoValidateWithContextSync(ctx: unknown, model: Model): Error | null;
   Delete(model: Model): Promise<Error | null>;
-  DeleteWithContext(ctx: unknown, model: Model): Promise<Error | null>;
   DeleteSync(model: Model): Error | null;
-  DeleteWithContextSync(ctx: unknown, model: Model): Error | null;
   AuxDelete(model: Model): Promise<Error | null>;
-  AuxDeleteWithContext(ctx: unknown, model: Model): Promise<Error | null>;
   AuxDeleteSync(model: Model): Error | null;
-  AuxDeleteWithContextSync(ctx: unknown, model: Model): Error | null;
   Validate(model: Model): Promise<Error | null>;
-  ValidateWithContext(ctx: unknown, model: Model): Promise<Error | null>;
   ValidateSync(model: Model): Error | null;
   TruncateCollection(collection: Collection): Promise<Error | null>;
   ImportCollectionsByMarshaledJSON(rawSliceOfMaps: string | Uint8Array, deleteMissing: boolean): Promise<Error | null>;
@@ -579,30 +570,17 @@ export interface App {
   restartAsync: NonNullable<App["RestartAsync"]>;
   save: App["Save"];
   saveNoValidate: App["SaveNoValidate"];
-  saveWithContext: App["SaveWithContext"];
-  saveNoValidateWithContext: App["SaveNoValidateWithContext"];
   saveSync: App["SaveSync"];
   saveNoValidateSync: App["SaveNoValidateSync"];
-  saveWithContextSync: App["SaveWithContextSync"];
-  saveNoValidateWithContextSync: App["SaveNoValidateWithContextSync"];
   auxSave: App["AuxSave"];
   auxSaveNoValidate: App["AuxSaveNoValidate"];
-  auxSaveWithContext: App["AuxSaveWithContext"];
-  auxSaveNoValidateWithContext: App["AuxSaveNoValidateWithContext"];
   auxSaveSync: App["AuxSaveSync"];
   auxSaveNoValidateSync: App["AuxSaveNoValidateSync"];
-  auxSaveWithContextSync: App["AuxSaveWithContextSync"];
-  auxSaveNoValidateWithContextSync: App["AuxSaveNoValidateWithContextSync"];
   delete: App["Delete"];
-  deleteWithContext: App["DeleteWithContext"];
   deleteSync: App["DeleteSync"];
-  deleteWithContextSync: App["DeleteWithContextSync"];
   auxDelete: App["AuxDelete"];
-  auxDeleteWithContext: App["AuxDeleteWithContext"];
   auxDeleteSync: App["AuxDeleteSync"];
-  auxDeleteWithContextSync: App["AuxDeleteWithContextSync"];
   validate: App["Validate"];
-  validateWithContext: App["ValidateWithContext"];
   validateSync: App["ValidateSync"];
   runInTransaction: App["RunInTransaction"];
   runInTransactionSync: App["RunInTransactionSync"];

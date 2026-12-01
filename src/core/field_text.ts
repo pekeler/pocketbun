@@ -165,7 +165,7 @@ export class TextField implements Field, SetterFinder, RecordInterceptor {
   }
 
   // ValidateValue implements [Field.ValidateValue] interface method.
-  ValidateValue(_ctx: unknown, app: App, record: RecordLike): Error | null {
+  ValidateValue(app: App, record: RecordLike): Error | null {
     const newVal = record.GetRaw(this.Name);
     if (typeof newVal !== "string") {
       return ErrUnsupportedValueType;
@@ -273,7 +273,7 @@ export class TextField implements Field, SetterFinder, RecordInterceptor {
   }
 
   // ValidateSettings implements [Field.ValidateSettings] interface method.
-  ValidateSettings(_ctx: unknown, _app: App, collection: Collection): Error | null {
+  ValidateSettings(_app: App, collection: Collection): Error | null {
     const errors: Record<string, Error> = {};
 
     const idErr = defaultFieldIdValidationRule(this.Id);
@@ -396,7 +396,6 @@ export class TextField implements Field, SetterFinder, RecordInterceptor {
 
   // Intercept implements the [RecordInterceptor] interface.
   Intercept(
-    _ctx: unknown,
     _app: App,
     record: RecordLike,
     actionName: string,

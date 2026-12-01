@@ -510,6 +510,7 @@ declare function migrate(up: (txApp: CoreApp) => void, down?: (txApp: CoreApp) =
 ## Classes
 
 - [`DynamicModel`](#dynamicmodel)
+- [`TimeoutContext`](#timeoutcontext)
 - [`Context`](#context)
 - [`Collection`](#collection)
 - [`FieldsList`](#fieldslist)
@@ -577,6 +578,19 @@ const model = new DynamicModel({
 declare class DynamicModel {
   [key: string]: any;
   constructor(shape?: { [key: string]: any });
+}
+```
+
+---
+
+### TimeoutContext
+
+Creates a cancellable context with a timeout in seconds and optional parent.
+
+```ts
+declare class TimeoutContext implements context.Context {
+  constructor(seconds: number, parentCtx?: context.Context);
+  cancel(): void;
 }
 ```
 

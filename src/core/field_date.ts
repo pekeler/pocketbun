@@ -86,7 +86,7 @@ export class DateField implements Field {
   }
 
   // ValidateValue implements [Field.ValidateValue] interface method.
-  ValidateValue(_ctx: unknown, _app: App, record: RecordLike): Error | null {
+  ValidateValue(_app: App, record: RecordLike): Error | null {
     const value = record.GetRaw(this.Name);
     if (!(value instanceof DateTime)) {
       return ErrUnsupportedValueType;
@@ -110,7 +110,7 @@ export class DateField implements Field {
   }
 
   // ValidateSettings implements [Field.ValidateSettings] interface method.
-  ValidateSettings(_ctx: unknown, _app: App, _collection: Collection): Error | null {
+  ValidateSettings(_app: App, _collection: Collection): Error | null {
     const errors: Record<string, Error> = {};
     const idErr = defaultFieldIdValidationRule(this.Id);
     if (idErr) {

@@ -27,7 +27,7 @@ export async function backupCreate(app: App, event: RequestEvent): Promise<Respo
     return badRequest(event, "An error occurred while validating the submitted data.", err);
   }
 
-  const createErr = await app.CreateBackup(null, form.Name);
+  const createErr = await app.CreateBackup(form.Name);
   if (createErr) {
     return badRequest(event, "Failed to create backup.", createErr);
   }

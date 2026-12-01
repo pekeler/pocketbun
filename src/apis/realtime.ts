@@ -53,13 +53,6 @@ export const RealtimeClientAuthKey = "auth";
 // that holds the IP of the client that initialized the realtime connection.
 export const RealtimeClientIPKey = "pbRealtimeClientIP";
 
-// RealtimeOAuth2SubscriptionClientIPKey is the name of the realtime client store key
-// that holds the IP of the client that submitted the OAuth2 subscription.
-//
-// Note that this is used mostly as a fallback in the OAuth2 redirect handler checks
-// to minimize false-positives in relation to https://ganigeorgiev.com/pocketbase/discussions/7758#comment-7ccdsr6gi1nd0y3.
-export const RealtimeOAuth2SubscriptionClientIPKey = "pbRealtimeOAuth2SubscriptionClientIP";
-
 const expandQueryParam = "expand";
 const fieldsQueryParam = "fields";
 const clusterDeleteEventStorePrefix = "@clusterRealtimeDelete/";
@@ -324,16 +317,6 @@ async function applyRealtimeSubscriptions(event: RequestEvent, form: RealtimeSub
 
     // update auth state
     e.Client.Set(RealtimeClientAuthKey, e.RequestEvent.auth ?? null);
-
-    // store the IP of the first "@oauth2" subscription request
-    // to allow IP fallback checks in the redirect handler
-    if (
-      e.Subscriptions.length === 1 &&
-      e.Subscriptions[0] === "@oauth2" &&
-      Object.keys(e.Client.Subscriptions()).length === 0
-    ) {
-      e.Client.Set(RealtimeOAuth2SubscriptionClientIPKey, e.RequestEvent.realIP());
-    }
 
     // unsubscribe from any previous existing subscriptions
     e.Client.Unsubscribe();

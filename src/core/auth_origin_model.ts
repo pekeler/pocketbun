@@ -21,7 +21,7 @@ export class AuthOrigin extends BaseRecordProxy {
 
   // PreValidate implements the [PreValidator] interface and checks
   // whether the proxy is properly loaded.
-  PreValidate(_ctx: unknown, _app: App): Error | null {
+  PreValidate(_app: App): Error | null {
     if (!this.Record || this.Record.collection().name !== CollectionNameAuthOrigins) {
       return new Error("missing or invalid AuthOrigin ProxyRecord");
     }

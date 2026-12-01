@@ -538,7 +538,7 @@ export class Settings {
     }
   }
 
-  PostValidate(_ctx: unknown, _app: unknown): Error | null {
+  PostValidate(_app: unknown): Error | null {
     const errors: Record<string, Error> = {};
 
     const superuserIPsErr = validateIPOrSubnetList(this.superuserIPs);

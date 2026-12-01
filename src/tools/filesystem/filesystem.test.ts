@@ -1072,3 +1072,25 @@ describe("filesystem system", () => {
     }
   });
 });
+
+it("filesystem honors TimeoutContext cancellation", async () => {
+  const { TimeoutContext } = await import("../../internal/compat/context.ts");
+  const dir = await createTestDir();
+  const ctx = new TimeoutContext(60);
+  const fsys = NewLocal(dir);
+  try {
+    fsys.SetContext(ctx);
+    ctx.cancel();
+    const error = await fsys.Upload(new TextEncoder().encode("cancelled"), "cancelled.txt").then(
+      () => null,
+      (err: unknown) => err,
+    );
+    expect(error).toBeInstanceOf(Error);
+    fsys.SetContext(null);
+    expect(await fsys.Exists("cancelled.txt")).toBe(false);
+  } finally {
+    ctx.cancel();
+    await fsys.Close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});

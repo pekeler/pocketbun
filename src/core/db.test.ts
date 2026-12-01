@@ -59,11 +59,11 @@ describe("db helpers", () => {
       const ctx = { test: 123 };
 
       app.OnModelValidate().BindFunc((event) => {
-        expect((event.Context as { test?: number }).test).toBe(123);
+        expect((event.App.Context() as { test?: number }).test).toBe(123);
         return testErr;
       });
 
-      const err = await app.ValidateWithContext(ctx, model);
+      const err = await app.WithContext(ctx).Validate(model);
       expect(err).toBe(testErr);
     } finally {
       await cleanup();

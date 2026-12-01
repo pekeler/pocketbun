@@ -53,13 +53,11 @@ class CollectionValidator {
   #original: Collection;
   #next: Collection;
   #app: App;
-  #ctx: unknown;
 
   constructor(app: App, next: Collection, original: Collection | null) {
     this.#app = app;
     this.#next = next;
     this.#original = original ?? NewCollection(this.#next.type, "");
-    this.#ctx = null;
   }
 
   async run(): Promise<Error | null> {
@@ -595,7 +593,7 @@ class CollectionValidator {
       if (!field) {
         continue;
       }
-      const err = field.ValidateSettings(this.#ctx, this.#app, this.#next);
+      const err = field.ValidateSettings(this.#app, this.#next);
       if (err) {
         errs[String(i)] = err;
       }

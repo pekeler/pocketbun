@@ -17,15 +17,15 @@ export function GenerateDefaultRandomId(): string {
 }
 
 // PreValidator defines an optional model interface for registering a
-// function that will run BEFORE firing the validation hooks (see [App.ValidateWithContext]).
+// function that will run BEFORE firing the validation hooks (see [App.Validate]).
 export type PreValidator = {
-  PreValidate: (ctx: unknown, app: App) => Error | null;
+  PreValidate: (app: App) => Error | null;
 };
 
 // PostValidator defines an optional model interface for registering a
-// function that will run AFTER executing the validation hooks (see [App.ValidateWithContext]).
+// function that will run AFTER executing the validation hooks (see [App.Validate]).
 export type PostValidator = {
-  PostValidate: (ctx: unknown, app: App) => Error | null;
+  PostValidate: (app: App) => Error | null;
 };
 
 export function validateCollectionId(app: App, ...optTypes: string[]): (value: unknown) => Error | null {

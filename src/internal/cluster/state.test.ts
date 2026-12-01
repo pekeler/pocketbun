@@ -63,6 +63,7 @@ const migrationSource = `migrate((app) => {
 
   const settings = migrationApp.settings();
   settings.meta.appName = "cluster-before";
+  settings.trustedProxy.headers = ["x-test-ip"];
   settings.rateLimits.enabled = true;
   settings.rateLimits.rules = [
     { label: "GET /__cluster_rate", maxRequests: 2, duration: 60 },
@@ -315,7 +316,7 @@ routerAdd("POST", "/__cluster_restart", (event) => {
 
 routerAdd("POST", "/__cluster_restore_direct", async (event) => {
   const name = event.request.url.query().get("name");
-  const error = await $app.restoreBackup(null, name);
+  const error = await $app.restoreBackup(name);
   return event.json(error ? 400 : 200, { error: error ? error.message : "" });
 });
 
@@ -698,15 +699,40 @@ it.serial(
         "/api/oauth2-redirect",
         {
           method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          headers: { "Content-Type": "application/x-www-form-urlencoded", "x-test-ip": "127.0.0.2" },
           body: oauthBody,
           redirect: "manual",
         },
         [oauthStream.pid],
       );
       expect(redirect.pid).not.toBe(oauthStream.pid);
-      expect(redirect.response.status).toBe(303);
-      expect(redirect.response.headers.get("Location")).toContain("oauth2-redirect-success");
+      expect(redirect.response.status).toBe(200);
+      const confirmHtml = await redirect.response.text();
+      expect(confirmHtml).toContain("Confirm authentication");
+      const confirmationKey = /name="key" value="([^"]+)"/.exec(confirmHtml)?.[1];
+      expect(confirmationKey?.length).toBe(50);
+      const emptyConfirm = await requester.fetch(
+        "/api/oauth2-redirect/confirm",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        },
+        [oauthStream.pid],
+      );
+      expect(emptyConfirm.response.status).toBe(400);
+      const confirmation = await requester.fetch(
+        "/api/oauth2-redirect/confirm",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded", "x-test-ip": "127.0.0.2" },
+          body: new URLSearchParams({ state: oauthClientId, key: confirmationKey! }),
+        },
+        [oauthStream.pid],
+      );
+      expect(confirmation.pid).not.toBe(oauthStream.pid);
+      expect(confirmation.response.status).toBe(200);
+      expect(await confirmation.response.text()).toContain("Authentication completed");
       const oauthEvent = await readSSE(oauthStream.reader, 5_000);
       expect(oauthEvent.name).toBe("@oauth2");
       expect(JSON.parse(oauthEvent.data)).toMatchObject({ state: oauthClientId, code: "cluster-apple-code" });

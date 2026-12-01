@@ -1,5 +1,4 @@
 // Ported from pocketbase/plugins/jsvm/binds.go (Bun-native hooks bindings).
-
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
   existsSync,
@@ -65,6 +64,7 @@ import { RecordUpsert } from "../../forms/record_upsert.ts";
 import { TestEmailSend } from "../../forms/test_email_send.ts";
 import { TestS3Filesystem } from "../../forms/test_s3_filesystem.ts";
 import { globMatch, scanGlobSync } from "../../internal/compat/bun_glob.ts";
+import { TimeoutContext, contextError, contextSignal } from "../../internal/compat/context.ts";
 import { ValidationError } from "../../internal/compat/validation.ts";
 import {
   SendRecordAuthAlert,
@@ -197,27 +197,13 @@ function isAppLike(value: unknown): value is App {
 const appSaveOverrides: Record<string, { sync: string; async: string; modelArgIndex: number }> = {
   save: { sync: "SaveSync", async: "Save", modelArgIndex: 0 },
   saveNoValidate: { sync: "SaveNoValidateSync", async: "SaveNoValidate", modelArgIndex: 0 },
-  saveWithContext: { sync: "SaveWithContextSync", async: "SaveWithContext", modelArgIndex: 1 },
-  saveNoValidateWithContext: {
-    sync: "SaveNoValidateWithContextSync",
-    async: "SaveNoValidateWithContext",
-    modelArgIndex: 1,
-  },
   auxSave: { sync: "AuxSaveSync", async: "AuxSave", modelArgIndex: 0 },
   auxSaveNoValidate: { sync: "AuxSaveNoValidateSync", async: "AuxSaveNoValidate", modelArgIndex: 0 },
-  auxSaveWithContext: { sync: "AuxSaveWithContextSync", async: "AuxSaveWithContext", modelArgIndex: 1 },
-  auxSaveNoValidateWithContext: {
-    sync: "AuxSaveNoValidateWithContextSync",
-    async: "AuxSaveNoValidateWithContext",
-    modelArgIndex: 1,
-  },
 };
 
 const appSyncOverrides: Record<string, string> = {
   delete: "DeleteSync",
-  deleteWithContext: "DeleteWithContextSync",
   auxDelete: "AuxDeleteSync",
-  auxDeleteWithContext: "AuxDeleteWithContextSync",
   importCollections: "ImportCollectionsSync",
   importCollectionsByMarshaledJSON: "ImportCollectionsByMarshaledJSONSync",
   validate: "ValidateSync",
@@ -1190,6 +1176,9 @@ function unmarshalJSONIntoTarget(raw: string, target: unknown): Error | null {
 }
 
 class Context {
+  get signal(): AbortSignal | null {
+    return contextSignal(this.#parent);
+  }
   #parent: Context | null;
   #key: unknown;
   #value: unknown;
@@ -1201,15 +1190,15 @@ class Context {
   }
 
   deadline(): [Date, boolean] {
-    return [new Date(0), false];
+    return this.#parent?.deadline() ?? [new Date(0), false];
   }
 
   done(): undefined {
     return undefined;
   }
 
-  err(): undefined {
-    return undefined;
+  err(): Error | undefined {
+    return contextError(this.#parent) ?? undefined;
   }
 
   value(key: unknown): unknown {
@@ -1730,6 +1719,7 @@ export function baseBinds(target: BindTarget): BindTarget & CoreBindings {
   };
   target.unmarshal = (data: unknown, dst: Record<string, unknown>): void => unmarshal(data, dst);
   target.Context = Context;
+  target.TimeoutContext = TimeoutContext;
   target.DynamicModel = class DynamicModel {
     constructor(shape: DynamicShape) {
       if (!shape || typeof shape !== "object" || Object.keys(shape).length === 0) {

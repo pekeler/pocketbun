@@ -792,53 +792,42 @@ describe("collection model", () => {
         testCollections.push(collection);
       }
 
-      const createModelEvent = () => new ModelEvent(app, testCollections[0] ?? null, "test_a", {});
+      const createModelEvent = () => new ModelEvent(app, testCollections[0] ?? null, "test_a");
 
       const createModelErrorEvent = () => new ModelErrorEvent(createModelEvent(), new Error("error_a"));
 
       const changeCollectionEventBefore = (e: CollectionEvent) => {
         e.Type = "test_b";
-        e.Context = { test: 123 };
         e.Collection = testCollections[1] ?? null;
       };
 
       const modelEventFinalizerChange = (e: ModelEvent) => {
         e.Type = "test_c";
-        e.Context = { test: 456 };
         e.Model = testCollections[2] ?? null;
       };
 
       const changeCollectionEventAfter = (e: CollectionEvent) => {
         e.Type = "test_d";
-        e.Context = { test: 789 };
         e.Collection = testCollections[3] ?? null;
       };
 
       const expectedBeforeModelEventHandlerChecks = (e: ModelEvent) => {
         expect(e.Type).toBe("test_a");
-        const ctx = e.Context as { test?: number };
-        expect(ctx.test).toBeUndefined();
         expect(e.Model?.PK()).toBe(testCollections[0]?.Id ?? "");
       };
 
       const expectedAfterModelEventHandlerChecks = (e: ModelEvent) => {
         expect(e.Type).toBe("test_d");
-        const ctx = e.Context as { test?: number };
-        expect(ctx.test).toBe(789);
         expect(e.Model?.PK()).toBe(testCollections[3]?.Id ?? "");
       };
 
       const expectedBeforeCollectionEventHandlerChecks = (e: CollectionEvent) => {
         expect(e.Type).toBe("test_a");
-        const ctx = e.Context as { test?: number };
-        expect(ctx.test).toBeUndefined();
         expect(e.Collection?.Id).toBe(testCollections[0]?.Id ?? "");
       };
 
       const expectedAfterCollectionEventHandlerChecks = (e: CollectionEvent) => {
         expect(e.Type).toBe("test_c");
-        const ctx = e.Context as { test?: number };
-        expect(ctx.test).toBe(456);
         expect(e.Collection?.Id).toBe(testCollections[2]?.Id ?? "");
       };
 

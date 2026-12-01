@@ -470,7 +470,7 @@ describe("jsvm binds", () => {
   it("base binds count", () => {
     const scope: BindScope = {};
     baseBinds(scope);
-    expect(countKeys(scope)).toBe(45);
+    expect(countKeys(scope)).toBe(46);
   });
 
   it("base binds sleep", () => {
@@ -2718,4 +2718,51 @@ server.listen(0, "127.0.0.1", () => {
     },
     15000,
   );
+});
+
+it("TimeoutContext binding inherits values and deadlines and cancels database operations", async () => {
+  const { app, cleanup } = await newTestApp();
+  const scope: BindScope = {};
+  baseBinds(scope);
+  appBinds(scope, app);
+  const parent = new scope.Context(null, "key", "value");
+  const ctx = new scope.TimeoutContext(60, parent);
+  try {
+    expect(ctx.value("key")).toBe("value");
+    expect(ctx.err()).toBeNull();
+    const child = new scope.TimeoutContext(120, ctx);
+    expect(child.deadline()[0].getTime()).toBe(ctx.deadline()[0].getTime());
+    expect(() => new scope.TimeoutContext("bad")).toThrow("valid duration number");
+    const scoped = scope.$app.withContext(ctx);
+    expect(scoped.findCollectionByNameOrId("demo1").name).toBe("demo1");
+    ctx.cancel();
+    expect(child.err()?.message).toBe("context canceled");
+    expect(() => scoped.findCollectionByNameOrId("demo1")).toThrow("context canceled");
+    child.cancel();
+    expect(scope.$app.findCollectionByNameOrId("demo1").name).toBe("demo1");
+    const expired = new scope.TimeoutContext(0);
+    expect(expired.err()?.message).toBe("context deadline exceeded");
+    expired.cancel();
+  } finally {
+    ctx.cancel();
+    await cleanup();
+  }
+});
+
+it("TimeoutContext handles long deadlines and preserves its first terminal error", async () => {
+  const scope: BindScope = {};
+  baseBinds(scope);
+  const long = new scope.TimeoutContext(2147484);
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(long.err()).toBeNull();
+    expect(long.signal.aborted).toBe(false);
+    const expired = new scope.TimeoutContext(0);
+    const error = expired.err();
+    expired.cancel();
+    expect(expired.err()).toBe(error);
+    expect(expired.signal.reason).toBe(error);
+  } finally {
+    long.cancel();
+  }
 });

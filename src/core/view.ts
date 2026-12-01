@@ -221,7 +221,7 @@ export async function DryRunView(app: App, dangerousSelectQuery: string, sampleS
     if (!field) {
       continue;
     }
-    const err = field.ValidateSettings(null, app, tempCollection);
+    const err = field.ValidateSettings(app, tempCollection);
     if (err) {
       throw new Error(`invalid field "${field.GetName()}" (${i}): ${err.message}`);
     }

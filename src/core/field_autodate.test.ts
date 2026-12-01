@@ -87,7 +87,7 @@ describe("autodate field", () => {
       ];
 
       for (const scenario of scenarios) {
-        const err = scenario.field.ValidateValue(null, app, scenario.record());
+        const err = scenario.field.ValidateValue(app, scenario.record());
         expect(Boolean(err), scenario.name).toBe(scenario.expectError);
       }
     } finally {
@@ -139,7 +139,7 @@ describe("autodate field", () => {
       ];
 
       for (const scenario of scenarios) {
-        const errs = scenario.build().ValidateSettings(null, app, superusers);
+        const errs = scenario.build().ValidateSettings(app, superusers);
         testValidationErrors(errs, scenario.expectErrors);
       }
     } finally {
@@ -271,7 +271,7 @@ describe("autodate field", () => {
         const record = scenario.record();
         const now = NowDateTime().String();
 
-        const err = scenario.field.Intercept(null, app, record, scenario.actionName, () => {
+        const err = scenario.field.Intercept(app, record, scenario.actionName, () => {
           actionCalls += 1;
           return null;
         });

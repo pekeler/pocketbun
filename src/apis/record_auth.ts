@@ -17,7 +17,11 @@ import { recordAuthRefresh } from "./record_auth_refresh.ts";
 import { recordConfirmVerification } from "./record_auth_verification_confirm.ts";
 import { recordRequestVerification } from "./record_auth_verification_request.ts";
 import { recordAuthWithOAuth2 } from "./record_auth_with_oauth2.ts";
-import { deliverClusterOAuth2RedirectLocally, oauth2SubscriptionRedirect } from "./record_auth_with_oauth2_redirect.ts";
+import {
+  deliverClusterOAuth2RedirectLocally,
+  oauth2SubscriptionRedirect,
+  oauth2RedirectConfirm,
+} from "./record_auth_with_oauth2_redirect.ts";
 import { recordAuthWithOTP } from "./record_auth_with_otp.ts";
 import { recordAuthWithPassword } from "./record_auth_with_password.ts";
 
@@ -30,6 +34,8 @@ export function bindRecordAuthApi(app: App, rg: RouterGroup<RequestEvent>): void
 
   rg.get("/oauth2-redirect", (event) => oauth2SubscriptionRedirect(app, event)).Bind(SkipSuccessActivityLog());
   rg.post("/oauth2-redirect", (event) => oauth2SubscriptionRedirect(app, event)).Bind(SkipSuccessActivityLog());
+
+  rg.post("/oauth2-redirect/confirm", (event) => oauth2RedirectConfirm(app, event));
 
   const sub = rg.group("/collections/{collection}");
 

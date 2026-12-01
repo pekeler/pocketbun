@@ -162,7 +162,7 @@ describe("geoPoint field", () => {
       ];
 
       for (const scenario of scenarios) {
-        const err = scenario.field.ValidateValue(null, app, scenario.record());
+        const err = scenario.field.ValidateValue(app, scenario.record());
         expect(Boolean(err), scenario.name).toBe(scenario.expectError);
       }
     } finally {

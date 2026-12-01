@@ -131,7 +131,7 @@ export class RelationField implements Field, MultiValuer, DriverValuer, SetterFi
   }
 
   // ValidateValue implements [Field.ValidateValue] interface method.
-  ValidateValue(_ctx: unknown, app: App, record: RecordLike): Error | null {
+  ValidateValue(app: App, record: RecordLike): Error | null {
     const ids = toUniqueStringSlice(record.GetRaw(this.Name));
     if (ids.length === 0) {
       if (this.Required) {
@@ -177,7 +177,7 @@ export class RelationField implements Field, MultiValuer, DriverValuer, SetterFi
   }
 
   // ValidateSettings implements [Field.ValidateSettings] interface method.
-  ValidateSettings(_ctx: unknown, app: App, collection: Collection): Error | null {
+  ValidateSettings(app: App, collection: Collection): Error | null {
     const errors: Record<string, Error> = {};
     const idErr = defaultFieldIdValidationRule(this.Id);
     if (idErr) {

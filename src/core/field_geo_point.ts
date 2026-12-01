@@ -94,7 +94,7 @@ export class GeoPointField implements Field {
   }
 
   // ValidateValue implements [Field.ValidateValue] interface method.
-  ValidateValue(_ctx: unknown, _app: App, record: RecordLike): Error | null {
+  ValidateValue(_app: App, record: RecordLike): Error | null {
     const value = record.GetRaw(this.Name);
     if (!(value instanceof GeoPoint)) {
       return ErrUnsupportedValueType;
@@ -119,7 +119,7 @@ export class GeoPointField implements Field {
   }
 
   // ValidateSettings implements [Field.ValidateSettings] interface method.
-  ValidateSettings(_ctx: unknown, _app: App, _collection: Collection): Error | null {
+  ValidateSettings(_app: App, _collection: Collection): Error | null {
     const errors: Record<string, Error> = {};
     const idErr = defaultFieldIdValidationRule(this.Id);
     if (idErr) {

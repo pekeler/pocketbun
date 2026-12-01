@@ -104,14 +104,12 @@ export class TerminateEvent extends Event {
 
 export class BackupEvent extends Event {
   App: App;
-  Context: unknown;
   Name: string; // the name of the backup to create/restore.
   Exclude: string[]; // list of dir entries to exclude from the backup create/restore.
 
-  constructor(app: App, ctx: unknown, name: string, exclude: string[]) {
+  constructor(app: App, name: string, exclude: string[]) {
     super();
     this.App = app;
-    this.Context = ctx;
     this.Name = name;
     this.Exclude = exclude;
   }
@@ -366,7 +364,6 @@ export const ModelEventTypeValidate = "validate";
 
 export class ModelEvent extends Event {
   App: App;
-  Context: unknown;
   Type: string;
   Model: Model | null;
   // PocketBun-only internal marker used by the model->record bridge to
@@ -374,10 +371,9 @@ export class ModelEvent extends Event {
   AllowAsync = false;
   #base: BaseModelEventData;
 
-  constructor(app: App, model: Model | null, type: string, context: unknown = null) {
+  constructor(app: App, model: Model | null, type: string) {
     super();
     this.App = app;
-    this.Context = context;
     this.Type = type;
     this.Model = model;
     this.#base = new BaseModelEventData();
@@ -408,14 +404,6 @@ export class ModelErrorEvent extends Event {
     this.ModelEvent.App = app;
   }
 
-  get Context(): unknown {
-    return this.ModelEvent.Context;
-  }
-
-  set Context(context: unknown) {
-    this.ModelEvent.Context = context;
-  }
-
   get Type(): string {
     return this.ModelEvent.Type;
   }
@@ -439,17 +427,15 @@ export class ModelErrorEvent extends Event {
 
 export class RecordEvent extends Event {
   App: App;
-  Context: unknown;
   Type: string;
   Record: RecordModel | null;
   // PocketBun-only internal marker copied from ModelEvent.AllowAsync.
   AllowAsync = false;
   #base: BaseRecordEventData;
 
-  constructor(app: App, record: RecordModel | null, type: string, context: unknown = null) {
+  constructor(app: App, record: RecordModel | null, type: string) {
     super();
     this.App = app;
-    this.Context = context;
     this.Type = type;
     this.Record = record;
     this.#base = new BaseRecordEventData();
@@ -480,14 +466,6 @@ export class RecordErrorEvent extends Event {
     this.RecordEvent.App = app;
   }
 
-  get Context(): unknown {
-    return this.RecordEvent.Context;
-  }
-
-  set Context(context: unknown) {
-    this.RecordEvent.Context = context;
-  }
-
   get Type(): string {
     return this.RecordEvent.Type;
   }
@@ -511,15 +489,13 @@ export class RecordErrorEvent extends Event {
 
 export class CollectionEvent extends Event {
   App: App;
-  Context: unknown;
   Type: string;
   Collection: Collection | null;
   #base: BaseCollectionEventData;
 
-  constructor(app: App, collection: Collection | null, type: string, context: unknown = null) {
+  constructor(app: App, collection: Collection | null, type: string) {
     super();
     this.App = app;
-    this.Context = context;
     this.Type = type;
     this.Collection = collection;
     this.#base = new BaseCollectionEventData();
@@ -550,14 +526,6 @@ export class CollectionErrorEvent extends Event {
     this.CollectionEvent.App = app;
   }
 
-  get Context(): unknown {
-    return this.CollectionEvent.Context;
-  }
-
-  set Context(context: unknown) {
-    this.CollectionEvent.Context = context;
-  }
-
   get Type(): string {
     return this.CollectionEvent.Type;
   }
@@ -581,7 +549,6 @@ export class CollectionErrorEvent extends Event {
 
 export function syncModelEventWithRecordEvent(modelEvent: ModelEvent, recordEvent: RecordEvent): void {
   modelEvent.App = recordEvent.App;
-  modelEvent.Context = recordEvent.Context;
   modelEvent.Type = recordEvent.Type;
   modelEvent.AllowAsync = recordEvent.AllowAsync;
 
@@ -598,7 +565,6 @@ export function syncModelEventWithRecordEvent(modelEvent: ModelEvent, recordEven
 
 export function syncRecordEventWithModelEvent(recordEvent: RecordEvent, modelEvent: ModelEvent): void {
   recordEvent.App = modelEvent.App;
-  recordEvent.Context = modelEvent.Context;
   recordEvent.Type = modelEvent.Type;
   recordEvent.AllowAsync = modelEvent.AllowAsync;
 }
@@ -622,7 +588,7 @@ export function newRecordEventFromModelEvent(modelEvent: ModelEvent): {
     return { event: null, ok: false };
   }
   return {
-    event: Object.assign(new RecordEvent(modelEvent.App, record, modelEvent.Type, modelEvent.Context), {
+    event: Object.assign(new RecordEvent(modelEvent.App, record, modelEvent.Type), {
       AllowAsync: modelEvent.AllowAsync,
     }),
     ok: true,
@@ -658,14 +624,12 @@ export function syncRecordErrorEventWithModelErrorEvent(
 
 export function syncModelEventWithCollectionEvent(modelEvent: ModelEvent, collectionEvent: CollectionEvent): void {
   modelEvent.App = collectionEvent.App;
-  modelEvent.Context = collectionEvent.Context;
   modelEvent.Type = collectionEvent.Type;
   modelEvent.Model = collectionEvent.Collection;
 }
 
 export function syncCollectionEventWithModelEvent(collectionEvent: CollectionEvent, modelEvent: ModelEvent): void {
   collectionEvent.App = modelEvent.App;
-  collectionEvent.Context = modelEvent.Context;
   collectionEvent.Type = modelEvent.Type;
   if (modelEvent.Model instanceof Collection) {
     collectionEvent.Collection = modelEvent.Model as Collection;
@@ -681,7 +645,7 @@ export function newCollectionEventFromModelEvent(modelEvent: ModelEvent): {
     return { event: null, ok: false };
   }
   return {
-    event: new CollectionEvent(modelEvent.App, collection, modelEvent.Type, modelEvent.Context),
+    event: new CollectionEvent(modelEvent.App, collection, modelEvent.Type),
     ok: true,
   };
 }

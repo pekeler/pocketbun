@@ -86,7 +86,7 @@ export async function testDefaultFieldIdValidation(fieldType: string): Promise<v
     ];
 
     for (const scenario of scenarios) {
-      const errors = scenario.build().ValidateSettings(null, app, collection);
+      const errors = scenario.build().ValidateSettings(app, collection);
       const validation = errors instanceof ValidationErrors ? errors.errors : {};
       const hasErr = Boolean(validation.id);
       expect(hasErr).toBe(scenario.expectError);
@@ -272,7 +272,7 @@ export async function testDefaultFieldNameValidation(fieldType: string): Promise
     ];
 
     for (const scenario of scenarios) {
-      const errors = scenario.build().ValidateSettings(null, app, collection);
+      const errors = scenario.build().ValidateSettings(app, collection);
       const validation = errors instanceof ValidationErrors ? errors.errors : {};
       const hasErr = Boolean(validation.name);
       expect(hasErr).toBe(scenario.expectError);
@@ -342,7 +342,7 @@ export async function testDefaultFieldHelpValidation(fieldType: string): Promise
     ];
 
     for (const scenario of scenarios) {
-      const errors = scenario.build().ValidateSettings(null, app, collection);
+      const errors = scenario.build().ValidateSettings(app, collection);
       const validation = errors instanceof ValidationErrors ? errors.errors : {};
       const hasErr = Boolean(validation.help);
       expect(hasErr).toBe(scenario.expectError);

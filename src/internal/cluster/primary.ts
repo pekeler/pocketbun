@@ -864,9 +864,6 @@ async function handleCoordinatorOperation(
     return owner.result;
   }
   if (operation.kind === "oauth2.deliver") {
-    if (operation.mode !== "deliver") {
-      throw new Error("workers may only request OAuth2 delivery");
-    }
     const workers = readyWorkers(records);
     const probe = { ...operation, mode: "probe" as const };
     const results = await Promise.all(
@@ -885,6 +882,7 @@ async function handleCoordinatorOperation(
     if (!owners[0]) {
       return "absent";
     }
+    if (operation.mode === "probe") return "present";
     return sendCoordinatorDelivery(owners[0].worker, token, pendingDeliveries, operation);
   }
   return coordinator.handle(operation);
