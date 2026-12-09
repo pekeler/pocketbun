@@ -9,9 +9,35 @@ import { RecordEnrichEvent } from "../core/events.ts";
 import { NewMFA } from "../core/mfa_model.ts";
 import { newTestApp } from "../tests/app.ts";
 import { NowDateTime, Pointer } from "../tools/types/index.ts";
-import { EnrichRecords, RecordAuthResponse } from "./record_helpers.ts";
+import { EnrichRecord, EnrichRecords, RecordAuthResponse } from "./record_helpers.ts";
 
 describe("record helpers", () => {
+  it("HiddenRelationEnrichExpand", async () => {
+    const { app, cleanup } = await newTestApp();
+    try {
+      const user = app.FindAuthRecordByEmail("users", "test@example.com");
+      const superuser = app.FindAuthRecordByEmail(CollectionNameSuperusers, "test@example.com");
+
+      // stub hidden relation fields
+      const demo4 = app.FindCollectionByNameOrId("demo4");
+      demo4.Fields.GetByName("self_rel_one")!.SetHidden(true);
+      expect(await app.Save(demo4)).toBeNull();
+
+      for (const expand of ["self_rel_one", "demo4_via_self_rel_one"]) {
+        for (const auth of [null, user, superuser]) {
+          const request = new Request(`http://localhost/?expand=${expand}`);
+          const event = new RequestEvent({ app, request });
+          event.auth = auth;
+          const record = app.FindRecordById(demo4, "qzaqccwrmva4o1n");
+          expect(await EnrichRecord(event, record)).toBeNull();
+          expect(record.ExpandedAll(expand).length > 0).toBe(auth === superuser);
+        }
+      }
+    } finally {
+      await cleanup();
+    }
+  });
+
   it("EnrichRecords", async () => {
     const { app: baseApp, cleanup: baseCleanup } = await newTestApp();
     try {

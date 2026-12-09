@@ -13760,7 +13760,7 @@ namespace core {
    * ExpandFetchFunc defines the function that is used to fetch the expanded relation records.
    */
   interface ExpandFetchFunc {
-    (relCollection: Collection, relIds: Array<string>): Array<Record | undefined>;
+    (relField: RelationField, relIds: Array<string>): Array<Record | undefined>;
   }
   interface BaseApp {
     /**

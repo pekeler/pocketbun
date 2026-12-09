@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Now compatible with PocketBase `v0.43.1` [release notes](https://ganigeorgiev.com/pocketbase/pocketbase/releases?expr=tag%3D%22v0.43.1%22) (upstream commit `8e44a21`).
+  - Only superusers can expand hidden relations through the API, including back-relations.
+  - **Breaking change** for custom fetch callbacks in `app.expandRecord()` and `app.expandRecords()`. The first argument is now a relation field. Use `field.collectionId` to identify the related collection.
+  - Fixed overlapping results when loading more Admin UI logs during heavy logging.
+
 ## 0.43.0-pocketbun.0 - 2026-12-01
 
 - Now compatible with PocketBase `v0.43.0` [release notes](https://ganigeorgiev.com/pocketbase/pocketbase/releases?expr=tag%3D%22v0.43.0%22) (upstream commit `928fa9b`).

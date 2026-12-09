@@ -2,8 +2,8 @@
 
 import type { SQLQueryBindings } from "bun:sqlite";
 import type { App } from "../core/app.ts";
-import type { Collection } from "../core/collection_model.ts";
 import type { RequestEvent, RequestInfo } from "../core/event_request.ts";
+import type { RelationField } from "../core/field_relation.ts";
 import { NewAuthOrigin } from "../core/auth_origin_model.ts";
 import { RequestInfoContextExpand } from "../core/event_request.ts";
 import { RecordAuthRequestEvent, RecordEnrichEvent } from "../core/events.ts";
@@ -123,6 +123,7 @@ export async function RecordAuthResponseWithToken(
     };
 
     const enrichErr = triggerRecordEnrichHooks(event.app, requestInfo, [authRecord], () => {
+      // @todo consider calling outside the finalizer?
       if (authRecord.isSuperuser()) {
         authRecord.Unhide(...authRecord.collection().Fields.FieldNames());
       }
@@ -281,15 +282,20 @@ export function expandFetch(app: App, originalRequestInfo: RequestInfo) {
     context: RequestInfoContextExpand,
   };
 
-  return (relCollection: Collection, relIds: string[]): RecordModel[] => {
+  return (relField: RelationField, relIds: string[]): RecordModel[] => {
+    const relCollection = app.FindCachedCollectionByNameOrId(relField.CollectionId);
     if (relIds.length === 0) {
       return [];
     }
 
     let records: RecordModel[] = [];
     if (requestInfo.auth && requestInfo.auth.isSuperuser()) {
-      records = app.FindRecordsByIds(relCollection.Id, relIds);
+      records = app.FindRecordsByIds(relCollection, relIds);
     } else {
+      if (relField.Hidden) {
+        throw new Error(`only superusers can expand hidden field ${JSON.stringify(relField.Name)}`);
+      }
+
       if (relCollection.viewRule === null) {
         throw new Error(`only superusers can view collection ${JSON.stringify(relCollection.name)} records`);
       }
