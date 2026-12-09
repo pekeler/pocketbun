@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.43.1-pocketbun.0 - 2026-12-09
 
 - Now compatible with PocketBase `v0.43.1` [release notes](https://ganigeorgiev.com/pocketbase/pocketbase/releases?expr=tag%3D%22v0.43.1%22) (upstream commit `8e44a21`).
   - Only superusers can expand hidden relations through the API, including back-relations.
