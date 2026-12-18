@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.43.2-pocketbun.0 - 2026-12-18
 
 - Now compatible with PocketBase `v0.43.2` [release notes](https://ganigeorgiev.com/pocketbase/pocketbase/releases?expr=tag%3D%22v0.43.2%22) (upstream commit `e8c0117`).
   - New record uploads validate the record ID and require an empty storage directory.
