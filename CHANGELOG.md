@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Now compatible with PocketBase `v0.43.2` [release notes](https://ganigeorgiev.com/pocketbase/pocketbase/releases?expr=tag%3D%22v0.43.2%22) (upstream commit `e8c0117`).
+  - New record uploads validate the record ID and require an empty storage directory.
+  - Superusers can filter realtime subscriptions by hidden fields.
+  - Both databases now check all tables for optimization twice daily.
+
 ## 0.43.1-pocketbun.0 - 2026-12-09
 
 - Now compatible with PocketBase `v0.43.1` [release notes](https://ganigeorgiev.com/pocketbase/pocketbase/releases?expr=tag%3D%22v0.43.1%22) (upstream commit `8e44a21`).

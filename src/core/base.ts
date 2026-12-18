@@ -4873,7 +4873,7 @@ export class BaseApp implements App {
       },
     });
 
-    this.Cron().Add("__pbDBOptimize__", "0 0 * * *", () => {
+    this.Cron().Add("__pbDBOptimize__", "0 */12 * * *", () => {
       try {
         this.db().query("PRAGMA wal_checkpoint(TRUNCATE)").run();
       } catch (error) {
@@ -4887,9 +4887,15 @@ export class BaseApp implements App {
       }
 
       try {
-        this.db().query("PRAGMA optimize").run();
+        // Include all tables, even those not recently queried.
+        this.db().query("PRAGMA optimize=0x1fffe").run();
       } catch (error) {
-        this.Logger().Warn("Failed to run periodic PRAGMA optimize", "error", String(error));
+        this.Logger().Warn("Failed to run periodic PRAGMA optimize for the main DB", "error", String(error));
+      }
+      try {
+        this.auxDb().query("PRAGMA optimize=0x1fffe").run();
+      } catch (error) {
+        this.Logger().Warn("Failed to run periodic PRAGMA optimize for the auxiliary DB", "error", String(error));
       }
     });
 

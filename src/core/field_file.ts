@@ -34,7 +34,9 @@ import {
   InterceptorActionCreateExecute,
   InterceptorActionUpdateExecute,
 } from "./field.ts";
+import { TextField } from "./field_text.ts";
 import { internalCustomFieldKeyPrefix } from "./record_model.ts";
+import { UniqueId } from "./validators/db.ts";
 import { UploadedFileMimeType, UploadedFileMimeTypeAsync, UploadedFileSize } from "./validators/file.ts";
 
 export const FieldTypeFile = "file";
@@ -645,24 +647,41 @@ export class FileField
     return err;
   }
 
+  // Ensure custom hooks and skipped validators cannot bypass the id checks for file operations.
+  private validateRecordForFilesOP(app: App, record: RecordModel): Error | null {
+    if (!record.IsNew()) return null;
+    if (!record.Id) return new ValidationErrors({ id: newError("validation_missing_id", "The record id is missing.") });
+    const collection = record.collection();
+    const idField = collection.Fields.GetByName("id");
+    if (!(idField instanceof TextField))
+      return new ValidationErrors({ id: new Error("expect TextField instance for the id field") });
+    const error = idField.ValidatePlainValue(record.Id) ?? UniqueId(app.db(), collection.name)(record.Id);
+    return error ? new ValidationErrors({ id: error }) : null;
+  }
+
   private async deleteEmptyRecordDir(app: App, record: RecordLike): Promise<Error | null> {
-    await using fsys = await newFilesystemAsync(app);
-    fsys.SetContext(null); // Ensure cleanup runs even when the app context was cancelled.
+    // Cleanup must complete even when the original request has been cancelled.
+    return app.withContext(null).RunInTransaction(async (txApp) => {
+      const error = this.validateRecordForFilesOP(txApp, record as RecordModel);
+      if (error) return error;
+      await using fsys = await newFilesystemAsync(txApp);
+      fsys.SetContext(null); // Ensure cleanup runs even when the app context was cancelled.
 
-    const dir = (record as unknown as RecordModel).BaseFilesPath();
-    if (!(await fsys.IsEmptyDir(dir))) {
-      return null;
-    }
-
-    try {
-      await fsys.Delete(dir);
-      return null;
-    } catch (error) {
-      if (error instanceof NotFoundError) {
+      const dir = (record as unknown as RecordModel).BaseFilesPath();
+      if (!(await fsys.IsEmptyDir(dir))) {
         return null;
       }
-      return error as Error;
-    }
+
+      try {
+        await fsys.Delete(dir);
+        return null;
+      } catch (error) {
+        if (error instanceof NotFoundError) {
+          return null;
+        }
+        return error as Error;
+      }
+    });
   }
 
   private async processFilesToDelete(ctx: unknown, app: App, record: RecordLike): Promise<Error | null> {
@@ -670,6 +689,9 @@ export class FileField
     if (markedForDelete.length === 0) {
       return null;
     }
+
+    const error = this.validateRecordForFilesOP(app, record as RecordModel);
+    if (error) return error;
 
     const old = toInterfaceSlice(markedForDelete);
     const current = toInterfaceSlice(this.extractPlainStrings(this.toSliceValue(record.GetRaw(this.Name))));
@@ -702,17 +724,23 @@ export class FileField
     }
 
     const recordModel = record as unknown as RecordModel;
-    if (!recordModel.Id) {
-      return new Error("uploading files requires the record to have a valid nonempty id");
+    const error = this.validateRecordForFilesOP(app, recordModel);
+    if (error) {
+      return error;
     }
 
     await using fsys = await newFilesystemAsync(app);
     fsys.SetContext(ctx);
 
+    const baseFilesPath = recordModel.BaseFilesPath();
+    if (record.IsNew() && !(await fsys.IsEmptyDir(baseFilesPath))) {
+      return new Error(`${baseFilesPath} is not empty - new record files upload requires an empty dir`);
+    }
+
     const succeeded: string[] = [];
     for (const upload of uploads) {
       try {
-        const path = `${recordModel.BaseFilesPath()}/${upload.Name}`;
+        const path = `${baseFilesPath}/${upload.Name}`;
         await fsys.UploadFile(upload, path);
         succeeded.push(upload.Name);
       } catch (error) {
@@ -752,8 +780,11 @@ export class FileField
     }
 
     const recordModel = record as unknown as RecordModel;
-    if (!recordModel.Id) {
-      return [filenames, new Error("the record doesn't have an id")];
+    // Use the cleanup context for database validation as well as storage.
+    const cleanupApp = ctx === app.Context() ? app : app.withContext(ctx);
+    const error = this.validateRecordForFilesOP(cleanupApp, recordModel);
+    if (error) {
+      return [filenames, error];
     }
 
     await using fsys = await newFilesystemAsync(app);

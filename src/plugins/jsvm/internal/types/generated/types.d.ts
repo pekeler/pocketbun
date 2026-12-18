@@ -6009,7 +6009,7 @@ namespace filesystem {
      *
      * Returns "false" in case the has at least one file, otherwise - "true".
      */
-    isEmptyDir(dir: string): boolean;
+    isEmptyDir(dirPrefix: string): boolean;
   }
   interface System {
     /**
@@ -15001,7 +15001,7 @@ namespace apis {
      */
     redirectUrl: string;
   }
-  interface oauth2RedirectData {
+  interface OAuth2RedirectData {
     state: string;
     code: string;
     error: string;

@@ -531,7 +531,7 @@ describe("realtime auth record events", () => {
       const superuser = app.FindAuthRecordByEmail(CollectionNameSuperusers, "test@example.com");
       const superuserClient = new DefaultClient();
       superuserClient.Set(RealtimeClientAuthKey, superuser);
-      superuserClient.Subscribe(testSubscription);
+      superuserClient.Subscribe(testSubscription + `?options={"query":{"filter":"hidden = 'test2'"}}`);
       app.SubscriptionsBroker().Register(superuserClient);
 
       const enrichCalls: Record<string, number> = {};

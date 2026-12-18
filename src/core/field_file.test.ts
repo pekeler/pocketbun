@@ -936,3 +936,21 @@ it("partial file uploads are removed even when the upload context is cancelled",
     await cleanup();
   }
 });
+
+it("requires an empty storage directory for new record uploads", async () => {
+  const { app, cleanup } = await newTestApp();
+  try {
+    const collection = NewBaseCollection("reserved_dir");
+    collection.Fields.Add(Object.assign(new FileField(), { Name: "file" }));
+    expect(await app.Save(collection)).toBeNull();
+    const record = NewRecord(collection);
+    record.Id = "testrecord00001";
+    await using fsys = app.NewFilesystem();
+    await fsys.Upload(new Uint8Array([1]), record.BaseFilesPath() + "/existing.txt");
+    record.Set("file", NewFileFromBytes(new Uint8Array([2]), "new.txt"));
+    expect((await app.Save(record))?.message).toContain("requires an empty dir");
+    await checkRecordFiles(app, record, ["existing.txt"]);
+  } finally {
+    await cleanup();
+  }
+});

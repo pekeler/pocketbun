@@ -142,3 +142,11 @@ it("nested self-referenced cascades refresh records already changed or deleted",
     await cleanup();
   }
 });
+
+it("getUnsavedFiles returns an empty list for missing and non-file fields", () => {
+  const collection = NewBaseCollection("demo");
+  collection.Fields.Add(Object.assign(new TextField(), { Name: "title" }));
+  const record = NewRecord(collection);
+  expect(record.getUnsavedFiles("")).toEqual([]);
+  expect(record.getUnsavedFiles("title")).toEqual([]);
+});

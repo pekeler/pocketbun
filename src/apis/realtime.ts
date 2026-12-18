@@ -1418,7 +1418,7 @@ function realtimeCanAccessRecord(app: App, record: RecordModel, requestInfo: Req
   sql = appendWhere(sql, `[[${record.collection().name}.id]] = ?`);
   params.push(record.Id);
 
-  const resolver = new RecordFieldResolver(app, record.collection(), requestInfo, false);
+  const resolver = new RecordFieldResolver(app, record.collection(), requestInfo, Boolean(requestInfo.auth?.isSuperuser()));
   let expr;
   try {
     expr = buildFilterExpr(filter, resolver, DefaultFilterExprLimit);
