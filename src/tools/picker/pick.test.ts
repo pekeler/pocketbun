@@ -3,7 +3,7 @@
 import { describe, expect, it } from "bun:test";
 import type { SearchResult } from "../search/types.ts";
 import { Modifiers } from "./modifiers.ts";
-import { ErrInvalidModifierData, Pick } from "./pick.ts";
+import { ErrInvalidModifierData, parseFlatPickFields, Pick } from "./pick.ts";
 
 describe("Pick", () => {
   const nestedData = {
@@ -262,4 +262,39 @@ it.serial("propagates modifier errors for objects, arrays, and search results", 
   } finally {
     delete Modifiers.broken;
   }
+});
+
+describe("parseFlatPickFields", () => {
+  it("parses simple comma-separated top-level field lists", () => {
+    expect([...(parseFlatPickFields("id") ?? [])]).toEqual(["id"]);
+    expect([...(parseFlatPickFields("id,title") ?? [])]).toEqual(["id", "title"]);
+    expect([...(parseFlatPickFields(" id , title , id , ") ?? [])]).toEqual(["id", "title"]);
+    expect([...(parseFlatPickFields("field_1,Field2,collectionName") ?? [])]).toEqual(["field_1", "Field2", "collectionName"]);
+  });
+
+  it("returns null for empty, nested, wildcard, modifier, quoted, or invalid expressions", () => {
+    const rejected = [
+      "",
+      "   ",
+      ", ,",
+      "*",
+      "id,*",
+      "id,expand.author.id",
+      "title:excerpt(10)",
+      "id,title:unknown",
+      '"id"',
+      "'id'",
+      "`id`",
+      "id(1)",
+      "id\\name",
+      "id,foo-bar",
+      "id,foo bar",
+      "__proto__",
+      "id,__proto__",
+    ];
+
+    for (const expr of rejected) {
+      expect(parseFlatPickFields(expr)).toBeNull();
+    }
+  });
 });

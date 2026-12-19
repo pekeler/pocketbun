@@ -7,6 +7,47 @@ import "./excerpt_modifier.ts";
 
 export const ErrInvalidModifierData = new Error("failed to apply some of the field modifiers for the provided data");
 
+const flatPickFieldPattern = /^[A-Za-z0-9_]+$/;
+
+// PocketBun perf helper: parses a simple comma-separated list of top-level
+// identifier fields (no dot paths, wildcards, modifiers, or quoted tokens)
+// so callers can project eligible plain record payloads directly without
+// Pick's JSON stringify->parse->stringify round-trip.
+export function parseFlatPickFields(rawFields: string): ReadonlySet<string> | null {
+  if (!rawFields) {
+    return null;
+  }
+
+  if (
+    rawFields.includes(".") ||
+    rawFields.includes(":") ||
+    rawFields.includes("*") ||
+    rawFields.includes('"') ||
+    rawFields.includes("'") ||
+    rawFields.includes("`") ||
+    rawFields.includes("(") ||
+    rawFields.includes(")") ||
+    rawFields.includes("\\")
+  ) {
+    return null;
+  }
+
+  const fields = new Set<string>();
+  const parts = rawFields.split(",");
+  for (let i = 0; i < parts.length; i += 1) {
+    const trimmed = parts[i]!.trim();
+    if (trimmed === "") {
+      continue;
+    }
+    if (trimmed === "__proto__" || !flatPickFieldPattern.test(trimmed)) {
+      return null;
+    }
+    fields.add(trimmed);
+  }
+
+  return fields.size > 0 ? fields : null;
+}
+
 // Pick converts data into a []any, map[string]any, etc. (using json marshal->unmarshal)
 // containing only the fields from the parsed rawFields expression.
 //

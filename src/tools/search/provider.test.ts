@@ -612,4 +612,74 @@ describe("search provider", () => {
       db.close();
     }
   });
+
+  it("uses COUNT(*) for non-join _rowid_ counts and preserves COUNT(DISTINCT) when joins or grouping apply", () => {
+    const { db, calledQueries } = createTestDb();
+    try {
+      class JoinAwareTestResolver extends TestFieldResolver {
+        #joins: boolean;
+
+        constructor(joins: boolean) {
+          super();
+          this.#joins = joins;
+        }
+
+        hasJoins(): boolean {
+          return this.#joins;
+        }
+      }
+
+      // Eligible single-table _rowid_ query with no joins uses COUNT(*).
+      calledQueries.length = 0;
+      const simpleResult = new Provider(new JoinAwareTestResolver(false))
+        .query({ select: "select * from {{test}} order by [[test1]] DESC" })
+        .countCol("_rowid_")
+        .exec<TestRow>(db);
+      expect(simpleResult.totalItems).toBe(2);
+      expect(simpleResult.totalPages).toBe(1);
+      expect(calledQueries[0]).toBe("SELECT COUNT(*) from `test`");
+
+      // Resolver reporting joins keeps COUNT(DISTINCT ...).
+      calledQueries.length = 0;
+      const joinedResult = new Provider(new JoinAwareTestResolver(true))
+        .query({ select: "select * from {{test}}" })
+        .countCol("_rowid_")
+        .exec<TestRow>(db);
+      expect(joinedResult.totalItems).toBe(2);
+      expect(calledQueries[0]).toContain("COUNT(DISTINCT `test`.`_rowid_`)");
+
+      // Default id countCol (e.g. views) keeps COUNT(DISTINCT ...).
+      calledQueries.length = 0;
+      const idCountResult = new Provider(new JoinAwareTestResolver(false))
+        .query({ select: "select * from {{test}}" })
+        .exec<TestRow>(db);
+      expect(idCountResult.totalItems).toBe(2);
+      expect(calledQueries[0]).toContain("COUNT(DISTINCT `test`.`id`)");
+
+      // Non-join-aware resolver keeps COUNT(DISTINCT ...).
+      calledQueries.length = 0;
+      const plainResolverResult = new Provider(new TestFieldResolver())
+        .query({ select: "select * from {{test}}" })
+        .countCol("_rowid_")
+        .exec<TestRow>(db);
+      expect(plainResolverResult.totalItems).toBe(2);
+      expect(calledQueries[0]).toContain("COUNT(DISTINCT `test`.`_rowid_`)");
+
+      // Queries with DISTINCT, JOIN, comma FROM, GROUP BY, or subquery FROM keep COUNT(DISTINCT ...).
+      const guardedSelects = [
+        "select distinct * from {{test}}",
+        "select {{test}}.* from {{test}} left join {{test}} t2 on t2.id = {{test}}.id",
+        "select {{test}}.* from {{test}}, {{test}} t2 where t2.id = {{test}}.id",
+        "select * from {{test}} group by [[test1]]",
+        "select * from (select _rowid_, * from {{test}}) t",
+      ];
+      for (const selectSql of guardedSelects) {
+        calledQueries.length = 0;
+        new Provider(new JoinAwareTestResolver(false)).query({ select: selectSql }).countCol("_rowid_").exec<TestRow>(db);
+        expect(calledQueries[0]).toContain("COUNT(DISTINCT");
+      }
+    } finally {
+      db.close();
+    }
+  });
 });

@@ -582,6 +582,12 @@ export class Record {
     return this;
   }
 
+  // PocketBun perf helper: exposes whether custom data export is enabled so
+  // record JSON response fast paths can conservatively fall back to full Pick().
+  hasExportCustomData(): boolean {
+    return this.#exportCustomData;
+  }
+
   IgnoreEmailVisibility(state: boolean): this {
     this.#ignoreEmailVisibility = state;
     return this;
@@ -814,15 +820,23 @@ export class Record {
   // PocketBun perf helper: exports a plain JSON-ready object with nested Records
   // and custom toJSON values (DateTime, GeoPoint, JSONRaw, etc.) unwrapped so
   // JSON.stringify stays on JavaScriptCore's fast path without per-field toJSON callbacks.
-  exportJSONPayload(): RecordData {
-    return this.#exportInternal(false, false, true);
+  // When allowedFields is provided, projects only the matching top-level fields
+  // while preserving field visibility, auth email checks, and key order.
+  exportJSONPayload(allowedFields?: ReadonlySet<string> | null): RecordData {
+    return this.#exportInternal(false, false, true, allowedFields ?? null);
   }
 
-  #exportInternal(includeHidden: boolean, ignoreEmailVisibilityOption: boolean, plainJSON: boolean): RecordData {
+  #exportInternal(
+    includeHidden: boolean,
+    ignoreEmailVisibilityOption: boolean,
+    plainJSON: boolean,
+    allowedFields: ReadonlySet<string> | null = null,
+  ): RecordData {
     const exportData: RecordData = {};
     const isAuth = this.#collection.isAuth();
     const ignoreEmailVisibility = ignoreEmailVisibilityOption || this.#ignoreEmailVisibility;
-    const hideEmail = isAuth && !ignoreEmailVisibility && !this.GetBool(FieldNameEmailVisibility);
+    const checkEmail = isAuth && (!allowedFields || allowedFields.has(FieldNameEmail));
+    const hideEmail = checkEmail && !ignoreEmailVisibility && !this.GetBool(FieldNameEmailVisibility);
     const customVisibility = this.#customVisibility;
     const hasCustomVisibility = customVisibility !== null && customVisibility.size > 0;
     const fields = this.#collection.Fields;
@@ -843,6 +857,9 @@ export class Record {
     for (let i = 0; i < fields.length; i += 1) {
       const field = fields[i]!;
       const name = field.GetName();
+      if (allowedFields && !allowedFields.has(name)) {
+        continue;
+      }
       if (isAuth && (name === FieldNamePassword || name === FieldNameTokenKey || (hideEmail && name === FieldNameEmail))) {
         continue;
       }
@@ -860,6 +877,9 @@ export class Record {
 
     if (this.#exportCustomData) {
       for (const [key, value] of Object.entries(this.CustomData())) {
+        if (allowedFields && !allowedFields.has(key)) {
+          continue;
+        }
         if (isAuth && (key === FieldNamePassword || key === FieldNameTokenKey || (hideEmail && key === FieldNameEmail))) {
           continue;
         }
@@ -874,30 +894,36 @@ export class Record {
       }
     }
 
-    if (!hasIdField) {
+    if (!hasIdField && (!allowedFields || allowedFields.has(FieldNameId))) {
       exportData[FieldNameId] = this.id;
     }
 
-    const collectionIdVisible = hasCustomVisibility ? customVisibility.get(FieldNameCollectionId) : undefined;
-    if (!hasCustomVisibility || collectionIdVisible !== false) {
-      exportData[FieldNameCollectionId] = this.#collection.id;
+    if (!allowedFields || allowedFields.has(FieldNameCollectionId)) {
+      const collectionIdVisible = hasCustomVisibility ? customVisibility.get(FieldNameCollectionId) : undefined;
+      if (!hasCustomVisibility || collectionIdVisible !== false) {
+        exportData[FieldNameCollectionId] = this.#collection.id;
+      }
     }
-    const collectionNameVisible = hasCustomVisibility ? customVisibility.get(FieldNameCollectionName) : undefined;
-    if (!hasCustomVisibility || collectionNameVisible !== false) {
-      exportData[FieldNameCollectionName] = this.#collection.name;
+    if (!allowedFields || allowedFields.has(FieldNameCollectionName)) {
+      const collectionNameVisible = hasCustomVisibility ? customVisibility.get(FieldNameCollectionName) : undefined;
+      if (!hasCustomVisibility || collectionNameVisible !== false) {
+        exportData[FieldNameCollectionName] = this.#collection.name;
+      }
     }
 
-    const expandVisible = hasCustomVisibility ? customVisibility.get(FieldNameExpand) : undefined;
-    if ((!hasCustomVisibility || expandVisible !== false) && this.#expand) {
-      const rawExpand = this.#expand.toJSON();
-      if (plainJSON) {
-        const exportedExpand: RecordData = {};
-        for (const [key, value] of Object.entries(rawExpand)) {
-          exportedExpand[key] = normalizeJSONExportValue(value);
+    if ((!allowedFields || allowedFields.has(FieldNameExpand)) && this.#expand) {
+      const expandVisible = hasCustomVisibility ? customVisibility.get(FieldNameExpand) : undefined;
+      if (!hasCustomVisibility || expandVisible !== false) {
+        const rawExpand = this.#expand.toJSON();
+        if (plainJSON) {
+          const exportedExpand: RecordData = {};
+          for (const [key, value] of Object.entries(rawExpand)) {
+            exportedExpand[key] = normalizeJSONExportValue(value);
+          }
+          exportData[FieldNameExpand] = exportedExpand;
+        } else {
+          exportData[FieldNameExpand] = rawExpand;
         }
-        exportData[FieldNameExpand] = exportedExpand;
-      } else {
-        exportData[FieldNameExpand] = rawExpand;
       }
     }
 

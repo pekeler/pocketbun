@@ -24,6 +24,7 @@ import { ValidationError, ValidationErrors } from "../internal/compat/validation
 import { type File as LocalFile } from "../tools/filesystem/file.ts";
 import { columnify } from "../tools/inflector/inflector.ts";
 import { toUniqueStringSlice } from "../tools/list/list.ts";
+import { parseFlatPickFields } from "../tools/picker/pick.ts";
 import { ApiError, apiErrorResponse, ToApiError } from "../tools/router/api_error.ts";
 import type { RouterGroup } from "../tools/router/group.ts";
 import { JSONPayloadKey, unmarshalRequestData } from "../tools/router/unmarshal_request_data.ts";
@@ -349,7 +350,7 @@ async function recordsList(app: App, event: RequestEvent): Promise<Response> {
       };
     }
 
-    return event.json(200, serializeSearchResultForJSON(hookEvent.Result));
+    return respondRecordsListJSON(event, hookEvent.Result);
   };
 
   const listHook = app.OnRecordsListRequest();
@@ -367,7 +368,7 @@ async function recordsList(app: App, event: RequestEvent): Promise<Response> {
   }
 
   if (hookEvent.Result) {
-    return event.json(200, serializeSearchResultForJSON(hookEvent.Result));
+    return respondRecordsListJSON(event, hookEvent.Result);
   }
 
   return badRequest(event, "");
@@ -441,7 +442,7 @@ async function recordView(app: App, event: RequestEvent): Promise<Response> {
       if (enrichErr) {
         return internalServerError(event, "Failed to enrich record", enrichErr);
       }
-      return event.json(200, serializeRecordForJSON(recordRef));
+      return respondRecordJSON(event, recordRef);
     };
 
     const viewHook = app.OnRecordViewRequest();
@@ -622,7 +623,7 @@ export async function recordCreate(app: App, event: RequestEvent, createHook = a
       return internalServerError(event, "Failed to enrich record", enrichErr);
     }
 
-    return event.json(200, serializeRecordForJSON(targetRecord));
+    return respondRecordJSON(event, targetRecord);
   };
 
   if (createHook.Length() === 0) {
@@ -645,7 +646,7 @@ export async function recordCreate(app: App, event: RequestEvent, createHook = a
     return internalServerError(event, "Failed to enrich record", enrichErr);
   }
 
-  return event.json(200, serializeRecordForJSON(record));
+  return respondRecordJSON(event, record);
 }
 
 export async function recordUpdate(app: App, event: RequestEvent, updateHook = app.OnRecordUpdateRequest()): Promise<Response> {
@@ -764,7 +765,7 @@ export async function recordUpdate(app: App, event: RequestEvent, updateHook = a
       return internalServerError(event, "Failed to enrich record", enrichErr);
     }
 
-    return event.json(200, serializeRecordForJSON(targetRecord));
+    return respondRecordJSON(event, targetRecord);
   };
 
   // Deviation: skip hook trigger wiring when there are no handlers.
@@ -786,7 +787,7 @@ export async function recordUpdate(app: App, event: RequestEvent, updateHook = a
     return internalServerError(event, "Failed to enrich record", enrichErr);
   }
 
-  return event.json(200, serializeRecordForJSON(record));
+  return respondRecordJSON(event, record);
 }
 
 export async function recordDelete(app: App, event: RequestEvent, deleteHook = app.OnRecordDeleteRequest()): Promise<Response> {
@@ -1558,8 +1559,72 @@ function internalServerError(event: RequestEvent, message: string, err: unknown 
   });
 }
 
+function respondRecordJSON(event: RequestEvent, record: RecordModel): Response {
+  const rawFields = event.getJsonFields();
+  if (rawFields && canFastExportRecord(record) && !record.hasExportCustomData()) {
+    const flatFields = parseFlatPickFields(rawFields);
+    if (flatFields) {
+      return event.jsonAlreadyPicked(200, record.exportJSONPayload(flatFields));
+    }
+  }
+
+  return event.json(200, serializeRecordForJSON(record));
+}
+
+function respondRecordsListJSON(event: RequestEvent, result: SearchResult<unknown>): Response {
+  const rawFields = event.getJsonFields();
+  if (rawFields) {
+    const flatFields = parseFlatPickFields(rawFields);
+    if (flatFields) {
+      const projected = serializeSearchResultForFlatFields(result, flatFields);
+      if (projected) {
+        return event.jsonAlreadyPicked(200, projected);
+      }
+    }
+  }
+
+  return event.json(200, serializeSearchResultForJSON(result));
+}
+
 function serializeRecordForJSON(record: RecordModel): unknown {
   return canFastExportRecord(record) ? record.exportJSONPayload() : record;
+}
+
+function serializeSearchResultForFlatFields(
+  result: SearchResult<unknown>,
+  allowedFields: ReadonlySet<string>,
+): Record<string, unknown> | null {
+  if (!result || typeof result !== "object") {
+    return null;
+  }
+
+  const rawResult = result as Record<string, unknown>;
+  if (
+    typeof rawResult.toJSON === "function" ||
+    !("items" in rawResult) ||
+    !("page" in rawResult) ||
+    !("perPage" in rawResult) ||
+    !("totalItems" in rawResult) ||
+    !("totalPages" in rawResult)
+  ) {
+    return null;
+  }
+
+  const sourceItems = rawResult.items;
+  if (!Array.isArray(sourceItems)) {
+    return null;
+  }
+
+  const items = new Array<unknown>(sourceItems.length);
+  for (let i = 0; i < sourceItems.length; i += 1) {
+    const item = sourceItems[i];
+    if (!canFastExportRecord(item) || item.hasExportCustomData()) {
+      return null;
+    }
+    items[i] = item.exportJSONPayload(allowedFields);
+  }
+
+  return buildSearchResultJSON(rawResult, result, items);
 }
 
 function serializeSearchResultForJSON(result: SearchResult<unknown>): unknown {
@@ -1568,6 +1633,9 @@ function serializeSearchResultForJSON(result: SearchResult<unknown>): unknown {
   }
 
   const rawResult = result as Record<string, unknown>;
+  if (typeof rawResult.toJSON === "function") {
+    return result;
+  }
   const sourceItems = rawResult.items;
   if (!Array.isArray(sourceItems)) {
     return result;
@@ -1579,6 +1647,14 @@ function serializeSearchResultForJSON(result: SearchResult<unknown>): unknown {
     items[i] = canFastExportRecord(item) ? item.exportJSONPayload() : item;
   }
 
+  return buildSearchResultJSON(rawResult, result, items);
+}
+
+function buildSearchResultJSON(
+  rawResult: Record<string, unknown>,
+  result: SearchResult<unknown>,
+  items: unknown[],
+): Record<string, unknown> {
   const keys = Object.keys(rawResult);
   if (
     keys.length === 5 &&

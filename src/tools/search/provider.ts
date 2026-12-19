@@ -258,7 +258,11 @@ export class Provider {
     }
 
     if (!countSql) {
-      countSql = buildCountQuery(selectSql, this.#countCol);
+      // PocketBun perf deviation (behavior-compatible): on non-view rowid tables
+      // with no joins/grouping, every row has a unique _rowid_, so COUNT(*) matches
+      // COUNT(DISTINCT _rowid_) while allowing SQLite's fast Count opcode on unfiltered lists.
+      const effectiveCountCol = canUseStarCount(this.#countCol, selectSql, this.#fieldResolver) ? "" : this.#countCol;
+      countSql = buildCountQuery(selectSql, effectiveCountCol);
     }
 
     const countRow = db.query(countSql).get(...params) as Record<string, unknown> | undefined;
@@ -379,6 +383,30 @@ function prefixRowidExpr(expr: string, selectSql: string): string {
   return expr.replace("[[_rowid_]]", `[[${prefix}]].[[_rowid_]]`);
 }
 
+function canUseStarCount(countCol: string, selectSql: string, fieldResolver: FieldResolver): boolean {
+  if (countCol !== "_rowid_") {
+    return false;
+  }
+
+  const joinAware = fieldResolver as FieldResolver & { hasJoins?: () => boolean };
+  if (typeof joinAware.hasJoins !== "function" || joinAware.hasJoins()) {
+    return false;
+  }
+
+  const { head } = splitSqlTail(selectSql);
+  if (/\bselect\s+distinct\b|\bgroup\s+by\b|\bhaving\b|\bunion\b|\bintersect\b|\bexcept\b/i.test(head)) {
+    return false;
+  }
+
+  const fromMatch = /\bfrom\b/i.exec(head);
+  if (!fromMatch) {
+    return false;
+  }
+
+  const fromOnly = head.slice(fromMatch.index).split(/\bwhere\b/i)[0] ?? "";
+  return !/\bjoin\b|,|\(/i.test(fromOnly);
+}
+
 function buildCountQuery(selectSql: string, countCol: string): string {
   const { head } = splitSqlTail(selectSql);
   const fromMatch = /\bfrom\b/i.exec(head);
@@ -403,18 +431,18 @@ function extractFromAlias(sql: string): string | null {
   if (!match) {
     return null;
   }
-  const candidate = match[2] ?? match[1] ?? "";
+  const first = match[1]?.trim() ?? "";
+  if (!first || first.startsWith("(")) {
+    return null;
+  }
+  const candidate = match[2] ?? first;
   const trimmed = candidate.trim();
   if (!trimmed || trimmed.startsWith("(")) {
     return null;
   }
   const lowered = trimmed.toLowerCase();
   if (isSqlKeyword(lowered)) {
-    const fallback = match[1]?.trim() ?? "";
-    if (!fallback || fallback.startsWith("(")) {
-      return null;
-    }
-    return stripIdentifierQuotes(fallback);
+    return stripIdentifierQuotes(first);
   }
   return stripIdentifierQuotes(trimmed);
 }

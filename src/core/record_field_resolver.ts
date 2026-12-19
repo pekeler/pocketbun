@@ -127,6 +127,10 @@ export class RecordFieldResolver implements FieldResolver {
     return parseAndRun(fieldName, this);
   }
 
+  hasJoins(): boolean {
+    return this.joins.length > 0 || Boolean(this.listRuleJoins && this.listRuleJoins.size > 0);
+  }
+
   UpdateQuery(query: QueryUpdate): QueryUpdate {
     return this.updateQuery(query);
   }

@@ -10,6 +10,8 @@ import { NewRecord } from "../core/record_model.ts";
 import { type ApiScenario, runApiScenario } from "../tests/api.ts";
 import { newTestApp, type TestApp } from "../tests/app.ts";
 import { MockMultipartData } from "../tests/request.ts";
+import { DbxDatabase } from "../tools/dbx/database.ts";
+import { Pick } from "../tools/picker/pick.ts";
 import { Event } from "../tools/router/event.ts";
 import { JSONPayloadKey } from "../tools/router/unmarshal_request_data.ts";
 import { Pointer } from "../tools/types/types.ts";
@@ -3447,4 +3449,344 @@ describe("record CRUD list hook result serialization", () => {
       }
     });
   }
+});
+
+describe("record CRUD exact totals COUNT(*) parity", () => {
+  it("uses COUNT(*) for non-join non-view lists and keeps COUNT(DISTINCT) for joins and views", async () => {
+    const { app, cleanup } = await newTestApp();
+    try {
+      const queries: string[] = [];
+      (app.db() as DbxDatabase).QueryLogFunc = (sql) => {
+        queries.push(sql);
+      };
+      const handler = buildServeHandler(app);
+
+      // 1. Unfiltered non-view list uses COUNT(*) and returns exact totals.
+      queries.length = 0;
+      const listRes = await handler(
+        new Request("http://localhost/api/collections/demo2/records?perPage=1", {
+          headers: { Authorization: superuserToken },
+        }),
+      );
+      expect(listRes.status).toBe(200);
+      const listBody = (await listRes.json()) as { items: unknown[]; totalItems: number; totalPages: number };
+      expect(listBody.items).toHaveLength(1);
+      expect(listBody.totalItems).toBe(3);
+      expect(listBody.totalPages).toBe(3);
+      expect(queries.some((sql) => sql.startsWith("SELECT COUNT(*)"))).toBe(true);
+      expect(queries.some((sql) => sql.includes("COUNT(DISTINCT"))).toBe(false);
+
+      // 2. Single-table sorted list (including page past end) uses COUNT(*) and keeps exact totals.
+      queries.length = 0;
+      const sortedRes = await handler(
+        new Request("http://localhost/api/collections/demo2/records?perPage=2&page=99&sort=-@rowid", {
+          headers: { Authorization: superuserToken },
+        }),
+      );
+      expect(sortedRes.status).toBe(200);
+      const sortedBody = (await sortedRes.json()) as { items: unknown[]; totalItems: number; totalPages: number };
+      expect(sortedBody.items).toHaveLength(0);
+      expect(sortedBody.totalItems).toBe(3);
+      expect(sortedBody.totalPages).toBe(2);
+      expect(queries.some((sql) => sql.startsWith("SELECT COUNT(*)"))).toBe(true);
+      expect(queries.some((sql) => sql.includes("COUNT(DISTINCT"))).toBe(false);
+
+      // 3. skipTotal=true skips count queries altogether.
+      queries.length = 0;
+      const skipRes = await handler(
+        new Request("http://localhost/api/collections/demo2/records?perPage=1&skipTotal=true", {
+          headers: { Authorization: superuserToken },
+        }),
+      );
+      expect(skipRes.status).toBe(200);
+      const skipBody = (await skipRes.json()) as { totalItems: number; totalPages: number };
+      expect(skipBody.totalItems).toBe(-1);
+      expect(skipBody.totalPages).toBe(-1);
+      expect(queries.some((sql) => sql.includes("COUNT("))).toBe(false);
+
+      // 4. Multi-match relation filter with join keeps COUNT(DISTINCT ...) and deduplicates totals.
+      queries.length = 0;
+      const relRes = await handler(
+        new Request(
+          `http://localhost/api/collections/demo4/records?filter=${queryEscape("rel_many_no_cascade_required.id != ''")}`,
+          {
+            headers: { Authorization: superuserToken },
+          },
+        ),
+      );
+      expect(relRes.status).toBe(200);
+      const relBody = (await relRes.json()) as { items: unknown[]; totalItems: number };
+      expect(relBody.totalItems).toBe(relBody.items.length);
+      expect(queries.some((sql) => sql.includes("COUNT(DISTINCT"))).toBe(true);
+      expect(queries.some((sql) => sql.startsWith("SELECT COUNT(*)"))).toBe(false);
+
+      // 5. View collection keeps COUNT(DISTINCT ...) on id.
+      queries.length = 0;
+      const viewRes = await handler(
+        new Request("http://localhost/api/collections/view1/records?perPage=1", {
+          headers: { Authorization: superuserToken },
+        }),
+      );
+      expect(viewRes.status).toBe(200);
+      const viewBody = (await viewRes.json()) as { totalItems: number };
+      expect(viewBody.totalItems).toBeGreaterThan(0);
+      expect(queries.some((sql) => sql.includes("COUNT(DISTINCT"))).toBe(true);
+      expect(queries.some((sql) => sql.startsWith("SELECT COUNT(*)"))).toBe(false);
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+describe("record CRUD flat fields projection parity", () => {
+  it("matches Pick() byte-for-byte across list, view, auth visibility, hidden fields, expand, create, and update", async () => {
+    const { app, cleanup } = await newTestApp();
+    try {
+      const demo3 = app.findCollectionByNameOrIdOrNull("demo3");
+      if (!demo3) {
+        throw new Error("Missing demo3 collection");
+      }
+      demo3.Fields.GetByName("title")?.SetHidden(true);
+      const saveErr = await app.Save(demo3);
+      if (saveErr) {
+        throw saveErr;
+      }
+
+      const handler = buildServeHandler(app);
+
+      const assertPickParity = async (baseUrl: string, rawFields: string, headers: Record<string, string> = {}) => {
+        const sep = baseUrl.includes("?") ? "&" : "?";
+        const [fullRes, pickedRes] = await Promise.all([
+          handler(new Request(baseUrl, { headers })),
+          handler(new Request(`${baseUrl}${sep}fields=${queryEscape(rawFields)}`, { headers })),
+        ]);
+        expect(fullRes.status).toBe(200);
+        expect(pickedRes.status).toBe(200);
+        const fullJson = (await fullRes.json()) as unknown;
+        const pickedText = await pickedRes.text();
+        expect(pickedText).toBe(JSON.stringify(Pick(fullJson, rawFields)));
+      };
+
+      // Regular list: flat fields, reversed/duplicate order, missing fields, system keys, empty/comma-only, wildcards, modifiers.
+      for (const expr of [
+        "id,title",
+        "title,id,title",
+        "id,nonexistent",
+        "nonexistent",
+        "id,collectionId,collectionName",
+        ", ,",
+        "*",
+        "id,title:excerpt(3)",
+      ]) {
+        await assertPickParity("http://localhost/api/collections/demo2/records?perPage=2", expr, {
+          Authorization: superuserToken,
+        });
+      }
+
+      // Empty items page with flat fields.
+      await assertPickParity("http://localhost/api/collections/demo2/records?perPage=2&page=99", "id,title", {
+        Authorization: superuserToken,
+      });
+
+      // Expand included, expand excluded, and nested expand fallback.
+      for (const expr of ["id,expand", "id,title", "id,expand.rel_one_no_cascade.id"]) {
+        await assertPickParity("http://localhost/api/collections/demo4/records?perPage=2&expand=rel_one_no_cascade", expr, {
+          Authorization: superuserToken,
+        });
+        await assertPickParity(
+          "http://localhost/api/collections/demo4/records/qzaqccwrmva4o1n?expand=rel_one_no_cascade",
+          expr,
+          { Authorization: superuserToken },
+        );
+      }
+
+      // Auth collection email visibility (guest vs superuser) and secret fields never exposed.
+      const authHeaderCases: Array<Record<string, string>> = [{}, { Authorization: superuserToken }];
+      for (const headers of authHeaderCases) {
+        await assertPickParity("http://localhost/api/collections/nologin/records", "id,email,emailVisibility", headers);
+        await assertPickParity("http://localhost/api/collections/nologin/records", "id,password,tokenKey", headers);
+        await assertPickParity(
+          "http://localhost/api/collections/nologin/records/dc49k6jgejn40h3",
+          "id,email,password,tokenKey",
+          headers,
+        );
+      }
+
+      // Hidden field visibility (regular user vs superuser) on list and view.
+      for (const headers of [{ Authorization: clientsUserToken }, { Authorization: superuserToken }]) {
+        await assertPickParity("http://localhost/api/collections/demo3/records", "id,title", headers);
+        await assertPickParity("http://localhost/api/collections/demo3/records/1tmknxy2868d869", "id,title", headers);
+      }
+
+      // Record create and update with flat ?fields=...
+      const createRes = await handler(
+        new Request("http://localhost/api/collections/demo2/records?fields=id,title", {
+          method: "POST",
+          headers: {
+            Authorization: superuserToken,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ title: "flat-create-title", active: true }),
+        }),
+      );
+      expect(createRes.status).toBe(200);
+      const created = (await createRes.json()) as Record<string, unknown>;
+      expect(Object.keys(created)).toEqual(["id", "title"]);
+      expect(created.title).toBe("flat-create-title");
+
+      const updateRes = await handler(
+        new Request(`http://localhost/api/collections/demo2/records/${String(created.id)}?fields=id,title`, {
+          method: "PATCH",
+          headers: {
+            Authorization: superuserToken,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ title: "flat-update-title" }),
+        }),
+      );
+      expect(updateRes.status).toBe(200);
+      const updated = (await updateRes.json()) as Record<string, unknown>;
+      expect(Object.keys(updated)).toEqual(["id", "title"]);
+      expect(updated.id).toBe(created.id);
+      expect(updated.title).toBe("flat-update-title");
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it("preserves hook edge cases under flat ?fields=id,title (non-array items, extra meta, custom toJSON, custom data, non-SearchResult)", async () => {
+    const cases: Array<{
+      name: string;
+      callNext: boolean;
+      fields?: string;
+      mutate: (
+        result: Record<string, unknown>,
+        records: Array<{ WithCustomData: (s: boolean) => unknown; Set: (k: string, v: unknown) => void }>,
+      ) => void;
+      assert: (body: Record<string, unknown>) => void;
+    }> = [
+      {
+        name: "non-array items with e.Next()",
+        callNext: true,
+        mutate: (result) => {
+          result.items = { id: "keep", drop: 1 };
+        },
+        assert: (body) => {
+          expect(body.items).toEqual({ id: "keep" });
+        },
+      },
+      {
+        name: "null items on fallback",
+        callNext: false,
+        mutate: (result) => {
+          result.items = null;
+        },
+        assert: (body) => {
+          expect(body.items).toBeNull();
+        },
+      },
+      {
+        name: "extra top-level meta preserved",
+        callNext: true,
+        mutate: (result) => {
+          result.meta = { facet: 3 };
+        },
+        assert: (body) => {
+          expect(body.meta).toEqual({ facet: 3 });
+          const items = body.items as Array<Record<string, unknown>>;
+          expect(items).toHaveLength(1);
+          expect(Object.keys(items[0]!)).toEqual(["id", "title"]);
+        },
+      },
+      {
+        name: "non-SearchResult shape picks top-level keys",
+        callNext: true,
+        mutate: (result) => {
+          delete result.totalPages;
+          result.title = "top-level-title";
+        },
+        assert: (body) => {
+          expect(body).toEqual({ title: "top-level-title" });
+        },
+      },
+      {
+        name: "custom item toJSON falls back to Pick",
+        callNext: true,
+        mutate: (result) => {
+          const items = result.items as Array<{ id: string; toJSON?: () => unknown }>;
+          items[0]!.toJSON = function () {
+            return { id: this.id, title: "custom-tojson", extra: "dropped" };
+          };
+        },
+        assert: (body) => {
+          const items = body.items as Array<Record<string, unknown>>;
+          expect(items).toHaveLength(1);
+          expect(items[0]).toEqual({ id: items[0]!.id, title: "custom-tojson" });
+        },
+      },
+      {
+        name: "WithCustomData(true) falls back to Pick",
+        callNext: true,
+        fields: "id,customKey",
+        mutate: (_result, records) => {
+          records[0]!.WithCustomData(true);
+          records[0]!.Set("customKey", {
+            toJSON(key: string) {
+              return `custom:${key}`;
+            },
+          });
+        },
+        assert: (body) => {
+          const items = body.items as Array<Record<string, unknown>>;
+          expect(items).toHaveLength(1);
+          expect(items[0]!.customKey).toBe("custom:customKey");
+          expect(Object.keys(items[0]!)).toEqual(["id", "customKey"]);
+        },
+      },
+      {
+        name: "custom SearchResult toJSON falls back to Pick",
+        callNext: true,
+        mutate: (result) => {
+          result.toJSON = () => ({
+            items: [{ id: "from-result-tojson", title: "ok", extra: "dropped" }],
+            page: 1,
+            perPage: 1,
+            totalItems: 1,
+            totalPages: 1,
+          });
+        },
+        assert: (body) => {
+          expect(body.items).toEqual([{ id: "from-result-tojson", title: "ok" }]);
+        },
+      },
+    ];
+
+    for (const testCase of cases) {
+      const { app, cleanup } = await newTestApp();
+      try {
+        app.OnRecordsListRequest().BindFunc((event) => {
+          testCase.mutate(
+            event.Result as unknown as Record<string, unknown>,
+            event.Records as unknown as Array<{
+              WithCustomData: (s: boolean) => unknown;
+              Set: (k: string, v: unknown) => void;
+            }>,
+          );
+          return testCase.callNext ? event.Next() : null;
+        });
+        const handler = buildServeHandler(app);
+        const fieldsParam = testCase.fields ?? "id,title";
+        const response = await handler(
+          new Request(`http://localhost/api/collections/demo2/records?perPage=1&fields=${queryEscape(fieldsParam)}`, {
+            headers: { Authorization: superuserToken },
+          }),
+        );
+        expect(response.status).toBe(200);
+        const body = (await response.json()) as Record<string, unknown>;
+        testCase.assert(body);
+      } finally {
+        await cleanup();
+      }
+    }
+  });
 });

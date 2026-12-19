@@ -306,6 +306,20 @@ export class Event implements Resolver {
     return this.buildResponse(status, payload);
   }
 
+  // PocketBun perf helper: returns the cached `?fields=` query value used by JSON().
+  getJsonFields(): string | null {
+    return this.cachedJsonFields();
+  }
+
+  // PocketBun perf helper: writes a JSON response when the caller has already
+  // applied `?fields=` projection (preserving Event.JSON headers/status behavior
+  // while avoiding Pick's JSON stringify->parse->stringify round-trip).
+  jsonAlreadyPicked(status: number, data: unknown): Response {
+    this.setResponseHeaderIfEmpty(headerContentType, "application/json");
+    const payload = JSON.stringify(data);
+    return this.buildResponse(status, payload);
+  }
+
   XML(status: number, data: unknown): Response {
     this.setResponseHeaderIfEmpty(headerContentType, "application/xml; charset=utf-8");
     const payload = `${xmlHeader()}${serializeXml(data)}`;
