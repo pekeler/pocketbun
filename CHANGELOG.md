@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- PocketBun now uses SemVer independently of PocketBase. Compatible with PocketBase `v0.43.3` (upstream commit `4149fda`).
+- PocketBun now uses SemVer independently of PocketBase. The starter template uses `^1.0.0`. Compatible with PocketBase `v0.43.3` (upstream commit `4149fda`).
 - `pocketbun --version` now shows both versions. Applications can import `version` and `pocketbaseVersion` from `pocketbun`.
 - **Bun `v1.5.0` or newer is now required**, bringing Bun 1.5's Rust compression/image/Web API rewrites (faster gzip, WebP/PNG/JPEG thumbnails, and lower idle CPU/memory) out of the box.
 - **Ahead-of-time compilation (`bun compile`) support & documentation:** PocketBun apps and CLI builds compile cleanly to native executables with Bun 1.5 AOT (measured ~2.8x faster cold start, ~30%–75% lower peak RSS, and parity-or-better throughput across CRUD, auth, realtime SSE, hooks, and file transfers). OAuth2 provider logos, the background activity-log worker, synchronous JSVM HTTP (`$http.send` / `$filesystem.fileFromURL`, including single-file rebundled JS apps), S3 filesystem drivers, and self-restart/backup-restore (`app.restartAsync()`, both standalone and `--aot-program-file` shared-runtime modes) now work cleanly across source, split `dist/`, and AOT executables.

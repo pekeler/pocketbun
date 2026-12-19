@@ -8,7 +8,7 @@
     "pocketbun": "pocketbun"
   },
   "dependencies": {
-    "pocketbun": "latest"
+    "pocketbun": "^1.0.0"
   },
   "engines": {
     "bun": ">=1.5.0"

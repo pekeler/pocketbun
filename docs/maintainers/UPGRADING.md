@@ -114,7 +114,7 @@ Choose the PocketBun version based on the impact of all pending changes, includi
 
 Keep the changes under one non-empty `## Unreleased` heading. Run `bun run release:check` and commit the pending work.
 
-For a private integration test, run `bun pm pack` and install the resulting tarball in the consuming app with `bun add /path/to/package.tgz`. Use the filename printed by Bun. Running `bun run release` with `--rc` publishes publicly to npm and GitHub.
+For a private integration test, run `bun pm pack`. The `prepack` hook builds the package from the current checkout using the version in `package.json`. Install the resulting file in the consuming app with `bun add /path/to/pocketbun-1.0.0.tgz`, using the path Bun printed. Switch back to the registry dependency after testing.
 
 From a clean working tree, preview with `bun run release:dry 1.0.0` and publish with `bun run release 1.0.0`, substituting the desired version. The script updates `package.json`, the docs header, the changelog date, and the starter range for a new major.
 

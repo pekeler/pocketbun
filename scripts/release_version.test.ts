@@ -1,9 +1,9 @@
-// PocketBun-only: test candidate and stable release preparation without Git or network access.
+// PocketBun-only: test release preparation without Git or network access.
 
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { newTempDir } from "../src/tests/fs.ts";
-import { parseReleaseVersion } from "./release_version.ts";
+import { validateReleaseVersion } from "./release_version.ts";
 
 const script = join(import.meta.dir, "release_version.ts");
 const starter = "create-pocketbun/template/simple/package.json";
@@ -13,15 +13,24 @@ function prepare(cwd: string, version: string) {
   return Bun.spawnSync([process.execPath, script, version], { cwd });
 }
 
-test("only stable versions and numbered candidates are valid PocketBun releases", () => {
-  expect(parseReleaseVersion("1.0.0").candidate).toBe(false);
-  expect(parseReleaseVersion("1.0.0-rc.12").candidate).toBe(true);
-  for (const invalid of ["", "0.43.3-pocketbun.1", "v1.0.0", "1.01.0", "1.0", "1.0.0-beta.1", "1.0.0-rc.0", "1.0.0-rc.01"]) {
-    expect(() => parseReleaseVersion(invalid)).toThrow("Invalid PocketBun version");
+test("PocketBun releases require a plain X.Y.Z version", () => {
+  expect(() => validateReleaseVersion("1.0.0")).not.toThrow();
+  for (const invalid of [
+    "",
+    "0.43.3",
+    "0.43.3-pocketbun.1",
+    "v1.0.0",
+    "1.01.0",
+    "1.0",
+    "1.0.0-beta.1",
+    "1.0.0-rc.1",
+    "1.0.0+build",
+  ]) {
+    expect(() => validateReleaseVersion(invalid)).toThrow("Invalid PocketBun version");
   }
 });
 
-test("candidates preserve pending notes and the starter until the stable release", async () => {
+test("a major release updates the starter and retries preserve the original notes", async () => {
   await using temp = await newTempDir("pocketbun-release-");
   const file = (name: string) => Bun.file(join(temp.path, name));
   const pending = "# Changelog\n\n## Unreleased\n\n- New major.\n\n" + history;
@@ -30,22 +39,28 @@ test("candidates preserve pending notes and the starter until the stable release
   const template = JSON.stringify({ dependencies: { pocketbun: "^1.0.0" } });
   await Bun.write(file(starter), template);
 
-  for (const version of ["2.0.0-rc.1", "2.0.0-rc.2"]) {
-    expect(prepare(temp.path, version).exitCode).toBe(0);
-    expect(await file("package.json").json()).toEqual({ version });
-    expect(await file("CHANGELOG.md").text()).toBe(pending);
-    expect(await file(starter).text()).toBe(template);
-  }
-
   expect(prepare(temp.path, "2.0.0").exitCode).toBe(0);
   const dated = await file("CHANGELOG.md").text();
   expect(dated.replace(/## 2\.0\.0 - \d{4}-\d{2}-\d{2}/, "## Unreleased")).toBe(pending);
   expect(dated).not.toContain("## Unreleased");
   expect(await file(starter).json()).toEqual({ dependencies: { pocketbun: "^2.0.0" } });
+  const original = dated.replace(/## 2\.0\.0 - \d{4}-\d{2}-\d{2}/, "## 2.0.0 - 2026-02-01");
+  await Bun.write(file("CHANGELOG.md"), original);
   expect(prepare(temp.path, "2.0.0").exitCode).toBe(0);
-  expect(prepare(temp.path, "2.0.0-rc.3").stderr.toString()).toContain("Refusing to downgrade");
+  expect(prepare(temp.path, "1.9.9").stderr.toString()).toContain("Refusing to downgrade");
   expect(await file("package.json").json()).toEqual({ version: "2.0.0" });
-  expect(await file("CHANGELOG.md").text()).toBe(dated);
+  expect(await file("CHANGELOG.md").text()).toBe(original);
+});
+
+test("a compatible release preserves the starter's minimum version", async () => {
+  await using temp = await newTempDir("pocketbun-release-");
+  await Bun.write(join(temp.path, "package.json"), JSON.stringify({ version: "1.0.0" }));
+  await Bun.write(join(temp.path, "CHANGELOG.md"), "## Unreleased\n\n- Feature.\n\n" + history);
+  const template = JSON.stringify({ dependencies: { pocketbun: "^1.0.0" } });
+  await Bun.write(join(temp.path, starter), template);
+
+  expect(prepare(temp.path, "1.1.0").exitCode).toBe(0);
+  expect(await Bun.file(join(temp.path, starter)).text()).toBe(template);
 });
 
 test("missing, empty or duplicate pending notes block release preparation", async () => {
@@ -54,9 +69,7 @@ test("missing, empty or duplicate pending notes block release preparation", asyn
   await Bun.write(pkg, JSON.stringify({ version: "1.0.0" }));
   for (const notes of ["", "## Unreleased\n\n", "## Unreleased\n- One\n## Unreleased\n- Two\n"]) {
     await Bun.write(join(temp.path, "CHANGELOG.md"), notes + history);
-    for (const version of ["1.0.1-rc.1", "1.0.1"]) {
-      expect(prepare(temp.path, version).stderr.toString()).toContain("one non-empty CHANGELOG.md section");
-    }
+    expect(prepare(temp.path, "1.0.1").stderr.toString()).toContain("one non-empty CHANGELOG.md section");
   }
   expect(await Bun.file(pkg).json()).toEqual({ version: "1.0.0" });
 });

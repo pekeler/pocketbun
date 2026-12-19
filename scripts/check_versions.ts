@@ -1,6 +1,6 @@
 // PocketBun-only: check the independent package version, upstream target and Bun requirement.
 
-import { parseReleaseVersion } from "./release_version.ts";
+import { validateReleaseVersion } from "./release_version.ts";
 
 type PackageJson = {
   version?: unknown;
@@ -24,22 +24,19 @@ if (typeof packageJson.version !== "string") {
 }
 
 const packageVersion = packageJson.version;
-const { candidate } = parseReleaseVersion(packageVersion);
+validateReleaseVersion(packageVersion);
 
 const template = (await Bun.file("create-pocketbun/template/simple/package.json").json()) as {
   dependencies?: { pocketbun?: unknown };
 };
 const range = template.dependencies?.pocketbun;
-// Before the first stable release the existing generator installs npm's latest tag.
-const initialCandidate = packageVersion.startsWith("1.0.0-rc.") && range === "latest";
 if (
-  !initialCandidate &&
-  (typeof range !== "string" ||
-    !range.startsWith("^") ||
-    !releaseVersion.test(range.slice(1)) ||
-    (!candidate && !Bun.semver.satisfies(packageVersion, range)))
+  typeof range !== "string" ||
+  !range.startsWith("^") ||
+  !releaseVersion.test(range.slice(1)) ||
+  !Bun.semver.satisfies(packageVersion, range)
 ) {
-  fail("Expected the starter to use a stable caret range compatible with the released PocketBun major.");
+  fail(`Expected the starter's PocketBun caret range to include ${packageVersion}.`);
 }
 
 const bunEngine = packageJson.engines?.bun;

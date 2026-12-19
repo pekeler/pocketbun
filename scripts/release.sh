@@ -7,26 +7,16 @@ cd "$ROOT_DIR"
 usage() {
   cat <<'USAGE'
 Usage:
-  bun run release:dry <version> [--rc N]
-  bun run release <version> [--rc N]
-  bun run release:create:dry
-  bun run release:create
-
-Examples:
-  bun run release 1.0.0 --rc 1   # 1.0.0-rc.1 on npm next
-  bun run release 1.0.0-rc.2     # 1.0.0-rc.2 on npm next
-  bun run release 1.0.0          # 1.0.0 on npm latest
+  bun pm pack                     Build a local tarball from this checkout
+  bun run release:dry <X.Y.Z>     Preview a PocketBun release
+  bun run release <X.Y.Z>         Publish PocketBun
+  bun run release:create:dry      Preview create-pocketbun
+  bun run release:create          Publish create-pocketbun
 
 Environment:
   POCKETBUN_RELEASE_CI_WAIT_SECONDS  Seconds to wait for GitHub CI before publishing (default: 1800)
   POCKETBUN_RELEASE_CI_POLL_SECONDS  Seconds between GitHub CI checks (default: 30)
 USAGE
-}
-
-json_field() {
-  local file="$1"
-  local field="$2"
-  bun --eval "const data=JSON.parse(await Bun.file(\"$file\").text()); console.log(data[\"$field\"]);"
 }
 
 ensure_clean_tree() {
@@ -192,61 +182,12 @@ ensure_successful_ci_for_head() {
   done
 }
 
-publish_package() {
-  local dir="$1"
-  local dry="$2"
-  local dist_tag="$3"
-  pushd "$dir" >/dev/null
-  if [[ "$dry" -eq 1 ]]; then
-    npm publish --access public --tag "$dist_tag" --dry-run
-  else
-    npm publish --access public --tag "$dist_tag"
-  fi
-  popd >/dev/null
-}
-
-push_release_head() {
-  echo "==> Push current release commit"
-  git push
-}
-
-release_pocketbun() (
-  local mode="$1"
+commit_release_files() {
+  local staging="$1"
   local version="$2"
-  local release_tag="v${version}"
-  local dist_tag="latest"
   local files=(package.json docs/_data/pocketbun.yml CHANGELOG.md create-pocketbun/template/simple/package.json)
-
-  # Prepare both modes from the same tracked files. A preview or failed preflight
-  # must not modify the working tree, its generated docs, or its dist/ directory.
-  local staging
-  staging="$(mktemp -d)"
-  trap 'rm -rf -- "$staging"' EXIT
-  git checkout-index --all --prefix="$staging/"
-  ln -s "$ROOT_DIR/node_modules" "$staging/node_modules"
-  (
-    cd "$staging"
-    bun scripts/release_version.ts "$version"
-    bun run docs:version
-    bun run check:versions
-  )
-
-  if [[ "$version" == *-rc.* ]]; then
-    dist_tag="next"
-  fi
-  echo "==> pocketbun@${version} (npm ${dist_tag}, Git ${release_tag})"
-  ensure_unpublished pocketbun "$version"
-  ensure_tag_missing "$release_tag"
-
-  if [[ "$mode" == "dry" ]]; then
-    publish_package "$staging" 1 "$dist_tag"
-    echo "Dry-run complete."
-    return 0
-  fi
-
-  ensure_npm_auth
-  ensure_clean_tree
   local file
+  ensure_clean_tree
   for file in "${files[@]}"; do
     if ! cmp -s "$staging/$file" "$file"; then
       cp "$staging/$file" "$file"
@@ -256,89 +197,70 @@ release_pocketbun() (
     git add -- "${files[@]}"
     git commit -m "chore(release): ${version}"
   fi
+}
 
-  push_release_head
-  ensure_successful_ci_for_head
+release() (
+  local mode="$1" name="$2" version="${3:-}"
+  local tag package_dir staging
 
-  echo "==> Publish pocketbun@${version}"
-  publish_package "$ROOT_DIR" 0 "$dist_tag"
-  git tag -m "Release pocketbun@${version}" "$release_tag"
-  git push origin "$release_tag"
-)
-
-release_create_pocketbun() {
-  local mode="$1"
-  local package_json="create-pocketbun/package.json"
-  local package_dir="$ROOT_DIR/create-pocketbun"
-  local package_name
-  local package_version
-  local release_tag
-
-  package_name="$(json_field "$package_json" "name")"
-  package_version="$(json_field "$package_json" "version")"
-  release_tag="create-pocketbun-v${package_version}"
-
-  if [[ "$mode" == "publish" ]]; then
-    ensure_npm_auth
+  ensure_clean_tree
+  if [[ "$name" == "pocketbun" ]]; then
+    # Stage from tracked files so a preview or failed preflight leaves the checkout untouched.
+    staging="$(mktemp -d)"
+    trap 'rm -rf -- "$staging"' EXIT
+    git checkout-index --all --prefix="$staging/"
+    ln -s "$ROOT_DIR/node_modules" "$staging/node_modules"
+    (
+      cd "$staging"
+      bun scripts/release_version.ts "$version"
+      bun run docs:version
+      bun run check:versions
+    )
+    package_dir="$staging"
+    tag="v${version}"
+  else
+    package_dir="$ROOT_DIR/create-pocketbun"
+    version="$(bun --eval 'console.log((await Bun.file("create-pocketbun/package.json").json()).version)')"
+    tag="create-pocketbun-v${version}"
   fi
 
-  ensure_unpublished "$package_name" "$package_version"
-  ensure_tag_missing "$release_tag"
-
+  echo "==> ${name}@${version} (Git ${tag})"
+  ensure_unpublished "$name" "$version"
+  ensure_tag_missing "$tag"
   if [[ "$mode" == "dry" ]]; then
-    echo "==> Dry-run ${package_name}@${package_version}"
-    publish_package "$package_dir" 1 latest
+    cd "$package_dir"
+    npm publish --access public --tag latest --dry-run
     echo "Dry-run complete."
     return 0
   fi
 
-  push_release_head
+  ensure_npm_auth
+  if [[ "$name" == "pocketbun" ]]; then
+    commit_release_files "$staging" "$version"
+    package_dir="$ROOT_DIR"
+  fi
+
+  echo "==> Push current release commit"
+  git push
   ensure_successful_ci_for_head
 
-  echo "==> Publish ${package_name}@${package_version}"
-  publish_package "$package_dir" 0 latest
+  echo "==> Publish ${name}@${version}"
+  (cd "$package_dir" && npm publish --access public --tag latest)
+  git tag -m "Release ${name}@${version}" "$tag"
+  git push origin "$tag"
+)
 
-  git tag -m "Release ${package_name}@${package_version}" "$release_tag"
-  git push origin "$release_tag"
-}
-
-MODE="${1:-}"
-TARGET="${2:-}"
-if [[ -z "$TARGET" || ( "$MODE" != "dry" && "$MODE" != "publish" ) ]]; then
-  usage >&2
-  exit 1
-fi
-shift 2
-if [[ "${1:-}" == "--help" ]]; then
+if [[ "${3:-}" == "--help" ]]; then
   usage
   exit 0
 fi
 
-case "$TARGET" in
-  pocketbun)
-    if [[ $# == 3 && "$2" == "--rc" && "$3" =~ ^[1-9][0-9]*$ ]]; then
-      VERSION="$1-rc.$3"
-    elif [[ $# == 1 ]]; then
-      VERSION="$1"
-    else
-      usage >&2
-      exit 1
-    fi
-    ensure_clean_tree
-    release_pocketbun "$MODE" "$VERSION"
-    ;;
-  create-pocketbun)
-    if [[ $# != 0 ]]; then
-      usage >&2
-      exit 1
-    fi
-    ensure_clean_tree
-    release_create_pocketbun "$MODE"
-    ;;
-  *)
-    usage >&2
-    exit 1
-    ;;
+case "${1:-}" in
+  dry|publish) ;;
+  *) usage >&2; exit 1 ;;
 esac
 
-echo "Release flow complete."
+case "${2:-}:$#" in
+  pocketbun:3|create-pocketbun:2) release "$@" ;;
+  *) usage >&2; exit 1 ;;
+esac

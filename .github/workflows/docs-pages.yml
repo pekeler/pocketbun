@@ -23,8 +23,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
-       startsWith(github.event.workflow_run.head_branch, 'v') &&
-       !contains(github.event.workflow_run.head_branch, '-rc.'))
+       startsWith(github.event.workflow_run.head_branch, 'v'))
     runs-on: ubuntu-latest
     env:
       DOCS_REF: ${{ inputs.tag || github.event.workflow_run.head_branch }}
@@ -34,7 +33,7 @@ jobs:
         run: |
           # Allow manual rebuilds of historical PocketBun 0.x releases too.
           if [[ ! "$DOCS_REF" =~ ^v[1-9][0-9]*\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ && ! "$DOCS_REF" =~ ^v0\.[0-9]+\.[0-9]+-pocketbun\.[0-9]+$ ]]; then
-            echo "Docs deploys must target a stable PocketBun release tag, got '${DOCS_REF}'." >&2
+            echo "Docs deploys must target a PocketBun release tag, got '${DOCS_REF}'." >&2
             exit 1
           fi
 
