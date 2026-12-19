@@ -2,8 +2,8 @@
 
 import { describe, it } from "bun:test";
 import type { ApiScenario } from "../tests/api.ts";
-import type { TestApp } from "../tests/app.ts";
 import { runApiScenario } from "../tests/api.ts";
+import type { TestApp } from "../tests/app.ts";
 import { DefaultMaxBodySize } from "./middlewares_body_limit.ts";
 
 const regularUserToken =

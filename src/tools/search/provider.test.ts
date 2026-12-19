@@ -1,9 +1,9 @@
 // Ported from pocketbase/tools/search/provider_test.go.
 
 import { describe, expect, it } from "bun:test";
+import { DbxDatabase } from "../dbx/database.ts";
 import type { FieldResolver, QueryUpdate, ResolverResult } from "./field_resolver.ts";
 import type { FilterData } from "./filter.ts";
-import { DbxDatabase } from "../dbx/database.ts";
 import { Provider } from "./provider.ts";
 import { SimpleFieldResolver } from "./simple_field_resolver.ts";
 import { SortAsc, SortDesc, type SortField } from "./sort.ts";

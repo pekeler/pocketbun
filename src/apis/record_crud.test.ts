@@ -1,14 +1,14 @@
 // Ported from pocketbase/apis/record_crud_test.go
 
 import { describe, expect, it } from "bun:test";
-import { readFile, readdir } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { TestApp } from "../tests/app.ts";
 import { NewAuthOrigin } from "../core/auth_origin_model.ts";
 import { FileField } from "../core/field_file.ts";
 import { JSONField } from "../core/field_json.ts";
 import { NewRecord } from "../core/record_model.ts";
-import { runApiScenario, type ApiScenario } from "../tests/api.ts";
+import { type ApiScenario, runApiScenario } from "../tests/api.ts";
+import type { TestApp } from "../tests/app.ts";
 import { MockMultipartData } from "../tests/request.ts";
 import { Event } from "../tools/router/event.ts";
 import { JSONPayloadKey } from "../tools/router/unmarshal_request_data.ts";

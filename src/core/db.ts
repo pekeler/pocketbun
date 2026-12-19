@@ -1,9 +1,9 @@
 // Ported from pocketbase/core/db.go (partial: id constants + validation helpers used so far).
 
-import type { App } from "./app.ts";
-import type { Collection } from "./collection_model.ts";
 import { newError } from "../internal/compat/validation.ts";
 import { pseudorandomStringWithAlphabet } from "../tools/security/random.ts";
+import type { App } from "./app.ts";
+import type { Collection } from "./collection_model.ts";
 
 export const DefaultIdLength = 15;
 export const DefaultIdAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
@@ -66,8 +66,7 @@ export function validateRecordId(app: App, collectionNameOrId: string): (value: 
     }
 
     const row = app.db().query(`select (1) as ok from {{${collection.name}}} where [[id]] = ? limit 1`).get(id) as
-      | { ok?: number }
-      | undefined;
+      { ok?: number } | undefined;
 
     if (!row || row.ok !== 1) {
       return newError("validation_invalid_record", "Missing or invalid record.");

@@ -1,14 +1,14 @@
 // Ported from pocketbase/core/record_query_test.go.
 
 import { describe, expect, it } from "bun:test";
-import type { RequestInfo } from "./event_request.ts";
-import type { RecordQueryFilter } from "./record_query.ts";
 import { newTestApp } from "../tests/app.ts";
 import { findSingleColumnUniqueIndex } from "../tools/dbutils/index.ts";
 import { HashExp, Like, Not } from "../tools/dbx/expr.ts";
 import { Collection, CollectionNameSuperusers } from "./collection_model.ts";
+import type { RequestInfo } from "./event_request.ts";
 import { FieldNameEmail, Record as RecordModel } from "./record_model.ts";
 import { BaseRecordProxy } from "./record_proxy.ts";
+import type { RecordQueryFilter } from "./record_query.ts";
 import { TokenTypeAuth, TokenTypeFile } from "./record_tokens.ts";
 
 describe("RecordQuery", () => {
@@ -52,8 +52,6 @@ describe("RecordQuery", () => {
         }
 
         const hasErr = err !== null;
-        if (hasErr && !scenario.expectError) {
-        }
         expect(hasErr).toBe(scenario.expectError);
 
         if (!hasErr) {
@@ -222,8 +220,6 @@ describe("FindRecordById", () => {
         }
 
         const hasErr = err !== null;
-        if (hasErr && !scenario.expectError) {
-        }
         expect(hasErr).toBe(scenario.expectError);
 
         if (!hasErr && record) {
@@ -353,8 +349,6 @@ describe("FindRecordsByIds", () => {
         }
 
         const hasErr = err !== null;
-        if (hasErr && !scenario.expectError) {
-        }
         expect(hasErr).toBe(scenario.expectError);
 
         if (!hasErr) {
@@ -412,8 +406,6 @@ describe("FindAllRecords", () => {
         }
 
         const hasErr = err !== null;
-        if (hasErr && !scenario.expectError) {
-        }
         expect(hasErr).toBe(scenario.expectError);
 
         if (!hasErr) {

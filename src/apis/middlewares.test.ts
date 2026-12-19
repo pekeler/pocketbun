@@ -1,12 +1,12 @@
 // Ported from pocketbase/apis/middlewares_test.go.
 
 import { describe, expect, it } from "bun:test";
-import type { ServeEvent } from "../core/events.ts";
-import type { ApiScenario } from "../tests/api.ts";
-import type { TestApp } from "../tests/app.ts";
 import { RequireGuestOnly as ExportedRequireGuestOnly } from "../../index.ts";
 import { RequestEvent } from "../core/event_request.ts";
+import type { ServeEvent } from "../core/events.ts";
+import type { ApiScenario } from "../tests/api.ts";
 import { runApiScenario } from "../tests/api.ts";
+import type { TestApp } from "../tests/app.ts";
 import { newTestApp } from "../tests/app.ts";
 import {
   activityLogger,

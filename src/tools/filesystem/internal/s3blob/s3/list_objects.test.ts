@@ -1,8 +1,7 @@
 // Ported from pocketbase/tools/filesystem/internal/s3blob/s3/list_objects_test.go
 
 import { describe, expect, it } from "bun:test";
-import { S3, type ListParams } from "./s3.ts";
-import { BytesBody } from "./s3.ts";
+import { BytesBody, type ListParams, S3 } from "./s3.ts";
 import { NewClient } from "./tests/client.ts";
 
 function responseWithBody(body: string) {

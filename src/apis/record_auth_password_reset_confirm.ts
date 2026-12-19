@@ -8,7 +8,7 @@ import { FieldNamePassword } from "../core/record_model.ts";
 import { TokenClaimEmail, TokenTypePasswordReset } from "../core/record_tokens.ts";
 import { Equal } from "../core/validators/equal.ts";
 import { toStringValue } from "../internal/compat/cast.ts";
-import { ValidationErrors, newError, required } from "../internal/compat/validation.ts";
+import { newError, required, ValidationErrors } from "../internal/compat/validation.ts";
 import { parseUnverifiedJWT } from "../tools/security/jwt.ts";
 import { badRequest, noContent } from "./api_errors.ts";
 import { authCollectionNotFound, findAuthCollection, readJsonBody } from "./record_auth_utils.ts";

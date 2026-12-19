@@ -24,7 +24,7 @@ import { URLField } from "../../core/field_url.ts";
 import { FieldsList } from "../../core/fields_list.ts";
 import { Record as RecordModel } from "../../core/record_model.ts";
 import { ValidationError } from "../../internal/compat/validation.ts";
-import { TestApp, newTestApp } from "../../tests/app.ts";
+import { newTestApp, TestApp } from "../../tests/app.ts";
 import { newTempDir } from "../../tests/fs.ts";
 import { File } from "../../tools/filesystem/file.ts";
 import { System } from "../../tools/filesystem/filesystem.ts";
@@ -33,28 +33,28 @@ import { ApiError } from "../../tools/router/api_error.ts";
 import { Router } from "../../tools/router/router.ts";
 import { JSONRaw } from "../../tools/types/index.ts";
 import {
+  apisBinds,
+  appBinds,
+  baseBinds,
   BindApis,
   BindCore,
   BindDbx,
-  BindFilesystem,
   BindFilepath,
+  BindFilesystem,
   BindForms,
   BindHTTP,
   BindMails,
   BindOS,
   BindSecurity,
-  apisBinds,
-  appBinds,
-  baseBinds,
   cronBinds,
   dbxBinds,
+  filepathBinds,
   filesystemBinds,
   formsBinds,
   hooksBinds,
   httpClientBinds,
   mailsBinds,
   osBinds,
-  filepathBinds,
   routerBinds,
   securityBinds,
 } from "./binds.ts";
@@ -1719,7 +1719,10 @@ console.log(new URL(server.url).port);`);
 
       expect(result?.changes).toBe(1);
 
-      const row = app.db().query("select count(*) as total from _pb_dbx_bind_execute_test where token = ?").get("test-token") as
+      const row = app
+        .db()
+        .query("select count(*) as total from _pb_dbx_bind_execute_test where token = ?")
+        .get("test-token") as
         | {
             total?: number;
           }

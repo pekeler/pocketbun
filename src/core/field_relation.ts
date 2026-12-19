@@ -1,22 +1,22 @@
 // Ported from pocketbase/core/field_relation.go
 // Note: uses direct DB queries instead of dbx helpers.
 
-import type { App } from "./app.ts";
-import type { Collection } from "./collection_model.ts";
-import { ValidationErrors, newError, required } from "../internal/compat/validation.ts";
+import { newError, required, ValidationErrors } from "../internal/compat/validation.ts";
 import { toUniqueStringSlice } from "../tools/list/list.ts";
 import { JSONArray } from "../tools/types/json_array.ts";
+import type { App } from "./app.ts";
+import type { Collection } from "./collection_model.ts";
 import {
-  Fields,
-  type Field,
-  type MultiValuer,
-  type DriverValuer,
-  type RecordLike,
-  type SetterFinder,
-  type SetterFunc,
   defaultFieldHelpValidationRule,
   defaultFieldIdValidationRule,
   defaultFieldNameValidationRule,
+  type DriverValuer,
+  type Field,
+  Fields,
+  type MultiValuer,
+  type RecordLike,
+  type SetterFinder,
+  type SetterFunc,
 } from "./field.ts";
 
 export const FieldTypeRelation = "relation";

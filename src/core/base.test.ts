@@ -610,7 +610,7 @@ describe("BaseApp", () => {
       await app.bootstrapAsync();
       app.Cron().Start();
       expect(app.Cron().HasStarted()).toBe(true);
-      // oxlint-disable-next-line typescript/no-deprecated -- regression coverage for the compatibility alias
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- regression coverage for the compatibility alias
       await app.resetBootstrapState();
       expect(states).toEqual([true, false]);
       expect(app.Cron().HasStarted()).toBe(false);
@@ -621,7 +621,7 @@ describe("BaseApp", () => {
       const failure = new Error("cleanup rejected");
       const rejectId = app.onBootstrapClear().BindFunc(() => failure);
       expect(() => app.clearBootstrap()).toThrow("cleanup rejected");
-      expect(app.bootstrapAsync()).rejects.toThrow("cleanup rejected");
+      await expect(app.bootstrapAsync()).rejects.toThrow("cleanup rejected");
       expect(app.isBootstrapped()).toBe(true);
       app.onBootstrapClear().Unbind(rejectId);
       const stopId = app.onBootstrapClear().BindFunc(() => null);

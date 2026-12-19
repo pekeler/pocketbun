@@ -3,12 +3,12 @@
 // Note: upstream relies on github.com/ganigeorgiev/fexpr/scanner.go; this port uses a local lexer/parser.
 // Keep behavior aligned with upstream even if the parsing implementation differs.
 
-import type { FieldResolver, ResolverResult } from "./field_resolver.ts";
-import type { MultiMatchSubquery } from "./multi_match_subquery.ts";
-import type { SqlExpr } from "./types.ts";
 import { Store } from "../store/store.ts";
+import type { FieldResolver, ResolverResult } from "./field_resolver.ts";
 import { resolveIdentifierMacro } from "./identifier_macros.ts";
-import { tokenFunctions, type Token } from "./token_functions.ts";
+import type { MultiMatchSubquery } from "./multi_match_subquery.ts";
+import { type Token, tokenFunctions } from "./token_functions.ts";
+import type { SqlExpr } from "./types.ts";
 import { ErrFilterExprLimit } from "./types.ts";
 
 // FilterData is a filter expression string following the `fexpr` package grammar.
@@ -32,9 +32,7 @@ type AstNode =
 const parsedFilterData = new Store<string, AstNode>();
 
 type TokenNode =
-  | { kind: "literal"; token: Token }
-  | { kind: "identifier"; token: Token }
-  | { kind: "call"; name: string; args: TokenNode[] };
+  { kind: "literal"; token: Token } | { kind: "identifier"; token: Token } | { kind: "call"; name: string; args: TokenNode[] };
 
 type LexerToken =
   | { type: "identifier"; value: string }

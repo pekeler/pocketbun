@@ -3,7 +3,7 @@
 import { describe, expect, it } from "bun:test";
 import { newTestApp } from "../tests/app.ts";
 import { StubLogsData } from "../tests/dynamic_stubs.ts";
-import { NewExp, HashExp, Like } from "../tools/dbx/expr.ts";
+import { HashExp, Like, NewExp } from "../tools/dbx/expr.ts";
 import { NowDateTime, ParseDateTime } from "../tools/types/index.ts";
 import { Log } from "./log_model.ts";
 

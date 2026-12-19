@@ -2,12 +2,12 @@
 
 import type { App } from "../core/app.ts";
 import type { RequestEvent } from "../core/event_request.ts";
-import type { RouterGroup } from "../tools/router/group.ts";
 import { SettingsListRequestEvent, SettingsUpdateRequestEvent } from "../core/events.ts";
 import { NewAppleClientSecretCreate } from "../forms/apple_client_secret_create.ts";
 import { NewTestEmailSend } from "../forms/test_email_send.ts";
 import { NewTestS3Filesystem } from "../forms/test_s3_filesystem.ts";
 import { ValidationErrors } from "../internal/compat/validation.ts";
+import type { RouterGroup } from "../tools/router/group.ts";
 import { badRequest, noContent } from "./api_errors.ts";
 import { RequireSuperuserAuth } from "./middlewares.ts";
 import { readJsonBody } from "./record_auth_utils.ts";

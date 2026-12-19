@@ -2,8 +2,8 @@
 
 import type { App } from "../core/app.ts";
 import type { RequestEvent } from "../core/event_request.ts";
-import type { RouterGroup } from "../tools/router/group.ts";
 import { StoreKeyActiveBackup } from "../core/store.ts";
+import type { RouterGroup } from "../tools/router/group.ts";
 
 // bindHealthApi registers the health api endpoint.
 export function bindHealthApi(app: App, rg: RouterGroup<RequestEvent>): void {

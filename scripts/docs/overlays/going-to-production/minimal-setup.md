@@ -1,6 +1,6 @@
 #### Minimal setup
 
-PocketBun needs Bun 1.4.0 or newer, your application files, and a writable `pb_data` directory. Run it as an unprivileged service on a loopback HTTP address and put a TLS-terminating reverse proxy in front of it. PocketBun does not provision HTTPS certificates itself.
+PocketBun needs Bun 1.5.0 or newer, your application files, and a writable `pb_data` directory. Run it as an unprivileged service on a loopback HTTP address and put a TLS-terminating reverse proxy in front of it. PocketBun does not provision HTTPS certificates itself.
 
 A typical deployed application contains:
 

@@ -3,12 +3,12 @@
 import type { App } from "../core/app.ts";
 import type { Collection } from "../core/collection_model.ts";
 import type { RequestEvent } from "../core/event_request.ts";
-import type { Record as RecordModel } from "../core/record_model.ts";
 import { RequestEventKeyInfoContext, RequestInfoContextPasswordAuth } from "../core/event_request.ts";
 import { RecordAuthWithPasswordRequestEvent } from "../core/events.ts";
 import { MFAMethodPassword } from "../core/mfa_model.ts";
+import type { Record as RecordModel } from "../core/record_model.ts";
 import { readRequestTextAndRebind } from "../internal/compat/request_body.ts";
-import { ValidationError, ValidationErrors, ErrRequired, newError, required } from "../internal/compat/validation.ts";
+import { ErrRequired, newError, required, ValidationError, ValidationErrors } from "../internal/compat/validation.ts";
 import { findSingleColumnUniqueIndex } from "../tools/dbutils/index.ts";
 import { HashExp, NewExp } from "../tools/dbx/expr.ts";
 import { authCollectionNotFound, findAuthCollection } from "./record_auth_utils.ts";

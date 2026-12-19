@@ -2,11 +2,10 @@
 // Deviation: Bun uses Request/Response instead of net/http ResponseWriter, so response helpers return Response values.
 // Deviation: static file reads/stats use async fs APIs to avoid blocking the event loop under load.
 
-import type { BodyInit } from "bun";
 import type { Stats } from "node:fs";
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
-import type { NextFunc, Resolver } from "../hook/event.ts";
+import type { BodyInit } from "bun";
 import { readRequestTextAndRebind } from "../../internal/compat/request_body.ts";
 import {
   cleanupParsedMultipartFormData,
@@ -14,6 +13,7 @@ import {
   parseMultipartFormData,
 } from "../../internal/compat/request_form_data.ts";
 import { File as FilesystemFile } from "../filesystem/file.ts";
+import type { NextFunc, Resolver } from "../hook/event.ts";
 import { ErrInvalidModifierData, Pick } from "../picker/pick.ts";
 import { Store } from "../store/store.ts";
 import {

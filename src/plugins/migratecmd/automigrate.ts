@@ -5,9 +5,9 @@ import { join } from "node:path";
 import type { App } from "../../core/app.ts";
 import type { Collection } from "../../core/collection_model.ts";
 import type { CollectionRequestEvent } from "../../core/events.ts";
-import type { Config } from "./migratecmd.ts";
 import { DefaultMigrationsTable } from "../../core/migrations_runner.ts";
-import { ErrEmptyTemplate, TemplateLangJS, jsDiffTemplate, unsupportedTemplateLangError } from "./templates.ts";
+import type { Config } from "./migratecmd.ts";
+import { ErrEmptyTemplate, jsDiffTemplate, TemplateLangJS, unsupportedTemplateLangError } from "./templates.ts";
 
 export type PluginContext = {
   app: App;

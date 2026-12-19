@@ -1,9 +1,9 @@
 // Ported from pocketbase/tools/mailer/sendmail.go
 
 import { spawnSync } from "node:child_process";
-import type { Mailer } from "./mailer.ts";
 import { pseudorandomString } from "../security/random.ts";
-import { addressesToStrings, newSendHook, SendEvent, type Message, type SendInterceptor } from "./mailer.ts";
+import type { Mailer } from "./mailer.ts";
+import { addressesToStrings, type Message, newSendHook, SendEvent, type SendInterceptor } from "./mailer.ts";
 
 // Sendmail implements [mailer.Mailer] interface and defines a mail
 // client that sends emails via the "sendmail" *nix command.

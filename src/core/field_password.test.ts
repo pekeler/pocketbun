@@ -10,7 +10,7 @@ import {
   testDefaultFieldNameValidation,
   testFieldBaseMethods,
 } from "./field.test.ts";
-import { PasswordField, FieldTypePassword, PasswordFieldValue } from "./field_password.ts";
+import { FieldTypePassword, PasswordField, PasswordFieldValue } from "./field_password.ts";
 import { NewRecord } from "./record_model.ts";
 
 describe("password field", () => {

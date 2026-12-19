@@ -1,12 +1,12 @@
 // Ported from pocketbase/core/record_field_resolver.go
 
 import type { FieldResolver, QueryUpdate, ResolverResult } from "../tools/search/field_resolver.ts";
+import { buildFilterExpr } from "../tools/search/filter.ts";
 import type { Join } from "../tools/search/multi_match_subquery.ts";
+import { DefaultFilterExprLimit } from "../tools/search/types.ts";
 import type { App } from "./app.ts";
 import type { Collection } from "./collection_model.ts";
 import type { RequestInfo } from "./event_request.ts";
-import { buildFilterExpr } from "../tools/search/filter.ts";
-import { DefaultFilterExprLimit } from "../tools/search/types.ts";
 
 // RecordFieldResolver defines a custom search resolver struct for
 // managing Record model search fields.
@@ -347,10 +347,10 @@ export class RecordFieldResolver implements FieldResolver {
 import {
   extractNestedVal,
   getCollectionField,
-  parseAndRun,
-  splitModifier,
   issetModifier,
   lowerModifier,
+  parseAndRun,
+  splitModifier,
 } from "./record_field_resolver_runner.ts";
 export { extractNestedVal, getCollectionField, parseAndRun, splitModifier, issetModifier, lowerModifier };
 

@@ -1,7 +1,7 @@
 // Ported from pocketbase/apis/sql_test.go
 
 import { describe, it } from "bun:test";
-import { runApiScenario, type ApiScenario } from "../tests/api.ts";
+import { type ApiScenario, runApiScenario } from "../tests/api.ts";
 
 const regularUserToken =
   "eyJhbGciOiJIUzI1NiJ9.eyJpZCI6Im9hcDY0MGNvdDR5cnUycyIsInR5cGUiOiJhdXRoIiwiY29sbGVjdGlvbklkIjoiX3BiX3VzZXJzX2F1dGhfIiwiZXhwIjoyNTI0NjA0NDYxLCJyZWZyZXNoYWJsZSI6dHJ1ZX0.GfJo6EHIobgas_AXt-M-tj5IoQendPnrkMSe9ExuSEY";

@@ -1,10 +1,9 @@
 // Ported from pocketbase/core/auth_origin_query.go
 
 import type { App } from "./app.ts";
+import { AuthOrigin, CollectionNameAuthOrigins } from "./auth_origin_model.ts";
 import type { Collection } from "./collection_model.ts";
 import type { Record as RecordModel } from "./record_model.ts";
-import { CollectionNameAuthOrigins } from "./auth_origin_model.ts";
-import { AuthOrigin } from "./auth_origin_model.ts";
 
 export function FindAllAuthOriginsByRecord(app: App, authRecord: RecordModel): AuthOrigin[] {
   const result: AuthOrigin[] = [new AuthOrigin()];

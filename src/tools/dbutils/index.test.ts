@@ -1,7 +1,7 @@
 // Ported from pocketbase/tools/dbutils/index_test.go
 
 import { describe, expect, it } from "bun:test";
-import { Index, findSingleColumnUniqueIndex, hasSingleColumnUniqueIndex, parseIndex } from "./index.ts";
+import { findSingleColumnUniqueIndex, hasSingleColumnUniqueIndex, Index, parseIndex } from "./index.ts";
 
 describe("dbutils index", () => {
   it("parseIndex", () => {

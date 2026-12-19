@@ -1,8 +1,8 @@
 // Ported from pocketbase/core/settings_query.go
 
-import type { App } from "./app.ts";
-import { ParseDateTime, DateTime } from "../tools/types/index.ts";
+import { DateTime, ParseDateTime } from "../tools/types/index.ts";
 import { JSONRaw } from "../tools/types/json_raw.ts";
+import type { App } from "./app.ts";
 import { BaseModel } from "./db_model.ts";
 import { SettingsReloadEvent } from "./events.ts";
 import { ParamsKeySettings, ParamsTableName } from "./settings_model.ts";
@@ -29,8 +29,7 @@ export class Param extends BaseModel {
 // If no settings were stored it will persist the current app ones.
 export function ReloadSettings(app: App): Error | null {
   const row = app.db().query("select id, value, created, updated from _params where id = ?").get(ParamsKeySettings) as
-    | ParamRow
-    | undefined;
+    ParamRow | undefined;
 
   if (!row?.id) {
     app.settings().MarkAsNew();
@@ -70,8 +69,7 @@ export function ReloadSettings(app: App): Error | null {
 // during async startup paths.
 export async function ReloadSettingsAsync(app: App): Promise<Error | null> {
   const row = app.db().query("select id, value, created, updated from _params where id = ?").get(ParamsKeySettings) as
-    | ParamRow
-    | undefined;
+    ParamRow | undefined;
 
   if (!row?.id) {
     app.settings().MarkAsNew();

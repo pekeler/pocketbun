@@ -2,9 +2,9 @@
 // Deviation: async driver operations are awaited; no RWMutex since Bun runs JS on a single thread.
 
 import {
-  ErrClosed,
   type Attributes as DriverAttributes,
   type Driver,
+  ErrClosed,
   type ListObject,
   type ListOptions,
   type ListPage,

@@ -3,9 +3,8 @@
 
 import type { SQLQueryBindings } from "bun:sqlite";
 import type { App } from "../core/app.ts";
-import type { RequestEvent, RequestInfo } from "../core/event_request.ts";
-import type { RouterGroup } from "../tools/router/group.ts";
 import { Collection } from "../core/collection_model.ts";
+import type { RequestEvent, RequestInfo } from "../core/event_request.ts";
 import { RequestEventKeyInfoContext, RequestInfoContextDefault, RequestInfoContextOAuth2 } from "../core/event_request.ts";
 import { RecordRequestEvent, RecordsListRequestEvent } from "../core/events.ts";
 import { FieldTypeFile } from "../core/field_file.ts";
@@ -19,7 +18,8 @@ import { ValidationError, ValidationErrors } from "../internal/compat/validation
 import { type File as LocalFile } from "../tools/filesystem/file.ts";
 import { columnify } from "../tools/inflector/inflector.ts";
 import { toUniqueStringSlice } from "../tools/list/list.ts";
-import { ApiError, ToApiError, apiErrorResponse } from "../tools/router/api_error.ts";
+import { ApiError, apiErrorResponse, ToApiError } from "../tools/router/api_error.ts";
+import type { RouterGroup } from "../tools/router/group.ts";
 import { JSONPayloadKey, unmarshalRequestData } from "../tools/router/unmarshal_request_data.ts";
 import { buildFilterExpr } from "../tools/search/filter.ts";
 import { Provider } from "../tools/search/provider.ts";
@@ -29,8 +29,8 @@ import {
   MaxPerPage,
   PageQueryParam,
   PerPageQueryParam,
-  SkipTotalQueryParam,
   type SearchResult,
+  SkipTotalQueryParam,
 } from "../tools/search/types.ts";
 import { randomString } from "../tools/security/random.ts";
 import { DateTime, GeoPoint, JSONRaw } from "../tools/types/index.ts";
@@ -715,7 +715,7 @@ export async function recordUpdate(app: App, event: RequestEvent, updateHook = a
     return notFound(event, "");
   }
 
-  let data = resolveRecordData(baseRecord, requestInfo, parsed.files);
+  const data = resolveRecordData(baseRecord, requestInfo, parsed.files);
   requestInfo.body = data;
 
   let record = baseRecord;

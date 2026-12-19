@@ -1,6 +1,6 @@
 // Ported from pocketbase/core/validators/validators.go
 
-import { ValidationErrors, newError } from "../../internal/compat/validation.ts";
+import { newError, ValidationErrors } from "../../internal/compat/validation.ts";
 
 export const ErrUnsupportedValueType = newError("validation_unsupported_value_type", "Invalid or unsupported value type.");
 

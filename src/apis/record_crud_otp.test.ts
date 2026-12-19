@@ -2,7 +2,7 @@
 
 import { describe, it } from "bun:test";
 import { CollectionNameOTPs } from "../core/otp_model.ts";
-import { runApiScenario, type ApiScenario } from "../tests/api.ts";
+import { type ApiScenario, runApiScenario } from "../tests/api.ts";
 import { StubOTPRecords } from "../tests/dynamic_stubs.ts";
 
 const superuserToken =

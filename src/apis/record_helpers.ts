@@ -2,11 +2,11 @@
 
 import type { SQLQueryBindings } from "bun:sqlite";
 import type { App } from "../core/app.ts";
-import type { RequestEvent, RequestInfo } from "../core/event_request.ts";
-import type { RelationField } from "../core/field_relation.ts";
 import { NewAuthOrigin } from "../core/auth_origin_model.ts";
+import type { RequestEvent, RequestInfo } from "../core/event_request.ts";
 import { RequestInfoContextExpand } from "../core/event_request.ts";
 import { RecordAuthRequestEvent, RecordEnrichEvent } from "../core/events.ts";
+import type { RelationField } from "../core/field_relation.ts";
 import { NewMFA } from "../core/mfa_model.ts";
 import { RecordFieldResolver } from "../core/record_field_resolver.ts";
 import { Record as RecordModel } from "../core/record_model.ts";

@@ -574,7 +574,9 @@ export class Command {
   // executing it. PocketBun uses this to choose the cluster primary path
   // before application hooks or databases are loaded.
   Resolve(args: string[] = process.argv.slice(2)): [Command, string[], Error | null] {
-    let [cmd, cmdArgs, findErr] = this.Find(args);
+    const [initialCmd, initialArgs, findErr] = this.Find(args);
+    let cmd = initialCmd;
+    let cmdArgs = initialArgs;
     if (findErr) {
       return [cmd, cmdArgs, findErr];
     }

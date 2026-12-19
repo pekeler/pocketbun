@@ -1,7 +1,7 @@
 // Ported from pocketbase/tools/security/crypto_test.go
 
 import { describe, it } from "bun:test";
-import { Equal, HS256, HS512, MD5, SHA256, SHA512, S256Challenge } from "./crypto.ts";
+import { Equal, HS256, HS512, MD5, S256Challenge, SHA256, SHA512 } from "./crypto.ts";
 
 describe("security crypto", () => {
   it("S256Challenge", () => {

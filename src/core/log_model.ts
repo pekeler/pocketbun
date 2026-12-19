@@ -1,10 +1,10 @@
 // Ported from pocketbase/core/log_model.go
 
-import type { App } from "./app.ts";
 import { deterministicJSONStringify } from "../internal/compat/deterministic_json.ts";
-import { ParseDateTime, type DateTime } from "../tools/types/index.ts";
+import { type DateTime, ParseDateTime } from "../tools/types/index.ts";
 import { JSONMap } from "../tools/types/json_map.ts";
 import { JSONRaw } from "../tools/types/json_raw.ts";
+import type { App } from "./app.ts";
 
 export const LogsTableName = "_logs";
 

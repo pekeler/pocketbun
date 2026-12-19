@@ -4,14 +4,14 @@ import { describe, expect, it } from "bun:test";
 import { newTestApp, newUnbootstrappedTestApp } from "../tests/app.ts";
 import { testValidationErrors } from "../tests/validation_errors.ts";
 import { JSONArray } from "../tools/types/index.ts";
-import { NewBaseCollection, CollectionTypeView } from "./collection_model.ts";
+import { CollectionTypeView, NewBaseCollection } from "./collection_model.ts";
 import {
   testDefaultFieldHelpValidation,
   testDefaultFieldIdValidation,
   testDefaultFieldNameValidation,
   testFieldBaseMethods,
 } from "./field.test.ts";
-import { RelationField, FieldTypeRelation } from "./field_relation.ts";
+import { FieldTypeRelation, RelationField } from "./field_relation.ts";
 import { NewRecord } from "./record_model.ts";
 
 describe("relation field", () => {

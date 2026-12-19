@@ -1,7 +1,7 @@
 // PocketBun-only: verifies Go's embedded event data is retained by TS error-event wrappers.
 import { expect, it } from "bun:test";
 import { newTestApp } from "../tests/app.ts";
-import { ModelEvent, ModelErrorEvent, RecordEvent, RecordErrorEvent, CollectionEvent, CollectionErrorEvent } from "./events.ts";
+import { CollectionErrorEvent, CollectionEvent, ModelErrorEvent, ModelEvent, RecordErrorEvent, RecordEvent } from "./events.ts";
 
 it("error events retain the source event extra map", async () => {
   const { app, cleanup } = await newTestApp();

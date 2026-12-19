@@ -8,18 +8,18 @@
 
 import { numberOfDFGCompiles } from "bun:jsc";
 import { setTimeout as delay } from "node:timers/promises";
+import { buildCreateRuleContext, checkCreateRule, recordCreate } from "../../src/apis/record_crud.ts";
+import { EnrichRecord } from "../../src/apis/record_helpers.ts";
 import type { App } from "../../src/core/app.ts";
+import { CollectionNameSuperusers } from "../../src/core/collection_model.ts";
 import type { RequestEvent } from "../../src/core/event_request.ts";
 import type { RecordRequestEvent, ServeEvent } from "../../src/core/events.ts";
 import type { Record as RecordModel } from "../../src/core/record_model.ts";
-import { buildCreateRuleContext, checkCreateRule, recordCreate } from "../../src/apis/record_crud.ts";
-import { EnrichRecord } from "../../src/apis/record_helpers.ts";
-import { CollectionNameSuperusers } from "../../src/core/collection_model.ts";
 import { NewRecord } from "../../src/core/record_model.ts";
 import { ClusterEnvSlot } from "../../src/internal/cluster/context.ts";
 import { FireAndForget } from "../../src/tools/routine/routine.ts";
-import { bench, benchmarkWarmupIterations, setBenchIterationLimit, type BenchResult } from "./bench.ts";
-import { BenchRequest, benchmarkWorkerSlotHeader } from "./request.ts";
+import { bench, benchmarkWarmupIterations, type BenchResult, setBenchIterationLimit } from "./bench.ts";
+import { benchmarkWorkerSlotHeader, BenchRequest } from "./request.ts";
 import { benchmarkSchema } from "./schema.ts";
 
 const benchmarkStartedKey = "__benchmarkStarted";

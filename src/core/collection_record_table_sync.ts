@@ -1,10 +1,10 @@
 // Ported from pocketbase/core/collection_record_table_sync.go
 
-import type { App } from "./app.ts";
-import type { Collection } from "./collection_model.ts";
-import { ValidationErrors, newError } from "../internal/compat/validation.ts";
+import { newError, ValidationErrors } from "../internal/compat/validation.ts";
 import { parseIndex } from "../tools/dbutils/index.ts";
 import { randomString } from "../tools/security/random.ts";
+import type { App } from "./app.ts";
+import type { Collection } from "./collection_model.ts";
 import { type MultiValuer } from "./field.ts";
 import { FieldsList } from "./fields_list.ts";
 

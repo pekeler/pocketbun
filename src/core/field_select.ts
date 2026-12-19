@@ -1,21 +1,21 @@
 // Ported from pocketbase/core/field_select.go
 
-import type { App } from "./app.ts";
-import type { Collection } from "./collection_model.ts";
-import { ValidationErrors, ErrRequired, newError } from "../internal/compat/validation.ts";
+import { ErrRequired, newError, ValidationErrors } from "../internal/compat/validation.ts";
 import { subtractSlice, toUniqueStringSlice } from "../tools/list/list.ts";
 import { JSONArray } from "../tools/types/index.ts";
+import type { App } from "./app.ts";
+import type { Collection } from "./collection_model.ts";
 import {
-  Fields,
+  defaultFieldHelpValidationRule,
+  defaultFieldIdValidationRule,
+  defaultFieldNameValidationRule,
   type DriverValuer,
   type Field,
+  Fields,
   type MultiValuer,
   type RecordLike,
   type SetterFinder,
   type SetterFunc,
-  defaultFieldHelpValidationRule,
-  defaultFieldIdValidationRule,
-  defaultFieldNameValidationRule,
 } from "./field.ts";
 
 export const FieldTypeSelect = "select";

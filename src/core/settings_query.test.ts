@@ -7,8 +7,7 @@ import { ParamsKeySettings } from "./settings_model.ts";
 
 function readParamValue(app: TestApp): string {
   const row = app.db().query("select value from _params where id = ?").get(ParamsKeySettings) as
-    | { value?: string | Uint8Array }
-    | undefined;
+    { value?: string | Uint8Array } | undefined;
   if (!row?.value) {
     return "";
   }

@@ -5,12 +5,19 @@ import { newTestApp } from "../tests/app.ts";
 import { testValidationErrors } from "../tests/validation_errors.ts";
 import { SMTPAuthLogin } from "../tools/mailer/smtp.ts";
 import {
+  type BackupsConfig,
+  type BatchConfig,
+  type LogsConfig,
+  type MetaConfig,
+  type RateLimitRule,
   RateLimitRuleAudienceAuth,
   RateLimitRuleAudienceGuest,
-  RateLimitsConfig,
-  Settings,
   rateLimitRuleDurationTime,
   rateLimitRuleString,
+  RateLimitsConfig,
+  type S3Config,
+  Settings,
+  type SMTPConfig,
   validateBackupsConfig,
   validateBatchConfig,
   validateLogsConfig,
@@ -19,13 +26,6 @@ import {
   validateRateLimitsConfig,
   validateS3Config,
   validateSMTPConfig,
-  type BackupsConfig,
-  type BatchConfig,
-  type LogsConfig,
-  type MetaConfig,
-  type RateLimitRule,
-  type S3Config,
-  type SMTPConfig,
 } from "./settings_model.ts";
 
 function newEmptySettings(): Settings {

@@ -11,7 +11,7 @@ import {
   testDefaultFieldNameValidation,
   testFieldBaseMethods,
 } from "./field.test.ts";
-import { NumberField, FieldTypeNumber } from "./field_number.ts";
+import { FieldTypeNumber, NumberField } from "./field_number.ts";
 import { NewRecord } from "./record_model.ts";
 
 describe("number field", () => {

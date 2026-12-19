@@ -1,9 +1,13 @@
 // Ported from pocketbase/core/validators/file.go
 
 import { newError } from "../../internal/compat/validation.ts";
-import { File, ReadFileReaderBytes, ReadFileReaderSampleBytesAsync } from "../../tools/filesystem/file.ts";
-import { detectMimeTypeFromBytes } from "../../tools/filesystem/file.ts";
-import { ErrUnsupportedValueType, cutStr } from "./validators.ts";
+import {
+  detectMimeTypeFromBytes,
+  File,
+  ReadFileReaderBytes,
+  ReadFileReaderSampleBytesAsync,
+} from "../../tools/filesystem/file.ts";
+import { cutStr, ErrUnsupportedValueType } from "./validators.ts";
 
 // UploadedFileSize checks whether the validated [*filesystem.File]
 // size is no more than the provided maxBytes.

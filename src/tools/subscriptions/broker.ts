@@ -1,8 +1,8 @@
 // Ported from pocketbase/tools/subscriptions/broker.go
 
-import type { Client } from "./client.ts";
 import { toChunks } from "../list/list.ts";
 import { Store } from "../store/store.ts";
+import type { Client } from "./client.ts";
 
 // Broker defines a struct for managing subscriptions clients.
 export class Broker {

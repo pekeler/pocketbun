@@ -1,8 +1,8 @@
 // Ported from pocketbase/apis/installer.go
 
 import type { App } from "../core/app.ts";
-import type { Record as RecordModel } from "../core/record_model.ts";
 import { CollectionNameSuperusers } from "../core/collection_model.ts";
+import type { Record as RecordModel } from "../core/record_model.ts";
 import { NewRecord } from "../core/record_model.ts";
 import { DefaultInstallerEmail } from "../core/record_model_superusers.ts";
 import { HashExp, Not } from "../tools/dbx/expr.ts";

@@ -2,11 +2,11 @@
 
 import type { App } from "../core/app.ts";
 import type { RequestEvent } from "../core/event_request.ts";
-import type { Record as RecordModel } from "../core/record_model.ts";
 import { RequestEventKeyInfoContext, RequestInfoContextOTP } from "../core/event_request.ts";
 import { RecordAuthWithOTPRequestEvent } from "../core/events.ts";
 import { MFAMethodOTP } from "../core/mfa_model.ts";
-import { ValidationErrors, ErrRequired, newError, required } from "../internal/compat/validation.ts";
+import type { Record as RecordModel } from "../core/record_model.ts";
+import { ErrRequired, newError, required, ValidationErrors } from "../internal/compat/validation.ts";
 import { badRequest, forbidden, tooManyRequests } from "./api_errors.ts";
 import { checkRateLimit } from "./middlewares_rate_limit.ts";
 import { authCollectionNotFound, findAuthCollection, readJsonBody } from "./record_auth_utils.ts";

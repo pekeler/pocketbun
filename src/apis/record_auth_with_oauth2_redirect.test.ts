@@ -2,11 +2,11 @@
 
 import { describe, expect, it } from "bun:test";
 import { setTimeout as delay } from "node:timers/promises";
-import type { Client } from "../tools/subscriptions/client.ts";
-import type { Message } from "../tools/subscriptions/message.ts";
-import { runApiScenario, type ApiScenario } from "../tests/api.ts";
+import { type ApiScenario, runApiScenario } from "../tests/api.ts";
 import { newTestApp, type TestApp } from "../tests/app.ts";
+import type { Client } from "../tools/subscriptions/client.ts";
 import { DefaultClient } from "../tools/subscriptions/client.ts";
+import type { Message } from "../tools/subscriptions/message.ts";
 import { RealtimeClientIPKey } from "./realtime.ts";
 import { deliverClusterOAuth2RedirectLocally } from "./record_auth_with_oauth2_redirect.ts";
 

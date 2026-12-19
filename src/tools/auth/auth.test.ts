@@ -5,8 +5,6 @@ import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { BaseProvider } from "./base_provider.ts";
 import {
-  Providers,
-  newProviderByName,
   Apple,
   Bitbucket,
   Box,
@@ -25,18 +23,6 @@ import {
   Mailcow,
   Microsoft,
   Monday,
-  Notion,
-  OIDC,
-  Patreon,
-  Planningcenter,
-  Spotify,
-  Strava,
-  Trakt,
-  Twitch,
-  Twitter,
-  VK,
-  Wakatime,
-  Yandex,
   NameApple,
   NameBitbucket,
   NameBox,
@@ -67,6 +53,20 @@ import {
   NameVK,
   NameWakatime,
   NameYandex,
+  newProviderByName,
+  Notion,
+  OIDC,
+  Patreon,
+  Planningcenter,
+  Providers,
+  Spotify,
+  Strava,
+  Trakt,
+  Twitch,
+  Twitter,
+  VK,
+  Wakatime,
+  Yandex,
 } from "./index.ts";
 
 describe("auth providers", () => {

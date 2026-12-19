@@ -6,7 +6,7 @@ import { NewServeCommand, newServeCommandState, type ServeCommandState } from ".
 import { NewSuperuserCommand } from "./cmd/superuser.ts";
 import { BaseApp, type BaseAppConfig } from "./core/base.ts";
 import { TerminateEvent } from "./core/events.ts";
-import { ModerncDepsCheckHookId, checkModerncDeps } from "./modernc_versions_check.ts";
+import { checkModerncDeps, ModerncDepsCheckHookId } from "./modernc_versions_check.ts";
 import { Command } from "./tools/cli/command.ts";
 import { existInSlice } from "./tools/list/list.ts";
 import { IsProbablyTransientRuntime } from "./tools/osutils/run.ts";

@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { scanGlob, scanGlobSync } from "../../internal/compat/bun_glob.ts";
 import { Store } from "../store/store.ts";
-import { buildRenderer, type TemplateFunc, type TemplateFuncs, type TemplateSource, SafeString, Renderer } from "./renderer.ts";
+import { buildRenderer, Renderer, SafeString, type TemplateFunc, type TemplateFuncs, type TemplateSource } from "./renderer.ts";
 
 export function NewRegistry(): Registry {
   return new Registry();

@@ -49,8 +49,7 @@ function migrateSuperusers(app: App, oldSettings: Record<string, unknown>): void
 
   const db = app.db();
   const row = db.query("select id, options from _collections where name = ?").get("_superusers") as
-    | { id: string; options: string }
-    | undefined;
+    { id: string; options: string } | undefined;
   if (!row) {
     throw new Error("missing _superusers collection");
   }
@@ -91,8 +90,7 @@ function migrateSuperusers(app: App, oldSettings: Record<string, unknown>): void
 
 function loadOldSettings(app: App): Record<string, unknown> {
   const row = app.db().query("select id, key, value from _params where key = ?").get("settings") as
-    | { value?: unknown }
-    | undefined;
+    { value?: unknown } | undefined;
   if (!row) {
     throw new Error("missing settings param");
   }
@@ -227,11 +225,11 @@ function migrateOldCollections(app: App, oldSettings: Record<string, unknown>): 
     const indexes = [...oldIndexes];
     const options: Record<string, unknown> = {};
 
-    let listRule = migrateRule(row.listRule);
-    let viewRule = migrateRule(row.viewRule);
-    let createRule = migrateRule(row.createRule);
-    let updateRule = migrateRule(row.updateRule);
-    let deleteRule = migrateRule(row.deleteRule);
+    const listRule = migrateRule(row.listRule);
+    const viewRule = migrateRule(row.viewRule);
+    const createRule = migrateRule(row.createRule);
+    const updateRule = migrateRule(row.updateRule);
+    const deleteRule = migrateRule(row.deleteRule);
 
     if (row.type === "auth") {
       const dummyAuthOptions = defaultAuthOptions({ authTokenDuration: 604800 });
@@ -1479,8 +1477,7 @@ function trimSuffix(value: string, suffix: string): string {
 
 function hasTable(db: Database, name: string): boolean {
   const row = db.query("select name from sqlite_master where type='table' and name = ?").get(name) as
-    | { name?: string }
-    | undefined;
+    { name?: string } | undefined;
   return Boolean(row?.name);
 }
 

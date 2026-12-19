@@ -2,7 +2,7 @@
 
 import { describe, it } from "bun:test";
 import { CollectionNameSuperusers } from "../core/collection_model.ts";
-import { runApiScenario, type ApiScenario } from "../tests/api.ts";
+import { type ApiScenario, runApiScenario } from "../tests/api.ts";
 import { HashExp, Not } from "../tools/dbx/expr.ts";
 
 const superuserToken =

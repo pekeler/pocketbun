@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FileField } from "../core/field_file.ts";
-import { runApiScenario, type ApiScenario } from "../tests/api.ts";
+import { type ApiScenario, runApiScenario } from "../tests/api.ts";
 import { newTestApp, type TestApp } from "../tests/app.ts";
 import { Pointer } from "../tools/types/index.ts";
 import { buildServeHandler } from "./serve.ts";

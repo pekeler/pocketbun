@@ -170,8 +170,7 @@ function hasColumn(db: Database, table: string, column: string): boolean {
 
 function hasTable(db: Database, name: string): boolean {
   const row = db.query("select name from sqlite_master where type='table' and name = ?").get(name) as
-    | { name?: string }
-    | undefined;
+    { name?: string } | undefined;
   return Boolean(row?.name);
 }
 

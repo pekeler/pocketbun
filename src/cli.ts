@@ -1,9 +1,9 @@
 // Ported from pocketbase/examples/base/main.go.
 // Deviation: moved into src so the published CLI doesn't depend on examples/.
 
-import type { ServeEvent } from "./core/events.ts";
 import { Static as serveStatic } from "./apis/base.ts";
-import { NewHooksCommand, NewServerJSCommand, isHooksBuildCommand, isServerJSSourceUpgradeCommand } from "./cmd/server_js.ts";
+import { isHooksBuildCommand, isServerJSSourceUpgradeCommand, NewHooksCommand, NewServerJSCommand } from "./cmd/server_js.ts";
+import type { ServeEvent } from "./core/events.ts";
 import { clusterEnabled, validateWorkerCount } from "./internal/cluster/context.ts";
 import { MustRegisterAsync as registerServerJS } from "./plugins/jsvm/jsvm.ts";
 import { MustRegister as registerMigrateCmd, TemplateLangJS as templateLangJS } from "./plugins/migratecmd/migratecmd.ts";

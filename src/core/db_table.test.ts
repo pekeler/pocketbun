@@ -2,8 +2,8 @@
 
 import { Database } from "bun:sqlite";
 import { describe, expect, it } from "bun:test";
-import type { DbxDatabase } from "../tools/dbx/database.ts";
 import { newTestApp } from "../tests/app.ts";
+import type { DbxDatabase } from "../tools/dbx/database.ts";
 import { CollectionNameSuperusers } from "./collection_model.ts";
 import { TableColumns, TableInfo } from "./db_table.ts";
 

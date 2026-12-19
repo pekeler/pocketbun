@@ -1,6 +1,6 @@
 // PocketBun-only: library helper to run migrations without CLI commands.
 
-import { bootstrapIfNeededAsync, type App } from "./app.ts";
+import { type App, bootstrapIfNeededAsync } from "./app.ts";
 
 export type MigrateMode = "all" | "system" | "app";
 

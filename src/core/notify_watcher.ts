@@ -3,10 +3,10 @@
 
 import { mkdirSync, readdirSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import type { App } from "./app.ts";
-import type { CollectionEvent, ModelEvent } from "./events.ts";
 import { pseudorandomString } from "../tools/security/random.ts";
+import type { App } from "./app.ts";
 import { LocalNotifyDirName } from "./base_paths.ts";
+import type { CollectionEvent, ModelEvent } from "./events.ts";
 import { ParamsKeySettings, ParamsTableName } from "./settings_model.ts";
 
 const systemHookIdNotifyWatcher = "__pbNotifyWatcherSystemHook__";

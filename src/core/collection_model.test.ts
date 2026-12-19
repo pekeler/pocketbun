@@ -1261,8 +1261,7 @@ describe("collection model", () => {
         expect(err).toBeNull();
 
         const row = app.db().query("SELECT sql FROM sqlite_master WHERE type='view' AND name=?").get(viewName) as
-          | { sql?: string }
-          | undefined;
+          { sql?: string } | undefined;
         const sql = row?.sql ?? "";
 
         expect(sql).toBe(scenario.expected);

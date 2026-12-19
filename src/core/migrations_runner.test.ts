@@ -4,8 +4,8 @@ import { describe, expect, it } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { App } from "./app.ts";
 import { newTestApp } from "../tests/app.ts";
+import type { App } from "./app.ts";
 import { BaseApp } from "./base.ts";
 import { MigrationsList } from "./migrations_list.ts";
 import { DefaultMigrationsTable, MigrationsRunner } from "./migrations_runner.ts";
@@ -16,8 +16,7 @@ function insertMigration(app: App, file: string, applied: number): void {
 
 function isMigrationApplied(app: App, file: string): boolean {
   const row = app.db().query(`select 1 as found from ${DefaultMigrationsTable} where file = ? limit 1`).get(file) as
-    | { found?: number }
-    | undefined;
+    { found?: number } | undefined;
   return Boolean(row?.found);
 }
 

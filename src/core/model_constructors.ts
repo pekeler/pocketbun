@@ -2,8 +2,8 @@
 // Adapted from heisdezz/pocketbun (1ffbc7b); MIT license in LICENSE.md.
 // Collection initialization is shared with the hook binding to preserve JSON semantics.
 
-import type { Field } from "./field.ts";
 import { Collection as CollectionModel } from "./collection_model.ts";
+import type { Field } from "./field.ts";
 import { AutodateField as CoreAutodateField } from "./field_autodate.ts";
 import { BoolField as CoreBoolField } from "./field_bool.ts";
 import { DateField as CoreDateField } from "./field_date.ts";
@@ -12,7 +12,7 @@ import { EmailField as CoreEmailField } from "./field_email.ts";
 import { FileField as CoreFileField } from "./field_file.ts";
 import { GeoPointField as CoreGeoPointField } from "./field_geo_point.ts";
 import { JSONField as CoreJSONField } from "./field_json.ts";
-import { installFieldJSVMAliases, type FieldJSVMAliases } from "./field_jsvm_aliases.ts";
+import { type FieldJSVMAliases, installFieldJSVMAliases } from "./field_jsvm_aliases.ts";
 import { NumberField as CoreNumberField } from "./field_number.ts";
 import { PasswordField as CorePasswordField } from "./field_password.ts";
 import { RelationField as CoreRelationField } from "./field_relation.ts";

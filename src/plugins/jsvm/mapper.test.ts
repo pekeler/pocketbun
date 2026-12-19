@@ -1,7 +1,7 @@
 // Ported from pocketbase/plugins/jsvm/mapper_test.go
 
 import { describe, expect, it } from "bun:test";
-import { FieldMapper, convertJSToGoName } from "./mapper.ts";
+import { convertJSToGoName, FieldMapper } from "./mapper.ts";
 
 describe("jsvm FieldMapper", () => {
   it("maps Go names to JS names", () => {

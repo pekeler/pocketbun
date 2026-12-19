@@ -1,11 +1,11 @@
 // Ported from pocketbase/core/external_auth_query.go
 
+import { HashExp, Not } from "../tools/dbx/expr.ts";
 import type { SqlExpr } from "../tools/search/types.ts";
 import type { App } from "./app.ts";
 import type { Collection } from "./collection_model.ts";
-import type { Record as RecordModel } from "./record_model.ts";
-import { HashExp, Not } from "../tools/dbx/expr.ts";
 import { CollectionNameExternalAuths, ExternalAuth } from "./external_auth_model.ts";
+import type { Record as RecordModel } from "./record_model.ts";
 
 export function FindAllExternalAuthsByRecord(app: App, authRecord: RecordModel): ExternalAuth[] {
   const result: ExternalAuth[] = [new ExternalAuth()];

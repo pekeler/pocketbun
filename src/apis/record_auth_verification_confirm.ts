@@ -1,12 +1,12 @@
 // Ported from pocketbase/apis/record_auth_verification_confirm.go
 
 import type { App } from "../core/app.ts";
-import type { RequestEvent } from "../core/event_request.ts";
 import { CollectionNameSuperusers } from "../core/collection_model.ts";
+import type { RequestEvent } from "../core/event_request.ts";
 import { RecordConfirmVerificationRequestEvent } from "../core/events.ts";
 import { TokenClaimEmail, TokenTypeVerification } from "../core/record_tokens.ts";
 import { toStringValue } from "../internal/compat/cast.ts";
-import { ValidationErrors, newError, required } from "../internal/compat/validation.ts";
+import { newError, required, ValidationErrors } from "../internal/compat/validation.ts";
 import { decodeUnverifiedJWT } from "../tools/security/jwt.ts";
 import { badRequest, noContent } from "./api_errors.ts";
 import { authCollectionNotFound, findAuthCollection, readJsonBody } from "./record_auth_utils.ts";

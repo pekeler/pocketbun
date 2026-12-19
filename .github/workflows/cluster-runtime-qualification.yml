@@ -28,7 +28,7 @@ jobs:
         uses: oven-sh/setup-bun@v2
         with:
           # Keep this aligned with PocketBun's minimum supported Bun runtime.
-          bun-version: 1.4.0
+          bun-version: 1.5.0
 
       - name: Extended Bun cluster runtime probe
         run: bun run test:cluster-runtime --extended

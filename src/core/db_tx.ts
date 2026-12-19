@@ -1,8 +1,8 @@
 // Ported from pocketbase/core/db_tx.go
 
 import type { Database } from "bun:sqlite";
-import type { App } from "./app.ts";
 import { DbxDatabase } from "../tools/dbx/database.ts";
+import type { App } from "./app.ts";
 
 type TxContext = {
   app: App;

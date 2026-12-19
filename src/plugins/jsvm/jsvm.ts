@@ -3,7 +3,7 @@
 // to preserve the same JS-facing bindings and pb_hooks compatibility.
 
 import type { Dirent } from "node:fs";
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
@@ -14,22 +14,22 @@ import { runsClusterSingletons } from "../../internal/cluster/context.ts";
 import { SafeWrap } from "../../tools/routine/routine.ts";
 import { NewRegistry } from "../../tools/template/registry.ts";
 import {
-  appBinds,
   apisBinds,
+  appBinds,
   baseBinds,
   cronBinds,
   dbxBinds,
+  filepathBinds,
   filesystemBinds,
   formsBinds,
   hooksBinds,
   httpClientBinds,
   mailsBinds,
   osBinds,
-  filepathBinds,
   routerBinds,
   securityBinds,
 } from "./binds.ts";
-import { bundleServerHooksAsync, bundledHooksDirName, defaultHooksFilesPattern } from "./bundler.ts";
+import { bundledHooksDirName, bundleServerHooksAsync, defaultHooksFilesPattern } from "./bundler.ts";
 
 const typesFileName = "types.d.ts";
 const generatedTypesSourcePath = resolveGeneratedTypesSourcePath(dirname(fileURLToPath(import.meta.url)));

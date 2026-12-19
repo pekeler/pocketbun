@@ -10,7 +10,7 @@ import {
   testDefaultFieldNameValidation,
   testFieldBaseMethods,
 } from "./field.test.ts";
-import { TextField, FieldTypeText, autogenerateModifier } from "./field_text.ts";
+import { autogenerateModifier, FieldTypeText, TextField } from "./field_text.ts";
 import { NewRecord } from "./record_model.ts";
 
 describe("text field", () => {

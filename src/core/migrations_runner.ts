@@ -1,9 +1,9 @@
 // Ported from pocketbase/core/migrations_runner.go
 
-import type { App } from "./app.ts";
 import { toNumberValue } from "../internal/compat/cast.ts";
 import { green } from "../tools/cli/color.ts";
 import { YesNoPrompt } from "../tools/osutils/cmd.ts";
+import type { App } from "./app.ts";
 import { MigrationsList } from "./migrations_list.ts";
 
 export const DefaultMigrationsTable = "_migrations";
@@ -245,10 +245,7 @@ export class MigrationsRunner {
       .map((migration) => migration.file)
       .filter((name): name is string => Boolean(name));
     if (names.length === 0) {
-      this.#app
-        .db()
-        .query(`delete from ${this.#tableName}`)
-        .run();
+      this.#app.db().query(`delete from ${this.#tableName}`).run();
       return;
     }
 
@@ -280,20 +277,14 @@ export class MigrationsRunner {
   }
 
   private appliedMigrationNames(app: App): Set<string> {
-    const rows = app
-      .db()
-      .query(`select file from ${this.#tableName}`)
-      .all() as Array<{ file: string }>;
+    const rows = app.db().query(`select file from ${this.#tableName}`).all() as Array<{ file: string }>;
     return new Set(rows.map((row) => row.file));
   }
 
   private saveAppliedMigration(app: App, file: string): Error | null {
     try {
       const applied = Math.floor(Date.now() * 1000);
-      app
-        .db()
-        .query(`insert into ${this.#tableName} (file, applied) values (?, ?)`)
-        .run(file, applied);
+      app.db().query(`insert into ${this.#tableName} (file, applied) values (?, ?)`).run(file, applied);
       return null;
     } catch (err) {
       return err as Error;
@@ -302,10 +293,7 @@ export class MigrationsRunner {
 
   private saveRevertedMigration(app: App, file: string): Error | null {
     try {
-      app
-        .db()
-        .query(`delete from ${this.#tableName} where file = ?`)
-        .run(file);
+      app.db().query(`delete from ${this.#tableName} where file = ?`).run(file);
       return null;
     } catch (err) {
       return err as Error;

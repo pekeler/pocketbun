@@ -4,7 +4,7 @@ import { describe, expect, it } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { File, NewFileFromBytes, NewFileFromPath, PathReader, openFuncAsReader } from "../../tools/filesystem/file.ts";
+import { File, NewFileFromBytes, NewFileFromPath, openFuncAsReader, PathReader } from "../../tools/filesystem/file.ts";
 import { UploadedFileMimeType, UploadedFileMimeTypeAsync, UploadedFileSize } from "./file.ts";
 
 describe("file validators", () => {

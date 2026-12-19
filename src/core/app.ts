@@ -24,15 +24,15 @@ import type { BatchRequestEvent } from "./event_request_batch.ts";
 import type {
   BackupEvent,
   BootstrapEvent,
+  CollectionErrorEvent,
+  CollectionEvent,
   CollectionRequestEvent,
   CollectionsImportRequestEvent,
   CollectionsListRequestEvent,
-  CollectionEvent,
-  CollectionErrorEvent,
   FileDownloadRequestEvent,
-  FileTokenRequestEvent,
   FilesystemDeleteEvent,
   FilesystemNewWriterEvent,
+  FileTokenRequestEvent,
   MailerEvent,
   MailerRecordEvent,
   ModelErrorEvent,
@@ -40,7 +40,6 @@ import type {
   RealtimeConnectRequestEvent,
   RealtimeMessageEvent,
   RealtimeSubscribeRequestEvent,
-  ServeEvent,
   RecordAuthRefreshRequestEvent,
   RecordAuthRequestEvent,
   RecordAuthWithOAuth2RequestEvent,
@@ -53,11 +52,12 @@ import type {
   RecordEnrichEvent,
   RecordErrorEvent,
   RecordEvent,
-  RecordRequestEvent,
   RecordRequestEmailChangeRequestEvent,
+  RecordRequestEvent,
   RecordRequestPasswordResetRequestEvent,
   RecordRequestVerificationRequestEvent,
   RecordsListRequestEvent,
+  ServeEvent,
   SettingsListRequestEvent,
   SettingsReloadEvent,
   SettingsUpdateRequestEvent,
@@ -71,8 +71,7 @@ import type { LogsStatsItem } from "./log_query.ts";
 import type { MFA } from "./mfa_model.ts";
 import type { OTP } from "./otp_model.ts";
 import type { Record as RecordModel } from "./record_model.ts";
-import type { RecordQueryFilter } from "./record_query.ts";
-import type { RecordQuery } from "./record_query.ts";
+import type { RecordQuery, RecordQueryFilter } from "./record_query.ts";
 import type { ExpandFetchFunc } from "./record_query_expand.ts";
 import type { Settings } from "./settings_model.ts";
 import type { Store } from "./store.ts";

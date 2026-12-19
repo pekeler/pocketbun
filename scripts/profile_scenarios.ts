@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { CollectionNameSuperusers } from "../src/core/collection_model.ts";
 import { NewRecord } from "../src/core/record_model.ts";
-import { TestApp, newTestApp, terminateTestApp, type ManagedTestApp } from "../src/tests/app.ts";
+import { type ManagedTestApp, newTestApp, terminateTestApp, TestApp } from "../src/tests/app.ts";
 import { benchmarkSchema } from "./bench_upstream_pocketbun/schema.ts";
 
 export type AuthMode = "none" | "user" | "superuser";

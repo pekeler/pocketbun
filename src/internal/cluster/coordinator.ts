@@ -1,7 +1,7 @@
 // PocketBun-only: owns the small set of transient values that must be atomic across HTTP workers.
 
-import type { CoordinatorOperation, CoordinatorValue, RateLimitConsumeRequest } from "./protocol.ts";
 import { RateLimiter } from "../../apis/rate_limiter.ts";
+import type { CoordinatorOperation, CoordinatorValue, RateLimitConsumeRequest } from "./protocol.ts";
 
 type LimiterEntry = {
   maxRequests: number;

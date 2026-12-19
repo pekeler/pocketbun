@@ -2,8 +2,6 @@
 
 import type { App } from "../core/app.ts";
 import type { EmailTemplate } from "../core/collection_model_auth_options.ts";
-import type { Record as RecordModel } from "../core/record_model.ts";
-import type { Message } from "../tools/mailer/mailer.ts";
 import {
   EmailPlaceholderAlertInfo,
   EmailPlaceholderAppName,
@@ -17,6 +15,8 @@ import { FieldTypeAutodate } from "../core/field_autodate.ts";
 import { FieldTypeBool } from "../core/field_bool.ts";
 import { FieldTypeDate } from "../core/field_date.ts";
 import { FieldTypeNumber } from "../core/field_number.ts";
+import type { Record as RecordModel } from "../core/record_model.ts";
+import type { Message } from "../tools/mailer/mailer.ts";
 import { resolveTemplateContent } from "./base.ts";
 import { HTMLBody } from "./templates/html_content.ts";
 import { Layout } from "./templates/layout.ts";

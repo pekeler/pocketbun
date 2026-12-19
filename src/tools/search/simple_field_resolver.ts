@@ -1,7 +1,7 @@
 // Ported from pocketbase/tools/search/simple_field_resolver.go
 
-import type { FieldResolver, QueryUpdate, ResolverResult } from "./field_resolver.ts";
 import { columnify } from "../inflector/inflector.ts";
+import type { FieldResolver, QueryUpdate, ResolverResult } from "./field_resolver.ts";
 
 export type { NullFallbackPreference } from "./field_resolver.ts";
 

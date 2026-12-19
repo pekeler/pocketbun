@@ -1,9 +1,9 @@
-// Ported from vendor/pocketbase-benchmarks/benchmarks/request.go.
-import type { BodyInit } from "bun";
-import type { IncomingHttpHeaders } from "node:http";
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { IncomingHttpHeaders } from "node:http";
 import { Agent as HttpAgent, request as httpRequest } from "node:http";
 import { Agent as HttpsAgent, request as httpsRequest } from "node:https";
+// Ported from vendor/pocketbase-benchmarks/benchmarks/request.go.
+import type { BodyInit } from "bun";
 
 export const benchmarkWorkerSlotHeader = "x-pocketbun-benchmark-worker-slot";
 

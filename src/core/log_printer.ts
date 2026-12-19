@@ -1,9 +1,9 @@
 // Ported from pocketbase/core/log_printer.go
 
 import { format } from "node:util";
-import type { Log } from "../tools/logger/log.ts";
 import { toStringValue } from "../internal/compat/cast.ts";
 import * as slog from "../internal/compat/slog.ts";
+import type { Log } from "../tools/logger/log.ts";
 import { Store } from "../tools/store/store.ts";
 import { JSONMap } from "../tools/types/json_map.ts";
 

@@ -18,11 +18,11 @@ import { bindFileApi } from "./file.ts";
 import { bindHealthApi } from "./health.ts";
 import { bindLogsApi } from "./logs.ts";
 import {
-  RequestEventKeySkipSuccessActivityLog,
   activityLogger,
   loadAuthToken,
-  rejectUnknownToken,
   panicRecover,
+  rejectUnknownToken,
+  RequestEventKeySkipSuccessActivityLog,
   securityHeaders,
   superuserIPsWhitelist,
 } from "./middlewares.ts";

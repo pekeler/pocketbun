@@ -26,7 +26,7 @@
     "start": "bun ./bin/create-pocketbun.js --help"
   },
   "engines": {
-    "bun": ">=1.4.0"
+    "bun": ">=1.5.0"
   },
   "publishConfig": {
     "access": "public"

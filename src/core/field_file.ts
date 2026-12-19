@@ -1,40 +1,40 @@
 // Ported from pocketbase/core/field_file.go
 
-import type { Collection } from "./collection_model.ts";
-import type { Record as RecordModel } from "./record_model.ts";
 import { toStringValue } from "../internal/compat/cast.ts";
 import { contextError } from "../internal/compat/context.ts";
-import { newError, ValidationErrors, ErrRequired } from "../internal/compat/validation.ts";
+import { ErrRequired, newError, ValidationErrors } from "../internal/compat/validation.ts";
 import { File } from "../tools/filesystem/file.ts";
 import { NotFoundError, ThumbSizeRegex } from "../tools/filesystem/filesystem.ts";
 import { toInterfaceSlice, toUniqueStringSlice } from "../tools/list/list.ts";
 import { JSONArray } from "../tools/types/json_array.ts";
-import { newFilesystemAsync, type App } from "./app.ts";
+import { type App, newFilesystemAsync } from "./app.ts";
+import type { Collection } from "./collection_model.ts";
 import {
-  Fields,
-  type DriverValuer,
   type AsyncFieldValueValidator,
-  type Field,
-  type GetterFinder,
-  type GetterFunc,
-  type MaxBodySizeCalculator,
-  type MultiValuer,
-  type RecordInterceptor,
-  type RecordLike,
-  type SetterFinder,
-  type SetterFunc,
   defaultFieldHelpValidationRule,
   defaultFieldIdValidationRule,
   defaultFieldNameValidationRule,
-  maxSafeJSONInt,
+  type DriverValuer,
+  type Field,
+  Fields,
+  type GetterFinder,
+  type GetterFunc,
   InterceptorActionAfterCreate,
   InterceptorActionAfterCreateError,
   InterceptorActionAfterUpdate,
   InterceptorActionAfterUpdateError,
   InterceptorActionCreateExecute,
   InterceptorActionUpdateExecute,
+  type MaxBodySizeCalculator,
+  maxSafeJSONInt,
+  type MultiValuer,
+  type RecordInterceptor,
+  type RecordLike,
+  type SetterFinder,
+  type SetterFunc,
 } from "./field.ts";
 import { TextField } from "./field_text.ts";
+import type { Record as RecordModel } from "./record_model.ts";
 import { internalCustomFieldKeyPrefix } from "./record_model.ts";
 import { UniqueId } from "./validators/db.ts";
 import { UploadedFileMimeType, UploadedFileMimeTypeAsync, UploadedFileSize } from "./validators/file.ts";

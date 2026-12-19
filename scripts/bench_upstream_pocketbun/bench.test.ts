@@ -1,7 +1,7 @@
 // PocketBun-only: verifies benchmark warmup iteration controls used before measured upstream scenarios.
 
 import { expect, test } from "bun:test";
-import { BenchResult, bench, benchmarkWarmupIterations, setBenchIterationLimit } from "./bench.ts";
+import { bench, benchmarkWarmupIterations, BenchResult, setBenchIterationLimit } from "./bench.ts";
 
 test.serial("bench caps and clears the warmup iteration limit", async () => {
   let calls = 0;

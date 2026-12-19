@@ -1,9 +1,9 @@
 // Ported from pocketbase/core/event_request_batch.go
 
+import { ErrRequired, newError, required, ValidationErrors } from "../internal/compat/validation.ts";
+import { Event } from "../tools/hook/event.ts";
 import type { App } from "./app.ts";
 import type { RequestEvent } from "./event_request.ts";
-import { ErrRequired, ValidationErrors, newError, required } from "../internal/compat/validation.ts";
-import { Event } from "../tools/hook/event.ts";
 
 export class BatchRequestEvent extends Event {
   RequestEvent: RequestEvent;

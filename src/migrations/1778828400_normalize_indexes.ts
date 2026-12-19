@@ -3,7 +3,7 @@
 import type { App } from "../core/app.ts";
 import { SystemMigrations } from "../core/migrations_runner.ts";
 import { FieldNameEmail, FieldNameTokenKey } from "../core/record_model.ts";
-import { parseIndex, type Index } from "../tools/dbutils/index.ts";
+import { type Index, parseIndex } from "../tools/dbutils/index.ts";
 
 const FILE_NAME = "1778828400_normalize_indexes.go";
 

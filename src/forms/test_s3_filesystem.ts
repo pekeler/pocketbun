@@ -2,7 +2,7 @@
 
 import type { App } from "../core/app.ts";
 import type { S3Config } from "../core/settings_model.ts";
-import { ValidationErrors, newError, required } from "../internal/compat/validation.ts";
+import { newError, required, ValidationErrors } from "../internal/compat/validation.ts";
 import { NewS3 } from "../tools/filesystem/filesystem.ts";
 import { pseudorandomString } from "../tools/security/random.ts";
 

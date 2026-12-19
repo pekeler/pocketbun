@@ -1,9 +1,9 @@
 // Ported from pocketbase/core/event_request.go
 
-import type { App } from "./app.ts";
 import { normalizeIP } from "../internal/compat/ip.ts";
 import { readRequestTextAndRebind } from "../internal/compat/request_body.ts";
 import { Event } from "../tools/router/event.ts";
+import type { App } from "./app.ts";
 import { Record as RecordModel } from "./record_model.ts";
 
 export const RequestInfoContextDefault = "default";

@@ -25,7 +25,7 @@ Quick links:
 
 #### Minimal setup
 
-PocketBun needs Bun 1.4.0 or newer, your application files, and a writable `pb_data` directory. Run it as an unprivileged service on a loopback HTTP address and put a TLS-terminating reverse proxy in front of it. PocketBun does not provision HTTPS certificates itself.
+PocketBun needs Bun 1.5.0 or newer, your application files, and a writable `pb_data` directory. Run it as an unprivileged service on a loopback HTTP address and put a TLS-terminating reverse proxy in front of it. PocketBun does not provision HTTPS certificates itself.
 
 A typical deployed application contains:
 
@@ -183,6 +183,22 @@ Built-in rate-limit rules remain application-wide in cluster mode; the primary b
 Each worker loads hooks and has its own in-memory `app.store()` state. Bootstrap and serve hooks therefore run once in every worker; use the database or another shared service for state that must be common to the application. Migrations, temporary-file cleanup, and scheduled cron jobs run only in the leader. Record mutation hooks run in the worker that handles the write, as with a single-process deployment. Advanced hooks can inspect `process.env.POCKETBUN_CLUSTER_ROLE` (`leader` or `follower`), `process.env.POCKETBUN_CLUSTER_SLOT`, and `process.env.POCKETBUN_CLUSTER_WORKER_ID` when a role-specific behavior is genuinely needed; do not set these internal variables yourself.
 
 Monitor and supervise the primary process rather than individual worker PIDs. Its logs report worker lifecycle changes. It replaces an unexpectedly exited worker in the same role and slot; a repeated crash loop stops the primary with a nonzero exit so your service manager can report and restart the deployment. Continue to use `GET /api/health` through the same backend or load balancer that serves application traffic.
+
+#### Compiling ahead of time with `bun compile`
+
+Bun 1.5 includes an experimental ahead-of-time compiler (`bun compile`) that compiles a TypeScript/JavaScript PocketBun server into a native executable. In local measurements on Bun 1.5.0, AOT-compiled PocketBun servers cut cold-start time to first `/api/health` response by roughly 3x, lowered idle RSS by ~40% and peak load RSS by ~65%–70%, and stayed within a few percent of (or faster than) Bun's warmed-up JIT on read/write/delete throughput.
+
+To compile a custom entrypoint (for example `server.ts`) with the vendored Admin UI and branding assets embedded:
+
+```sh
+bun compile \
+  --asset node_modules/pocketbun/vendor/pocketbase-admin-ui/dist \
+  --asset node_modules/pocketbun/src/ui/admin_branding.js \
+  --asset node_modules/pocketbun/package.json \
+  ./server.ts --outfile ./my-pocketbun
+```
+
+If your compiled server loads external `pb_hooks` or `pb_migrations` from disk at runtime, also pass `--aot-allow-code-from-disk` and embed `--asset node_modules/pocketbun/src/plugins/jsvm/internal/types/generated/types.d.ts`. To share one Bun runtime across multiple compiled servers on the same host (for a ~12 MB `.aot` artifact instead of a ~70 MB standalone binary), pass `--no-compile-runtime` and run with `bun --aot-program-file ./my-pocketbun.aot` using the same Bun version.
 ### Backup and Restore
 
 To backup/restore your application it is enough to manually copy/replace your `pb_data` directory _(for transactional safety make sure that the application is not running)_.

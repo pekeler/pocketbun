@@ -1,18 +1,18 @@
 // Ported from pocketbase/core/field_json.go
 
+import { ErrRequired, newError, ValidationErrors } from "../internal/compat/validation.ts";
+import { JSONRaw } from "../tools/types/json_raw.ts";
 import type { App } from "./app.ts";
 import type { Collection } from "./collection_model.ts";
-import { ErrRequired, ValidationErrors, newError } from "../internal/compat/validation.ts";
-import { JSONRaw } from "../tools/types/json_raw.ts";
 import {
-  Fields,
-  type Field,
-  type MaxBodySizeCalculator,
-  type RecordLike,
   defaultFieldHelpValidationRule,
   defaultFieldIdValidationRule,
   defaultFieldNameValidationRule,
+  type Field,
+  Fields,
+  type MaxBodySizeCalculator,
   maxSafeJSONInt,
+  type RecordLike,
 } from "./field.ts";
 import { ErrUnsupportedValueType } from "./validators/validators.ts";
 

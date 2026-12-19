@@ -3,8 +3,8 @@
 import type { App } from "../core/app.ts";
 import type { OAuth2ProviderConfig } from "../core/collection_model_auth_options.ts";
 import type { RequestEvent } from "../core/event_request.ts";
-import type { AuthCodeOption } from "../tools/auth/oauth2.ts";
 import { NameApple } from "../tools/auth/apple.ts";
+import type { AuthCodeOption } from "../tools/auth/oauth2.ts";
 import { SetAuthURLParam } from "../tools/auth/oauth2.ts";
 import { S256Challenge } from "../tools/security/crypto.ts";
 import { randomString } from "../tools/security/random.ts";

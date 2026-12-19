@@ -1,10 +1,10 @@
 // Ported from pocketbase/core/record_model_auth.go
 
-import type { Record } from "./record_model.ts";
 import { randomString } from "../tools/security/random.ts";
 import { FieldNameEmail, FieldNameEmailVisibility, FieldNamePassword, FieldNameTokenKey, FieldNameVerified } from "./field.ts";
 import { PasswordField, PasswordFieldValue } from "./field_password.ts";
 import { autogenerateModifier } from "./field_text.ts";
+import type { Record } from "./record_model.ts";
 
 declare module "./record_model.ts" {
   interface Record {

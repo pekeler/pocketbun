@@ -1,8 +1,8 @@
 // PocketBun-only: provider-specific Gitee OAuth2 user mapping parity tests.
 
 import { describe, expect, it } from "bun:test";
-import type { OAuth2Token } from "./auth.ts";
 import { ParseDateTime } from "../types/index.ts";
+import type { OAuth2Token } from "./auth.ts";
 import { Gitee } from "./gitee.ts";
 
 class GiteeMock extends Gitee {

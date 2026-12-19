@@ -3,7 +3,7 @@
 import type { Resolver } from "../hook/event.ts";
 import type { BoundHandler, Handler as HookHandler } from "../hook/hook.ts";
 import { normalizeHandler } from "../hook/hook.ts";
-import { Route, type Handler } from "./route.ts";
+import { type Handler, Route } from "./route.ts";
 
 // RouterGroup represents a collection of routes and other sub groups
 // that share common pattern prefix and middlewares.

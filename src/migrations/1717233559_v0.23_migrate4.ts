@@ -14,8 +14,7 @@ function up(app: App): void {
   const db = app.db();
   const fieldsColumn = hasColumn(db, "_collections", "fields") ? "fields" : "schema";
   const row = db.query(`select id, ${fieldsColumn} as fields from _collections where name = ?`).get("_otps") as
-    | { id: string; fields: string }
-    | undefined;
+    { id: string; fields: string } | undefined;
   if (!row) {
     throw new Error("missing _otps collection");
   }

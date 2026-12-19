@@ -2,8 +2,8 @@
 
 import type { Message } from "../tools/mailer/mailer.ts";
 import type { App } from "./app.ts";
-import type { Record as RecordModel } from "./record_model.ts";
 import { CollectionNameSuperusers } from "./collection_model.ts";
+import type { Record as RecordModel } from "./record_model.ts";
 
 const systemAlertHTML = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml">

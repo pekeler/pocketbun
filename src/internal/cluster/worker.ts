@@ -16,8 +16,8 @@ import {
   clusterWorkerId,
   clusterWorkerSlot,
   configureClusterWorker,
-  getClusterOAuth2DeliveryHandler,
   getClusterBackupFilesystemHandler,
+  getClusterOAuth2DeliveryHandler,
   getClusterRealtimeEventHandler,
   getClusterRealtimePrepareHandler,
   getClusterRealtimeSubscribeHandler,
@@ -26,13 +26,13 @@ import {
 import { waitForIpcSend } from "./ipc_send.ts";
 import {
   ClusterProtocolVersion,
-  parseClusterMessage,
+  type ClusterWorkerRole,
   type CoordinatorOperation,
   type CoordinatorValue,
-  type ClusterWorkerRole,
+  parseClusterMessage,
+  type RateLimitConsumeRequest,
   type RealtimeBroadcastEvent,
   type RealtimeDeletePrepare,
-  type RateLimitConsumeRequest,
   type WorkerToPrimaryMessage,
 } from "./protocol.ts";
 

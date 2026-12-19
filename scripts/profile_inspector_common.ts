@@ -1,15 +1,15 @@
 #!/usr/bin/env bun
 // PocketBun-only maintainer helper: shared scenario-shaped inspector profiling utilities.
 
+import { CollectionNameSuperusers } from "../src/core/collection_model.ts";
 import type { Record as RecordModel } from "../src/core/record_model.ts";
 import type { TestApp } from "../src/tests/app.ts";
-import { CollectionNameSuperusers } from "../src/core/collection_model.ts";
 import {
+  type AuthMode,
   defaultAuth,
   defaultUrl,
   defaultWarmupRequests,
   isScenario,
-  type AuthMode,
   type Scenario,
 } from "./profile_scenarios.ts";
 

@@ -64,6 +64,11 @@ const DOC_OVERLAYS: Record<string, OverlayOperation[]> = {
       contentPath: "going-to-production/multiple-workers.md",
     },
     {
+      mode: "upsert-after-section",
+      anchorHeading: "Using multiple workers",
+      contentPath: "going-to-production/aot-compile.md",
+    },
+    {
       mode: "replace-section",
       heading: "Backup and Restore",
       contentPath: "going-to-production/backup-and-restore.md",
@@ -684,11 +689,11 @@ function patchExtend(text: string): string {
     `$1\n\n${collectionHelpersNote}\n\n${baseCollectionNote}`,
   );
   out = out.replace(
-    /migrate\(\(app\) => \{\n    \/\/ missing default options, system fields like id, email, etc\. are initialized automatically/g,
+    /migrate\(\(app\) => \{\n {4}\/\/ missing default options, system fields like id, email, etc\. are initialized automatically/g,
     "migrate((app) => {\n    const migrationApp = app.forMigrations()\n\n    // missing default options, system fields like id, email, etc. are initialized automatically",
   );
   out = out.replace(
-    /    app\.save\(collection\)\n\}, \(app\) => \{\n    let collection = app\.findCollectionByNameOrId\("clients"\)\n    app\.delete\(collection\)/g,
+    / {4}app\.save\(collection\)\n\}, \(app\) => \{\n {4}let collection = app\.findCollectionByNameOrId\("clients"\)\n {4}app\.delete\(collection\)/g,
     '    migrationApp.save(collection)\n}, (app) => {\n    const migrationApp = app.forMigrations()\n\n    let collection = migrationApp.findCollectionByNameOrId("clients")\n    migrationApp.delete(collection)',
   );
   out = out.replace(

@@ -2,8 +2,8 @@
 
 import { describe, it } from "bun:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { type ApiScenario, runApiScenario } from "../tests/api.ts";
 import type { TestApp } from "../tests/app.ts";
-import { runApiScenario, type ApiScenario } from "../tests/api.ts";
 import { MockMultipartData } from "../tests/request.ts";
 import { JSONPayloadKey } from "../tools/router/unmarshal_request_data.ts";
 

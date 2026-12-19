@@ -4,8 +4,8 @@
 // This port uses UpdateQuery to inject joins into raw SQL strings.
 
 import type { Database, SQLQueryBindings } from "bun:sqlite";
-import type { FieldResolver } from "./field_resolver.ts";
 import { columnify } from "../inflector/inflector.ts";
+import type { FieldResolver } from "./field_resolver.ts";
 import { buildFilterExpr, type FilterData } from "./filter.ts";
 import { buildSortExpr, parseSortFromString, type SortField } from "./sort.ts";
 import {
@@ -22,10 +22,10 @@ import {
   MaxSortFieldLength,
   PageQueryParam,
   PerPageQueryParam,
-  SkipTotalQueryParam,
-  SortQueryParam,
   type SearchQuery,
   type SearchResult,
+  SkipTotalQueryParam,
+  SortQueryParam,
 } from "./types.ts";
 
 // Provider represents a single configured search provider instance.
@@ -403,7 +403,7 @@ function extractFromAlias(sql: string): string | null {
   if (!match) {
     return null;
   }
-  let candidate = match[2] ?? match[1] ?? "";
+  const candidate = match[2] ?? match[1] ?? "";
   const trimmed = candidate.trim();
   if (!trimmed || trimmed.startsWith("(")) {
     return null;

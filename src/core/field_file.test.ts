@@ -4,12 +4,12 @@ import { describe, expect, it } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { App } from "./app.ts";
 import { newTestApp } from "../tests/app.ts";
 import { testValidationErrors } from "../tests/validation_errors.ts";
 import { NewFileFromBytes, NewFileFromPath, PathReader, type ReadSeekCloser } from "../tools/filesystem/file.ts";
 import { toUniqueStringSlice } from "../tools/list/list.ts";
 import { JSONArray } from "../tools/types/json_array.ts";
+import type { App } from "./app.ts";
 import { NewBaseCollection } from "./collection_model.ts";
 import {
   testDefaultFieldHelpValidation,
@@ -17,7 +17,7 @@ import {
   testDefaultFieldNameValidation,
   testFieldBaseMethods,
 } from "./field.test.ts";
-import { FieldTypeFile, FileField, DefaultFileFieldMaxSize } from "./field_file.ts";
+import { DefaultFileFieldMaxSize, FieldTypeFile, FileField } from "./field_file.ts";
 import { NewRecord } from "./record_model.ts";
 
 describe("file field", () => {

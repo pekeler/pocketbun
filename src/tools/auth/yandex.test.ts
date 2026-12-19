@@ -1,8 +1,8 @@
 // PocketBun-only: provider-specific Yandex OAuth2 user mapping parity tests.
 
 import { describe, expect, it } from "bun:test";
-import type { OAuth2Token } from "./auth.ts";
 import { ParseDateTime } from "../types/index.ts";
+import type { OAuth2Token } from "./auth.ts";
 import { Yandex } from "./yandex.ts";
 
 class YandexMock extends Yandex {

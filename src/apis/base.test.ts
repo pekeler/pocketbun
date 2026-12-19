@@ -1,7 +1,7 @@
 // Ported from pocketbase/apis/base_test.go.
 
 import { describe, expect, it } from "bun:test";
-import { mkdtempSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { RequestEvent } from "../core/event_request.ts";

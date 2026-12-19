@@ -1,8 +1,8 @@
 // PocketBun-only: provider-specific WakaTime OAuth2 user mapping parity tests.
 
 import { describe, expect, it } from "bun:test";
-import type { OAuth2Token } from "./auth.ts";
 import { ParseDateTime } from "../types/index.ts";
+import type { OAuth2Token } from "./auth.ts";
 import { Wakatime } from "./wakatime.ts";
 
 class WakatimeMock extends Wakatime {

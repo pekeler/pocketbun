@@ -1,6 +1,6 @@
 // PocketBun-only: bun:sqlite Database wrapper that applies dbx placeholder rewrites.
 
-import { Database, type Changes, type DatabaseOptions, type SQLQueryBindings, type Statement } from "bun:sqlite";
+import { type Changes, Database, type DatabaseOptions, type SQLQueryBindings, type Statement } from "bun:sqlite";
 import { rewriteDbxIdentifiers } from "./identifiers.ts";
 import { DbxQuery, DbxSelectQuery } from "./query.ts";
 

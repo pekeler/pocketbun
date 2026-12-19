@@ -10,7 +10,7 @@ import {
   testDefaultFieldNameValidation,
   testFieldBaseMethods,
 } from "./field.test.ts";
-import { URLField, FieldTypeURL } from "./field_url.ts";
+import { FieldTypeURL, URLField } from "./field_url.ts";
 import { NewRecord } from "./record_model.ts";
 
 describe("url field", () => {

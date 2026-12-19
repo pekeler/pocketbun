@@ -1,10 +1,10 @@
 // PocketBun-only: provider-specific OIDC OAuth2 user mapping and id_token parity tests.
 
 import { describe, expect, it } from "bun:test";
-import { generateKeyPairSync, sign, type KeyObject } from "node:crypto";
-import type { OAuth2Token } from "./auth.ts";
+import { generateKeyPairSync, type KeyObject, sign } from "node:crypto";
 import { startBunServerWithRetry } from "../../tests/helpers.ts";
 import { ParseDateTime } from "../types/index.ts";
+import type { OAuth2Token } from "./auth.ts";
 import { OIDC } from "./oidc.ts";
 
 class OIDCMock extends OIDC {
@@ -274,6 +274,6 @@ describe("oidc provider", () => {
 it("rejects missing or non-string id tokens without a type assertion failure", async () => {
   const provider = new OIDC();
   for (const token of [{}, { id_token: 123 }, { id_token: "" }]) {
-    expect(provider.FetchRawUserInfo(token)).rejects.toThrow("empty or invalid id_token");
+    await expect(provider.FetchRawUserInfo(token)).rejects.toThrow("empty or invalid id_token");
   }
 });

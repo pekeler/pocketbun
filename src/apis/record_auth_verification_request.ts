@@ -1,11 +1,11 @@
 // Ported from pocketbase/apis/record_auth_verification_request.go
 
 import type { App } from "../core/app.ts";
-import type { RequestEvent } from "../core/event_request.ts";
 import { CollectionNameSuperusers } from "../core/collection_model.ts";
+import type { RequestEvent } from "../core/event_request.ts";
 import { RecordRequestVerificationRequestEvent } from "../core/events.ts";
 import { claimExpiringValue, releaseExpiringValue } from "../internal/cluster/expiring.ts";
-import { ValidationErrors, newError, required } from "../internal/compat/validation.ts";
+import { newError, required, ValidationErrors } from "../internal/compat/validation.ts";
 import { SendRecordVerification } from "../mails/record.ts";
 import { FireAndForget } from "../tools/routine/routine.ts";
 import { badRequest, noContent } from "./api_errors.ts";

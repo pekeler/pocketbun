@@ -16,8 +16,7 @@ function up(app: App): void {
   const collectionNames = ["_mfas", "_otps"];
   for (const name of collectionNames) {
     const row = db.query("select id, deleteRule from _collections where name = ?").get(name) as
-      | { id: string; deleteRule: string | null }
-      | undefined;
+      { id: string; deleteRule: string | null } | undefined;
     if (!row || row.deleteRule == null) {
       continue;
     }

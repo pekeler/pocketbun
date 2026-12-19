@@ -1,14 +1,14 @@
 // Ported from pocketbase/core/collection_query.go
 
 import type { SQLQueryBindings } from "bun:sqlite";
-import type { App } from "./app.ts";
-import type { Field } from "./field.ts";
-import type { Record as RecordModel } from "./record_model.ts";
 import { SelectQuery } from "../tools/dbx/select_query.ts";
-import { Collection, CollectionTypeView, collectionFromRow, type CollectionRow } from "./collection_model.ts";
+import type { App } from "./app.ts";
+import { Collection, collectionFromRow, type CollectionRow, CollectionTypeView } from "./collection_model.ts";
+import type { Field } from "./field.ts";
 import { FieldNameId } from "./field.ts";
 import { RelationField } from "./field_relation.ts";
-import { IdentifiersParser, getQueryTableInfo, getQueryTableInfoSync } from "./view.ts";
+import type { Record as RecordModel } from "./record_model.ts";
+import { getQueryTableInfo, getQueryTableInfoSync, IdentifiersParser } from "./view.ts";
 
 export const StoreKeyCachedCollections = "pbAppCachedCollections";
 const StoreKeyCachedCollectionsLookup = "pbAppCachedCollectionsLookup";
@@ -220,8 +220,7 @@ export function IsCollectionNameUnique(app: App, name: string, excludeId?: strin
   }
 
   const row = app.db().query("select id from _collections where lower(name) = lower(?)").get(name) as
-    | { id?: string }
-    | undefined;
+    { id?: string } | undefined;
 
   if (!row?.id) {
     return true;

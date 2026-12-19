@@ -1,9 +1,9 @@
 // PocketBun-only: minimal dbx query helpers for pb_hooks compatibility.
 import type { Changes, SQLQueryBindings } from "bun:sqlite";
-import type { SqlExpr } from "../search/types.ts";
-import type { DbxDatabase } from "./database.ts";
 import { contextError } from "../../internal/compat/context.ts";
+import type { SqlExpr } from "../search/types.ts";
 import { JSONArray, JSONMap } from "../types/index.ts";
+import type { DbxDatabase } from "./database.ts";
 import { extractDbxParamNames } from "./identifiers.ts";
 
 export const DynamicModelShapeKey = "__pbDynamicModelShape";

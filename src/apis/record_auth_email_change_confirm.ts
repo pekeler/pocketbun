@@ -1,13 +1,13 @@
 // Ported from pocketbase/apis/record_auth_email_change_confirm.go
 
 import type { App } from "../core/app.ts";
-import type { RequestEvent } from "../core/event_request.ts";
-import type { Record as RecordModel } from "../core/record_model.ts";
 import { CollectionNameSuperusers } from "../core/collection_model.ts";
+import type { RequestEvent } from "../core/event_request.ts";
 import { RecordConfirmEmailChangeRequestEvent } from "../core/events.ts";
+import type { Record as RecordModel } from "../core/record_model.ts";
 import { TokenClaimNewEmail, TokenTypeEmailChange } from "../core/record_tokens.ts";
 import { toStringValue } from "../internal/compat/cast.ts";
-import { ValidationErrors, newError, required } from "../internal/compat/validation.ts";
+import { newError, required, ValidationErrors } from "../internal/compat/validation.ts";
 import { decodeUnverifiedJWT } from "../tools/security/jwt.ts";
 import { badRequest, noContent } from "./api_errors.ts";
 import { authCollectionNotFound, findAuthCollection, readJsonBody } from "./record_auth_utils.ts";

@@ -3,7 +3,7 @@
 import type { App } from "../core/app.ts";
 import { CollectionNameSuperusers } from "../core/collection_model.ts";
 import { NewRecord } from "../core/record_model.ts";
-import { ValidationErrors, newError, required } from "../internal/compat/validation.ts";
+import { newError, required, ValidationErrors } from "../internal/compat/validation.ts";
 import {
   SendRecordAuthAlert,
   SendRecordChangeEmail,

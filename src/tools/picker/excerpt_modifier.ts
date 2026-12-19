@@ -1,7 +1,7 @@
 // Ported from pocketbase/tools/picker/excerpt_modifier.go
 
 import { toNumberValue } from "../../internal/compat/cast.ts";
-import { Modifiers, type Modifier } from "./modifiers.ts";
+import { type Modifier, Modifiers } from "./modifiers.ts";
 
 const whitespaceRegex = /\s+/g;
 

@@ -1,10 +1,10 @@
 // Ported from pocketbase/core/collection_record_table_sync_test.go.
 
 import { describe, expect, it } from "bun:test";
-import type { Collection } from "./collection_model.ts";
 import { newTestApp } from "../tests/app.ts";
 import { existInSlice } from "../tools/list/list.ts";
 import { JSONArray } from "../tools/types/json_array.ts";
+import type { Collection } from "./collection_model.ts";
 import { NewAuthCollection, NewBaseCollection } from "./collection_model.ts";
 import { EmailField } from "./field_email.ts";
 import { FileField } from "./field_file.ts";
@@ -14,8 +14,7 @@ import { TextField } from "./field_text.ts";
 
 function getTotalViews(app: Awaited<ReturnType<typeof newTestApp>>["app"]): number {
   const row = app.db().query("select count(*) as total from sqlite_master where sql is not null and type = 'view'").get() as
-    | { total?: number }
-    | undefined;
+    { total?: number } | undefined;
   return row?.total ?? 0;
 }
 

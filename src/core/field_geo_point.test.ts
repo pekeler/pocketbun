@@ -10,7 +10,7 @@ import {
   testDefaultFieldNameValidation,
   testFieldBaseMethods,
 } from "./field.test.ts";
-import { GeoPointField, FieldTypeGeoPoint } from "./field_geo_point.ts";
+import { FieldTypeGeoPoint, GeoPointField } from "./field_geo_point.ts";
 import { NewRecord } from "./record_model.ts";
 
 describe("geoPoint field", () => {

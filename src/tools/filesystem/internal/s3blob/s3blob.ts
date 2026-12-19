@@ -2,21 +2,21 @@
 // Deviation: async APIs are used for HTTP I/O in Bun.
 
 import {
-  base64Encode,
-  formatTime,
   type Attributes,
-  ErrNotFound,
+  base64Encode,
   type Driver,
   type DriverReader,
   type DriverWriter,
+  ErrNotFound,
+  formatTime,
+  type ListObject,
   type ListOptions,
   type ListPage,
-  type ListObject,
   type ReaderAttributes,
   type WriterOptions,
 } from "../../blob/driver.ts";
 import { HexEscape, HexUnescape } from "../../blob/hex.ts";
-import { BytesBody, type Body, ResponseError, S3, type HttpRequest, Uploader } from "./s3/s3.ts";
+import { type Body, BytesBody, type HttpRequest, ResponseError, S3, Uploader } from "./s3/s3.ts";
 
 const defaultPageSize = 1000;
 

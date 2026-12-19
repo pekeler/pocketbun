@@ -16,12 +16,12 @@ import { ClusterCoordinator } from "./coordinator.ts";
 import { waitForIpcSend } from "./ipc_send.ts";
 import {
   ClusterProtocolVersion,
-  parseClusterMessage,
   type ClusterWorkerRole,
   type CoordinatorDeliveryOperation,
   type CoordinatorDeliveryResultMessage,
   type CoordinatorRequestMessage,
   type CoordinatorResponseMessage,
+  parseClusterMessage,
   type PrimaryToWorkerMessage,
   type WorkerReadyMessage,
 } from "./protocol.ts";

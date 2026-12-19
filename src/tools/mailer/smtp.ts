@@ -3,15 +3,15 @@
 
 import net from "node:net";
 import tls from "node:tls";
-import type { Mailer } from "./mailer.ts";
 import { pseudorandomString } from "../security/random.ts";
 import { html2Text } from "./html2text.ts";
+import type { Mailer } from "./mailer.ts";
 import {
   addressesToStrings,
   detectReaderMimeType,
+  type Message,
   newSendHook,
   SendEvent,
-  type Message,
   type SendInterceptor,
 } from "./mailer.ts";
 

@@ -1,8 +1,8 @@
 // Ported from pocketbase/tools/cron/cron_test.go
 
 import { describe, expect, it, setDefaultTimeout, spyOn } from "bun:test";
-import type { Job } from "./job.ts";
 import { Cron } from "./cron.ts";
+import type { Job } from "./job.ts";
 
 type FakeBunCronRegistration = {
   cronExpr: string;

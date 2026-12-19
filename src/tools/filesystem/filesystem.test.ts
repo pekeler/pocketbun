@@ -3,8 +3,8 @@
 import { describe, expect, it, spyOn } from "bun:test";
 import { rm, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { NewFileFromPath, PathReader, detectMimeTypeFromBytes } from "./file.ts";
-import { NewLocal, NewLocalAsync, NotFoundError, metadataOriginalName, type Attributes } from "./filesystem.ts";
+import { detectMimeTypeFromBytes, NewFileFromPath, PathReader } from "./file.ts";
+import { type Attributes, metadataOriginalName, NewLocal, NewLocalAsync, NotFoundError } from "./filesystem.ts";
 import { createTestDir } from "./test_utils.ts";
 
 class ResponseRecorder {

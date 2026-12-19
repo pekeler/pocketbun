@@ -1,7 +1,7 @@
 // Ported from pocketbase/tools/osutils/dir_test.go
 
 import { describe, expect, it } from "bun:test";
-import { mkdtemp, rm, mkdir, writeFile, readdir } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { existInSlice } from "../list/list.ts";

@@ -1,18 +1,18 @@
 // Ported from pocketbase/core/field_number.go
 
+import { toNumberValue } from "../internal/compat/cast.ts";
+import { newError, required, ValidationErrors } from "../internal/compat/validation.ts";
 import type { App } from "./app.ts";
 import type { Collection } from "./collection_model.ts";
-import { toNumberValue } from "../internal/compat/cast.ts";
-import { ValidationErrors, newError, required } from "../internal/compat/validation.ts";
 import {
-  Fields,
-  type Field,
-  type RecordLike,
-  type SetterFinder,
-  type SetterFunc,
   defaultFieldHelpValidationRule,
   defaultFieldIdValidationRule,
   defaultFieldNameValidationRule,
+  type Field,
+  Fields,
+  type RecordLike,
+  type SetterFinder,
+  type SetterFunc,
 } from "./field.ts";
 import { ErrUnsupportedValueType } from "./validators/validators.ts";
 

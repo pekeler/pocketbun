@@ -1,7 +1,7 @@
 // Ported from pocketbase/core/validators/db.go
 
 import type { Database } from "bun:sqlite";
-import { ValidationErrors, newError } from "../../internal/compat/validation.ts";
+import { newError, ValidationErrors } from "../../internal/compat/validation.ts";
 
 // UniqueId checks whether a field string id already exists in the specified table.
 //

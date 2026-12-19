@@ -6,10 +6,10 @@ import { mustRegisterServerJS, newPocketBaseWithConfig, serve } from "../../inde
 import { CollectionNameSuperusers } from "../../src/core/collection_model.ts";
 import { NewRecord } from "../../src/core/record_model.ts";
 import {
-  ClusterEnvRole,
-  MaxClusterWorkers,
   clusterEnabled,
+  ClusterEnvRole,
   clusterWorkerAddress,
+  MaxClusterWorkers,
   runsClusterSingletons,
 } from "../../src/internal/cluster/context.ts";
 import { registerBenchmarkModule } from "./module.ts";

@@ -2,7 +2,7 @@
 
 import { createPrivateKey, sign } from "node:crypto";
 import type { App } from "../core/app.ts";
-import { ValidationErrors, newError, required } from "../internal/compat/validation.ts";
+import { newError, required, ValidationErrors } from "../internal/compat/validation.ts";
 
 const privateKeyRegex = /-----BEGIN PRIVATE KEY----[\s\S]+-----END PRIVATE KEY-----/m;
 

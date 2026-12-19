@@ -1,10 +1,10 @@
 // Ported from pocketbase/tools/router/router.go
 
 import type { Resolver } from "../hook/event.ts";
-import type { Handler } from "./route.ts";
 import { Hook } from "../hook/hook.ts";
-import { ApiError, NewNotFoundError, ToApiError, apiErrorResponse } from "./api_error.ts";
+import { ApiError, apiErrorResponse, NewNotFoundError, ToApiError } from "./api_error.ts";
 import { RouterGroup } from "./group.ts";
+import type { Handler } from "./route.ts";
 
 type Segment = { type: "static"; value: string } | { type: "param"; name: string } | { type: "wildcard"; name: string };
 

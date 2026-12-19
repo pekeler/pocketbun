@@ -1,7 +1,7 @@
 // PocketBun-only: shares cluster role selection between CLI and programmatic entrypoints.
 
-import type { ClusterPrimaryOptions } from "./primary.ts";
 import { ClusterEnvRole } from "./context.ts";
+import type { ClusterPrimaryOptions } from "./primary.ts";
 
 // Returns only in a worker; the primary supervises until shutdown and then exits.
 export async function runClusterEntrypoint(options: ClusterPrimaryOptions): Promise<void> {

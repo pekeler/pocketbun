@@ -1,7 +1,7 @@
 // Ported from pocketbase/tools/auth/internal/jwk/jwk_test.go
 
 import { describe, it } from "bun:test";
-import { createPublicKey, generateKeyPairSync, sign, type KeyObject } from "node:crypto";
+import { createPublicKey, generateKeyPairSync, type KeyObject, sign } from "node:crypto";
 import { startBunServerWithRetry } from "../../../../tests/helpers.ts";
 import { Fetch, JWK, ValidateTokenSignature } from "./jwk.ts";
 

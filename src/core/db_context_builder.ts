@@ -1,6 +1,6 @@
+import { contextError } from "../internal/compat/context.ts";
 // Ported from pocketbase/core/db_context_builder.go.
 import type { DbxDatabase } from "../tools/dbx/database.ts";
-import { contextError } from "../internal/compat/context.ts";
 
 // contextDBBuilder associates its context with all builder query operations.
 // It shares the underlying database and attaches the context lazily to each query.

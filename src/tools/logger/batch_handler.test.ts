@@ -1,10 +1,10 @@
 // Ported from pocketbase/tools/logger/batch_handler_test.go
 
 import { describe, expect, it } from "bun:test";
-import type { Log } from "./log.ts";
 import * as slog from "../../internal/compat/slog.ts";
-import { ValidationErrors, newError } from "../../internal/compat/validation.ts";
+import { newError, ValidationErrors } from "../../internal/compat/validation.ts";
 import { BatchHandler, NewBatchHandler } from "./batch_handler.ts";
+import type { Log } from "./log.ts";
 
 describe("NewBatchHandler", () => {
   it("panics without WriteFunc", () => {

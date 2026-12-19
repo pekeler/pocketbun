@@ -1,16 +1,16 @@
 // Ported from pocketbase/core/record_field_resolver_runner.go
 
-import type { ResolverResult } from "../tools/search/field_resolver.ts";
-import type { Collection, CollectionField } from "./collection_model.ts";
-import type { RecordFieldResolver } from "./record_field_resolver.ts";
 import { findSingleColumnUniqueIndex } from "../tools/dbutils/index.ts";
 import { JSONArrayLength, JSONEach, JSONExtract } from "../tools/dbutils/json.ts";
 import { columnify } from "../tools/inflector/inflector.ts";
 import { existInSliceWithRegex, toUniqueStringSlice } from "../tools/list/list.ts";
+import type { ResolverResult } from "../tools/search/field_resolver.ts";
 import { buildFilterExpr } from "../tools/search/filter.ts";
 import { MultiMatchSubquery } from "../tools/search/multi_match_subquery.ts";
 import { DefaultFilterExprLimit } from "../tools/search/types.ts";
 import { JSONRaw } from "../tools/types/json_raw.ts";
+import type { Collection, CollectionField } from "./collection_model.ts";
+import type { RecordFieldResolver } from "./record_field_resolver.ts";
 import { replaceWithExpression } from "./record_field_resolver_replace_expr.ts";
 import {
   FieldNameCollectionId,

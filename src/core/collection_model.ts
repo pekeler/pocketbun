@@ -1,37 +1,37 @@
 // Ported from pocketbase/core/collection_model.go and pocketbase/core/collection_model_auth_options.go
 
-import type { App } from "./app.ts";
 import { toBoolValue, toNumberValue, toStringValue } from "../internal/compat/cast.ts";
-import { parseIndex, findSingleColumnUniqueIndex } from "../tools/dbutils/index.ts";
+import { findSingleColumnUniqueIndex, parseIndex } from "../tools/dbutils/index.ts";
 import { toUniqueStringSlice } from "../tools/list/list.ts";
 import { pseudorandomStringWithAlphabet } from "../tools/security/random.ts";
-import { JSONRaw, ParseDateTime, DateTime } from "../tools/types/index.ts";
+import { DateTime, JSONRaw, ParseDateTime } from "../tools/types/index.ts";
+import type { App } from "./app.ts";
 import {
   AuthAlertConfig,
+  type CollectionAuthOptions,
+  createDefaultAuthOptions,
   EmailTemplate,
   MFAConfig,
+  normalizeOAuth2ProviderConfig,
   OAuth2Config,
   OTPConfig,
   PasswordAuthConfig,
   TokenConfigValue,
-  createDefaultAuthOptions,
-  normalizeOAuth2ProviderConfig,
-  type CollectionAuthOptions,
 } from "./collection_model_auth_options.ts";
 import { DefaultIdAlphabet } from "./db.ts";
 import {
+  type Field,
   FieldNameEmail,
   FieldNameEmailVisibility,
   FieldNameId,
   FieldNamePassword,
   FieldNameTokenKey,
   FieldNameVerified,
-  type Field,
 } from "./field.ts";
 import { BoolField } from "./field_bool.ts";
 import { EmailField } from "./field_email.ts";
 import { PasswordField } from "./field_password.ts";
-import { TextField, defaultLowercaseRecordIdPattern } from "./field_text.ts";
+import { defaultLowercaseRecordIdPattern, TextField } from "./field_text.ts";
 import { FieldsList, NewFieldsList } from "./fields_list.ts";
 
 export const CollectionNameSuperusers = "_superusers";
@@ -511,8 +511,7 @@ export class Collection {
 
     for (let i = 2; i < 1000; i += 1) {
       const exists = app.db().query("select id from _collections where id = ? limit 1").get(newId) as
-        | { id?: string }
-        | undefined;
+        { id?: string } | undefined;
       if (!exists?.id) {
         break;
       }

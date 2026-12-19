@@ -10,7 +10,7 @@ import { Command } from "../../tools/cli/command.ts";
 import { snakecase } from "../../tools/inflector/inflector.ts";
 import { YesNoPrompt } from "../../tools/osutils/cmd.ts";
 import { automigrateOnCollectionChange } from "./automigrate.ts";
-import { TemplateLangJS, jsBlankTemplate, jsSnapshotTemplate, unsupportedTemplateLangError } from "./templates.ts";
+import { jsBlankTemplate, jsSnapshotTemplate, TemplateLangJS, unsupportedTemplateLangError } from "./templates.ts";
 export { TemplateLangGo, TemplateLangJS } from "./templates.ts";
 
 // Config defines the config options of the migratecmd plugin.

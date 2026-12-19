@@ -2,24 +2,28 @@
 // Adapted from heisdezz/pocketbun (1ffbc7b); MIT license in LICENSE.md.
 
 import { describe, expect, it } from "bun:test";
-import { Collection, newCollection, newBaseCollection, newAuthCollection, newViewCollection } from "../../index.ts";
 import {
-  TextField,
-  NumberField,
   AutodateField,
-  Record,
   bindCore,
   BoolField,
-  URLField,
-  EmailField,
-  EditorField,
-  PasswordField,
+  Collection,
   DateField,
-  JSONField,
-  RelationField,
-  SelectField,
+  EditorField,
+  EmailField,
   FileField,
   GeoPointField,
+  JSONField,
+  newAuthCollection,
+  newBaseCollection,
+  newCollection,
+  newViewCollection,
+  NumberField,
+  PasswordField,
+  Record,
+  RelationField,
+  SelectField,
+  TextField,
+  URLField,
 } from "../../index.ts";
 import { Collection as CollectionModel } from "../core/collection_model.ts";
 import { newTestApp } from "./app.ts";

@@ -2,7 +2,7 @@
 // from Go-style exported names to PocketBase JSVM-style lower-camel names.
 
 import { existsSync, readFileSync } from "node:fs";
-import { lstat, readFile, readdir, writeFile } from "node:fs/promises";
+import { lstat, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as ts from "typescript";

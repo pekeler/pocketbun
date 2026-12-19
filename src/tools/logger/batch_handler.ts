@@ -1,9 +1,9 @@
 // Ported from pocketbase/tools/logger/batch_handler.go
 
-import type { Log } from "./log.ts";
 import * as slog from "../../internal/compat/slog.ts";
 import { ValidationError, ValidationErrors } from "../../internal/compat/validation.ts";
 import { JSONMap } from "../types/json_map.ts";
+import type { Log } from "./log.ts";
 
 // BlockKey is a context key usually used to indicate that the
 // batched logs write should block until writes are completed.

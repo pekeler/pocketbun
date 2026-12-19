@@ -4,7 +4,7 @@ import type { SQLQueryBindings } from "bun:sqlite";
 import { describe, expect, it } from "bun:test";
 import { DbxDatabase } from "../dbx/database.ts";
 import { NullFallbackDisabled, NullFallbackEnforced, type ResolverResult } from "./field_resolver.ts";
-import { tokenFunctions, type Token } from "./token_functions.ts";
+import { type Token, tokenFunctions } from "./token_functions.ts";
 
 const numberToken = (value: number): Token => ({ type: "number", value: String(value) });
 const stringToken = (value: string): Token => ({ type: "string", value });
@@ -100,8 +100,7 @@ describe("token functions", () => {
     const db = new DbxDatabase(":memory:");
     try {
       const row = db.query(`select ${result.identifier} as value`).get(...(result.params as SQLQueryBindings[])) as
-        | { value: number }
-        | undefined;
+        { value: number } | undefined;
       const distance = row?.value ?? 0;
       const formatted = distance.toFixed(2);
       expect(formatted).toBe("17.89");
@@ -241,8 +240,7 @@ describe("token functions", () => {
     const db = new DbxDatabase(":memory:");
     try {
       const row = db.query(`select ${result.identifier} as value`).get(...(result.params as SQLQueryBindings[])) as
-        | { value: string }
-        | undefined;
+        { value: string } | undefined;
       expect(row?.value).toBe("2027-06");
     } finally {
       db.close();

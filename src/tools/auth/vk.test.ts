@@ -1,8 +1,8 @@
 // PocketBun-only: provider-specific VK OAuth2 user mapping parity tests.
 
 import { describe, expect, it } from "bun:test";
-import type { OAuth2Token } from "./auth.ts";
 import { ParseDateTime } from "../types/index.ts";
+import type { OAuth2Token } from "./auth.ts";
 import { VK } from "./vk.ts";
 
 class VKMock extends VK {

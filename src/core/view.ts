@@ -1,14 +1,14 @@
 // Ported from pocketbase/core/view.go (view helpers and query-to-fields parsing).
 
-import type { App } from "./app.ts";
-import type { CollectionRow } from "./collection_model.ts";
-import type { Field, MultiValuer } from "./field.ts";
 import { JSONEach } from "../tools/dbutils/json.ts";
 import { columnify } from "../tools/inflector/inflector.ts";
 import { pseudorandomString } from "../tools/security/random.ts";
 import { Tokenizer } from "../tools/tokenizer/tokenizer.ts";
-import { Collection, NewViewCollection, collectionFromRow, parseCollectionFields } from "./collection_model.ts";
+import type { App } from "./app.ts";
+import type { CollectionRow } from "./collection_model.ts";
+import { Collection, collectionFromRow, NewViewCollection, parseCollectionFields } from "./collection_model.ts";
 import { normalizeViewQueryId } from "./collection_query.ts";
+import type { Field, MultiValuer } from "./field.ts";
 import { FieldNameId } from "./field.ts";
 import { BoolField } from "./field_bool.ts";
 import { JSONField } from "./field_json.ts";
@@ -62,7 +62,7 @@ export async function SaveView(app: App, dangerousViewName: string, dangerousSel
       return deleteErr;
     }
 
-    let query = normalizeViewSelectQuery(dangerousSelectQuery);
+    const query = normalizeViewSelectQuery(dangerousSelectQuery);
     if (!query) {
       return new Error("missing view query");
     }
@@ -97,7 +97,7 @@ export function SaveViewSync(app: App, dangerousViewName: string, dangerousSelec
       return deleteErr;
     }
 
-    let query = normalizeViewSelectQuery(dangerousSelectQuery);
+    const query = normalizeViewSelectQuery(dangerousSelectQuery);
     if (!query) {
       return new Error("missing view query");
     }

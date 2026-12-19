@@ -3,9 +3,9 @@
 import { describe, expect, it } from "bun:test";
 import { BoolField } from "./field_bool.ts";
 import { EmailField, FieldTypeEmail } from "./field_email.ts";
-import { NumberField, FieldTypeNumber } from "./field_number.ts";
-import { TextField, FieldTypeText } from "./field_text.ts";
-import { URLField, FieldTypeURL } from "./field_url.ts";
+import { FieldTypeNumber, NumberField } from "./field_number.ts";
+import { FieldTypeText, TextField } from "./field_text.ts";
+import { FieldTypeURL, URLField } from "./field_url.ts";
 import { FieldsList, NewFieldsList } from "./fields_list.ts";
 
 function setField<T extends { Id: string; Name: string }>(field: T, id?: string, name?: string): T {

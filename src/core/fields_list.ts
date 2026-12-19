@@ -1,7 +1,7 @@
 // Ported from pocketbase/core/fields_list.go
 
 import { DateTime, parseDateTime } from "../tools/types/datetime.ts";
-import { Fields, type Field } from "./field.ts";
+import { type Field, Fields } from "./field.ts";
 
 // NewFieldsList creates a new FieldsList instance with the provided fields.
 export function NewFieldsList(...fields: Field[]): FieldsList {

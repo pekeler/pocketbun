@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BaseApp } from "../core/base.ts";
-import { TerminateEvent, type MailerEvent } from "../core/events.ts";
+import { type MailerEvent, TerminateEvent } from "../core/events.ts";
 import { removeDirWithRetry } from "./fs.ts";
 import { TestMailer } from "./mailer.ts";
 

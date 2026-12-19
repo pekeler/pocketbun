@@ -1,21 +1,21 @@
 // Ported from pocketbase/core/field_autodate.go
 
+import { newError, ValidationErrors } from "../internal/compat/validation.ts";
+import { DateTime, NowDateTime, ParseDateTime } from "../tools/types/index.ts";
 import type { App } from "./app.ts";
 import type { Collection } from "./collection_model.ts";
-import { ValidationErrors, newError } from "../internal/compat/validation.ts";
-import { DateTime, NowDateTime, ParseDateTime } from "../tools/types/index.ts";
 import {
+  defaultFieldIdValidationRule,
+  defaultFieldNameValidationRule,
+  type Field,
   Fields,
   InterceptorActionCreate,
   InterceptorActionUpdate,
-  type Field,
+  noopSetter,
   type RecordInterceptor,
   type RecordLike,
   type SetterFinder,
   type SetterFunc,
-  noopSetter,
-  defaultFieldIdValidationRule,
-  defaultFieldNameValidationRule,
 } from "./field.ts";
 import { internalCustomFieldKeyPrefix } from "./record_model.ts";
 import { Equal } from "./validators/equal.ts";

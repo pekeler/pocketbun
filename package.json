@@ -35,12 +35,11 @@
     "test:cluster-runtime": "bun run scripts/repro/bun_issues/cluster_runtime_probe.ts",
     "agent-script": "bun run scripts/agent_script.ts",
     "start": "bun run index.ts",
-    "typecheck": "bun x tsc -p tsconfig.typecheck.json --noEmit",
-    "lint": "oxlint --type-aware src tests scripts",
-    "format": "oxfmt --check src tests scripts",
-    "format:fix": "oxfmt --write src tests scripts",
-    "build": "bun build index.ts src/cli.ts --outdir dist --target bun --format esm --packages external && bun run build:types",
-    "build:types": "bun x tsc -p tsconfig.types.json && bun run scripts/build_declarations.ts",
+    "typecheck": "bun check --no-script -p tsconfig.typecheck.json --noEmit",
+    "lint": "bun lint --no-script --type-aware src scripts",
+    "format": "bun fmt --no-script --check src scripts",
+    "format:fix": "bun fmt --no-script src scripts",
+    "build": "rm -rf dist && bun build index.ts src/cli.ts --outdir dist --target bun --format esm --packages external --dts --tsconfig-override tsconfig.types.json",
     "build:analyze": "bun build index.ts src/cli.ts --outdir=.tmp/build-analysis --target=bun --format=esm --packages external --metafile=.tmp/build-analysis/meta.json --metafile-md=.tmp/build-analysis/meta.md",
     "profile:cpu": "bash scripts/profile_cpu_md.sh",
     "profile:heap": "bash scripts/profile_heap_md.sh",
@@ -77,18 +76,16 @@
     }
   },
   "engines": {
-    "bun": ">=1.4.0"
+    "bun": ">=1.5.0"
   },
   "publishConfig": {
     "access": "public"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.2",
-    "@types/bun": "^1.4.0",
-    "oxfmt": "^0.27.0",
-    "oxlint": "^1.43.0",
-    "oxlint-tsgolint": "^0.11.5",
-    "pocketbase": "^0.26.8"
+    "@types/bun": "^1.5.0",
+    "pocketbase": "^0.26.8",
+    "typescript": "^5.9.3"
   },
   "peerDependencies": {
     "go-text-template": "*",
@@ -96,6 +93,9 @@
   },
   "peerDependenciesMeta": {
     "go-text-template": {
+      "optional": true
+    },
+    "typescript": {
       "optional": true
     }
   }

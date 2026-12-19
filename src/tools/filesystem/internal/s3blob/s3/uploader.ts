@@ -1,8 +1,8 @@
 // Ported from pocketbase/tools/filesystem/internal/s3blob/s3/uploader.go
 // Deviation: Payload is fully buffered in memory to simplify async upload handling.
 
-import type { Body, HttpRequest, S3 } from "./s3.ts";
 import { parseResponseErrorXml, ResponseError } from "./error.ts";
+import type { Body, HttpRequest, S3 } from "./s3.ts";
 import { metadataPrefix, newRequest } from "./s3.ts";
 import { parseXmlRoot, xmlChild, xmlText } from "./xml.ts";
 

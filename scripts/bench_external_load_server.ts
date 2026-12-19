@@ -3,7 +3,7 @@
 
 import { appendFile } from "node:fs/promises";
 import { bench } from "./bench_upstream_pocketbun/bench.ts";
-import { BenchRequest, benchmarkWorkerSlotHeader, type ExternalBenchRequest } from "./bench_upstream_pocketbun/request.ts";
+import { benchmarkWorkerSlotHeader, BenchRequest, type ExternalBenchRequest } from "./bench_upstream_pocketbun/request.ts";
 
 const port = Number.parseInt(process.env.POCKETBUN_BENCH_LOAD_PORT ?? "19100", 10);
 const token = process.env.POCKETBUN_BENCH_EXTERNAL_LOAD_TOKEN ?? "";

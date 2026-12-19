@@ -1,8 +1,8 @@
 // Ported from pocketbase/tools/auth/base_provider.go (minimal provider state for validation tests).
 
-import type { AuthCodeOption } from "./oauth2.ts";
 import { DateTime } from "../types/index.ts";
 import { AuthUser, type OAuth2Token, type Provider } from "./auth.ts";
+import type { AuthCodeOption } from "./oauth2.ts";
 import { oauth2ProviderLogo, oauth2ProviderOrder } from "./provider_metadata.ts";
 
 // BaseProvider defines common fields and methods used by OAuth2 client providers.

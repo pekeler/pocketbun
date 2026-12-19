@@ -55,8 +55,8 @@
 //     "/" is key names are escaped in the same way.
 //     On Windows, the characters "<>:"|?*" are also escaped.
 
-import type { Dirent, Stats } from "node:fs";
 import { createHash } from "node:crypto";
+import type { Dirent, Stats } from "node:fs";
 import {
   close as closeFd,
   closeSync,
@@ -552,7 +552,6 @@ class FileRangeReader implements DriverReader {
     const chunks: Uint8Array[] = [];
     let total = 0;
     let chunk: Uint8Array | null;
-    // eslint-disable-next-line no-cond-assign
     while ((chunk = await this.readAsync())) {
       chunks.push(chunk);
       total += chunk.length;

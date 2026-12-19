@@ -257,7 +257,7 @@ For closer Go `text/template` parity, install optional `go-text-template`.
 
 PocketBun exposes the same `$filepath` method names as PocketBase, but it does not fully match Go `path/filepath` edge cases.
 
-- `glob(...)` and `match(...)` are backed by Bun's glob engine. Common PocketBase patterns work, and PocketBun also supports Bun-specific patterns such as `**` even though they are outside Go's documented `filepath.Match` syntax.
+- `glob(...)` and `match(...)` are backed by Bun's glob engine. Common PocketBase patterns work, and PocketBun also supports Bun-specific patterns such as `**`, extglobs (`!(...)`, `*(...)`), and brace ranges (`{1..3}`) even though they are outside Go's documented `filepath.Match` syntax.
 - `walk(...)` and `walkDir(...)` behave like real filesystem traversals and keep lexical depth-first ordering, but the surrounding path helpers follow Bun/Node path semantics in some edge cases.
 - `base(...)`, `split(...)`, `splitList(...)`, `join(...)`, and `rel(...)` have edge-case differences because they follow Bun/Node path helper behavior.
 - In particular, `splitList(...)` is not Go-compatible; it splits on the path separator instead of the OS path-list separator.

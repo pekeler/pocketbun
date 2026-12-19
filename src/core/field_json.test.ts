@@ -11,7 +11,7 @@ import {
   testDefaultFieldNameValidation,
   testFieldBaseMethods,
 } from "./field.test.ts";
-import { JSONField, FieldTypeJSON, DefaultJSONFieldMaxSize } from "./field_json.ts";
+import { DefaultJSONFieldMaxSize, FieldTypeJSON, JSONField } from "./field_json.ts";
 import { NewRecord } from "./record_model.ts";
 
 describe("json field", () => {

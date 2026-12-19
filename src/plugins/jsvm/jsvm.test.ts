@@ -8,7 +8,7 @@ import { buildServeHandler } from "../../apis/serve.ts";
 import { CollectionNameSuperusers } from "../../core/collection_model.ts";
 import { MigrationsList } from "../../core/migrations_list.ts";
 import { AppMigrations, MigrationsRunner } from "../../core/migrations_runner.ts";
-import { TestApp, newTestApp } from "../../tests/app.ts";
+import { newTestApp, TestApp } from "../../tests/app.ts";
 import { Register, RegisterAsync } from "./jsvm.ts";
 
 describe("jsvm loader", () => {

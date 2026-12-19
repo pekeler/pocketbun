@@ -1,6 +1,6 @@
 // Ported from pocketbase/cmd/superuser.go (includes CLI commands plus library helpers).
 
-import { bootstrapIfNeededAsync, type App } from "../core/app.ts";
+import { type App, bootstrapIfNeededAsync } from "../core/app.ts";
 import { CollectionNameSuperusers } from "../core/collection_model.ts";
 import { NewOTP, type OTP } from "../core/otp_model.ts";
 import { NewRecord, type Record } from "../core/record_model.ts";

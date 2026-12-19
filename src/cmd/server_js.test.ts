@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Command } from "../tools/cli/command.ts";
-import { NewHooksCommand, NewServerJSCommand, isHooksBuildCommand, isServerJSSourceUpgradeCommand } from "./server_js.ts";
+import { isHooksBuildCommand, isServerJSSourceUpgradeCommand, NewHooksCommand, NewServerJSCommand } from "./server_js.ts";
 
 describe("server-side JavaScript command", () => {
   it("detects source upgrade commands before hook loading", () => {

@@ -3,33 +3,33 @@
 import type { SQLQueryBindings } from "bun:sqlite";
 import type { App } from "../core/app.ts";
 import type { Collection } from "../core/collection_model.ts";
+import { CollectionTypeAuth } from "../core/collection_model.ts";
 import type { Model } from "../core/db_model.ts";
 import type { RequestInfo } from "../core/event_request.ts";
-import type { RecordProxy } from "../core/record_proxy.ts";
-import type { RealtimeDeletePrepare } from "../internal/cluster/protocol.ts";
-import type { RouterGroup } from "../tools/router/group.ts";
-import type { Client } from "../tools/subscriptions/client.ts";
-import type { MessageWriter } from "../tools/subscriptions/message.ts";
-import { CollectionTypeAuth } from "../core/collection_model.ts";
 import { RequestEvent, RequestInfoContextRealtime } from "../core/event_request.ts";
 import { RealtimeConnectRequestEvent, RealtimeMessageEvent, RealtimeSubscribeRequestEvent } from "../core/events.ts";
 import { LogsTableName } from "../core/log_model.ts";
 import { RecordFieldResolver } from "../core/record_field_resolver.ts";
 import { Record as RecordModel } from "../core/record_model.ts";
+import type { RecordProxy } from "../core/record_proxy.ts";
 import {
   clusterEnabled,
+  type ClusterRealtimeEvent,
   hasRemoteClusterRealtimeClients,
   registerClusterRealtimeEventHandler,
   registerClusterRealtimePrepareHandler,
   registerClusterRealtimeSubscribeHandler,
-  type ClusterRealtimeEvent,
 } from "../internal/cluster/context.ts";
-import { ValidationErrors, newError, required } from "../internal/compat/validation.ts";
+import type { RealtimeDeletePrepare } from "../internal/cluster/protocol.ts";
+import { newError, required, ValidationErrors } from "../internal/compat/validation.ts";
 import { Pick } from "../tools/picker/pick.ts";
+import type { RouterGroup } from "../tools/router/group.ts";
 import { FireAndForget } from "../tools/routine/routine.ts";
 import { buildFilterExpr } from "../tools/search/filter.ts";
 import { DefaultFilterExprLimit, FilterQueryParam } from "../tools/search/types.ts";
+import type { Client } from "../tools/subscriptions/client.ts";
 import { DefaultClient } from "../tools/subscriptions/client.ts";
+import type { MessageWriter } from "../tools/subscriptions/message.ts";
 import { Message } from "../tools/subscriptions/message.ts";
 import { badRequest, forbidden, noContent, notFound } from "./api_errors.ts";
 import { SkipSuccessActivityLog } from "./middlewares.ts";
@@ -1537,10 +1537,7 @@ async function waitForRealtimeMessages(event: RealtimeConnectRequestEvent, write
 }
 
 type RealtimeMessageWait =
-  | { type: "abort" }
-  | { type: "idle" }
-  | { type: "max" }
-  | { type: "message"; result: IteratorResult<Message> };
+  { type: "abort" } | { type: "idle" } | { type: "max" } | { type: "message"; result: IteratorResult<Message> };
 
 // Unlike Promise.race(), this removes the losing abort listener and timers after every message.
 // Keeping races against the connection-lifetime promises would retain one Promise reaction per message.
@@ -1570,7 +1567,7 @@ function waitForRealtimeMessage(
       clearTimeout(idleTimer);
       clearTimeout(maxTimer);
       signal.removeEventListener("abort", onAbort);
-      reject(error);
+      reject(error instanceof Error ? error : new Error(String(error)));
     };
     const onAbort = () => finish({ type: "abort" });
     const idleTimer = setTimeout(() => finish({ type: "idle" }), idleTimeout);

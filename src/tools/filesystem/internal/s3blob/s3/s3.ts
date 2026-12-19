@@ -13,7 +13,7 @@
 // a GET+PUT copy rather than a native server-side object copy, so switching to
 // Bun's S3 API would still require non-trivial compatibility glue.
 
-import { createHmac, createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { copyObject, type CopyObjectResponse } from "./copy_object.ts";
 import { deleteObject } from "./delete_object.ts";
 import { parseResponseErrorXml, ResponseError } from "./error.ts";
@@ -315,7 +315,7 @@ function canonicalAndSignedHeaders(headers: Headers): { canonicalHeaders: string
 
     const normalizedValue = value
       .split(",")
-      .map((part) => part.trim().replace(/  /g, " "))
+      .map((part) => part.trim().replace(/ {2}/g, " "))
       .join(",");
 
     canonical[normalizedKey] = normalizedValue;

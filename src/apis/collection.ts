@@ -1,21 +1,21 @@
 // Ported from pocketbase/apis/collection.go
 
 import type { App } from "../core/app.ts";
-import type { RequestEvent } from "../core/event_request.ts";
-import type { RouterGroup } from "../tools/router/group.ts";
 import {
+  applyCollectionData,
   Collection,
+  collectionFromRow,
   NewAuthCollection,
   NewBaseCollection,
   NewViewCollection,
-  applyCollectionData,
-  collectionFromRow,
   parseCollectionFields,
 } from "../core/collection_model.ts";
 import { DefaultIdAlphabet } from "../core/db.ts";
+import type { RequestEvent } from "../core/event_request.ts";
 import { CollectionRequestEvent, CollectionsListRequestEvent } from "../core/events.ts";
 import { ValidationError, ValidationErrors } from "../internal/compat/validation.ts";
 import { Providers } from "../tools/auth/index.ts";
+import type { RouterGroup } from "../tools/router/group.ts";
 import { Provider } from "../tools/search/provider.ts";
 import { SimpleFieldResolver } from "../tools/search/simple_field_resolver.ts";
 import { randomStringWithAlphabet } from "../tools/security/random.ts";

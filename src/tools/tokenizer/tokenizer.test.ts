@@ -1,7 +1,7 @@
 // Ported from pocketbase/tools/tokenizer/tokenizer_test.go
 
 import { describe, expect, it } from "bun:test";
-import { DefaultSeparators, Tokenizer, newFromBytes, newFromString, newTokenizer } from "./tokenizer.ts";
+import { DefaultSeparators, newFromBytes, newFromString, newTokenizer, Tokenizer } from "./tokenizer.ts";
 
 describe("tokenizer", () => {
   it("factories", () => {

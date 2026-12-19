@@ -1,9 +1,9 @@
 // Ported from pocketbase/core/record_model_superusers.go (adapted as a helper for BaseApp).
 
-import type { App } from "./app.ts";
-import type { CollectionEvent, MailerRecordEvent, RecordEvent } from "./events.ts";
 import { NewBadRequestError } from "../tools/router/api_error.ts";
+import type { App } from "./app.ts";
 import { CollectionNameSuperusers } from "./collection_model.ts";
+import type { CollectionEvent, MailerRecordEvent, RecordEvent } from "./events.ts";
 import { ModelEventTypeCreate } from "./events.ts";
 
 // DefaultInstallerEmail is the default superuser email address

@@ -1,16 +1,16 @@
 // Ported from pocketbase/core/field_geo_point.go
 
+import { ErrRequired, newError, ValidationErrors } from "../internal/compat/validation.ts";
+import { GeoPoint } from "../tools/types/index.ts";
 import type { App } from "./app.ts";
 import type { Collection } from "./collection_model.ts";
-import { ValidationErrors, ErrRequired, newError } from "../internal/compat/validation.ts";
-import { GeoPoint } from "../tools/types/index.ts";
 import {
-  Fields,
-  type Field,
-  type RecordLike,
   defaultFieldHelpValidationRule,
   defaultFieldIdValidationRule,
   defaultFieldNameValidationRule,
+  type Field,
+  Fields,
+  type RecordLike,
 } from "./field.ts";
 import { ErrUnsupportedValueType } from "./validators/validators.ts";
 

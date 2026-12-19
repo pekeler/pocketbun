@@ -1,10 +1,10 @@
 // Ported from pocketbase/core/settings_model.go (partial: settings structure + validation helpers).
 
-import type { App } from "./app.ts";
-import { ValidationErrors, newError, required } from "../internal/compat/validation.ts";
+import { newError, required, ValidationErrors } from "../internal/compat/validation.ts";
 import { NewSchedule } from "../tools/cron/schedule.ts";
 import { decrypt } from "../tools/security/encrypt.ts";
 import { JSONRaw } from "../tools/types/json_raw.ts";
+import type { App } from "./app.ts";
 import { maxSafeJSONInt } from "./field.ts";
 import { IPOrSubnet } from "./validators/string.ts";
 

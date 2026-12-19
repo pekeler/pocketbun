@@ -1,8 +1,7 @@
 // Ported from pocketbase/tools/filesystem/internal/s3blob/s3/get_object_test.go
 
 import { describe, expect, it } from "bun:test";
-import { S3 } from "./s3.ts";
-import { BytesBody } from "./s3.ts";
+import { BytesBody, S3 } from "./s3.ts";
 import { NewClient } from "./tests/client.ts";
 import { ExpectHeaders } from "./tests/headers.ts";
 

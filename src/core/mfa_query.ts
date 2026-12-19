@@ -1,12 +1,12 @@
 // Ported from pocketbase/core/mfa_query.go
 
-import type { App } from "./app.ts";
-import type { Collection } from "./collection_model.ts";
-import type { Record as RecordModel } from "./record_model.ts";
 import { NewExp } from "../tools/dbx/expr.ts";
 import { ParseDateTime } from "../tools/types/index.ts";
+import type { App } from "./app.ts";
+import type { Collection } from "./collection_model.ts";
 import { CollectionTypeAuth } from "./collection_model.ts";
 import { CollectionNameMFAs, MFA } from "./mfa_model.ts";
+import type { Record as RecordModel } from "./record_model.ts";
 
 export function FindAllMFAsByRecord(app: App, authRecord: RecordModel): MFA[] {
   const result: MFA[] = [new MFA()];

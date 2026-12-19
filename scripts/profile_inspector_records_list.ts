@@ -9,12 +9,12 @@ import { retryServerStart } from "../src/tests/helpers.ts";
 import {
   finalizeBaseOptions,
   initBaseOptions,
+  type InspectorScenarioOptions,
   parseBaseArg,
   parsePositiveInt,
   requireValue,
   resolveAuthToken,
   runExternalLoad,
-  type InspectorScenarioOptions,
 } from "./profile_inspector_common.ts";
 import { newScenarioApp, prepareScenario } from "./profile_scenarios.ts";
 

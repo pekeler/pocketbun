@@ -129,15 +129,9 @@ export type CoordinatorDeliveryResultMessage = {
 };
 
 export type WorkerToPrimaryMessage =
-  | WorkerReadyMessage
-  | WorkerStoppedMessage
-  | CoordinatorRequestMessage
-  | CoordinatorDeliveryResultMessage;
+  WorkerReadyMessage | WorkerStoppedMessage | CoordinatorRequestMessage | CoordinatorDeliveryResultMessage;
 export type PrimaryToWorkerMessage =
-  | ControlShutdownMessage
-  | ControlRecycleMessage
-  | CoordinatorResponseMessage
-  | CoordinatorDeliveryMessage;
+  ControlShutdownMessage | ControlRecycleMessage | CoordinatorResponseMessage | CoordinatorDeliveryMessage;
 export type ClusterMessage = WorkerToPrimaryMessage | PrimaryToWorkerMessage;
 
 export function parseClusterMessage(value: unknown): ClusterMessage | null {

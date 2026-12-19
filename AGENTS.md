@@ -157,10 +157,10 @@ Add tests whenever:
 ## Commands
 - `bun run upstream:sync` — sync `.upstream/pocketbase` to the tag in `pocketbase_tag.txt`
 - `bun test` — run test suite
-- `bun run typecheck` — run TypeScript typecheck (no emit)
-- `bun run lint` — run oxlint (type-aware)
-- `bun run format` — check formatting with oxfmt
-- `bun run format:fix` — apply formatting fixes with oxfmt
+- `bun run typecheck` — run Bun typecheck (`bun check`, no emit)
+- `bun run lint` — run Bun linter (`bun lint --type-aware`)
+- `bun run format` — check formatting with `bun fmt`
+- `bun run format:fix` — apply formatting fixes with `bun fmt`
 - For Codex approval persistence, keep command prefixes/strings stable across runs.
 - If params/env need to change repeatedly, prefer editing a dedicated wrapper script (for example under `scripts/`) and rerun the same wrapper command instead of issuing new inline env-var command variants each time.
 

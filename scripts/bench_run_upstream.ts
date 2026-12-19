@@ -4,9 +4,9 @@
 // 1) go build
 // 2) run the created executable with `serve`
 
-import type { AddressInfo } from "node:net";
 import { Database } from "bun:sqlite";
-import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import type { AddressInfo } from "node:net";
 import { createConnection, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";

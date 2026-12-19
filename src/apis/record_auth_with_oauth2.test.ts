@@ -1,14 +1,14 @@
 // Ported from pocketbase/apis/record_auth_with_oauth2_test.go
 
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import type { Record as RecordModel } from "../core/record_model.ts";
-import type { TestApp } from "../tests/app.ts";
 import { OAuth2ProviderConfig } from "../core/collection_model_auth_options.ts";
 import { RequestInfoContextOAuth2 } from "../core/event_request.ts";
 import { NewExternalAuth } from "../core/external_auth_model.ts";
-import { runApiScenario, type ApiScenario } from "../tests/api.ts";
+import type { Record as RecordModel } from "../core/record_model.ts";
+import { type ApiScenario, runApiScenario } from "../tests/api.ts";
+import type { TestApp } from "../tests/app.ts";
 import { startBunServerWithRetry } from "../tests/helpers.ts";
-import { AuthUser, Providers, type OAuth2Token } from "../tools/auth/auth.ts";
+import { AuthUser, type OAuth2Token, Providers } from "../tools/auth/auth.ts";
 import { BaseProvider } from "../tools/auth/base_provider.ts";
 import { NameApple } from "../tools/auth/index.ts";
 import { findSingleColumnUniqueIndex } from "../tools/dbutils/index.ts";

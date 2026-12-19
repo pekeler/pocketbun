@@ -1,11 +1,11 @@
 // Ported from pocketbase/apis/middlewares.go
 
 import type { App } from "../core/app.ts";
-import type { RequestEvent } from "../core/event_request.ts";
-import type { BoundHandler } from "../tools/hook/hook.ts";
 import { CollectionNameSuperusers } from "../core/collection_model.ts";
+import type { RequestEvent } from "../core/event_request.ts";
 import { TokenTypeAuth } from "../core/record_tokens.ts";
 import { isIPInList } from "../internal/compat/ip.ts";
+import type { BoundHandler } from "../tools/hook/hook.ts";
 import { ApiError, apiErrorResponse } from "../tools/router/api_error.ts";
 import { badRequest, forbidden, unauthorized } from "./api_errors.ts";
 

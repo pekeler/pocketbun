@@ -10,7 +10,7 @@ import {
   testDefaultFieldNameValidation,
   testFieldBaseMethods,
 } from "./field.test.ts";
-import { EditorField, FieldTypeEditor, DefaultEditorFieldMaxSize } from "./field_editor.ts";
+import { DefaultEditorFieldMaxSize, EditorField, FieldTypeEditor } from "./field_editor.ts";
 import { NewRecord } from "./record_model.ts";
 
 describe("editor field", () => {

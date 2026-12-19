@@ -1,11 +1,11 @@
 // Ported from pocketbase/core/record_query_expand_test.go.
 
 import { describe, expect, it, spyOn } from "bun:test";
-import type { DbxDatabase } from "../tools/dbx/database.ts";
-import type { ExpandFetchFunc } from "./record_query_expand.ts";
 import { newTestApp } from "../tests/app.ts";
+import type { DbxDatabase } from "../tools/dbx/database.ts";
 import { toUniqueStringSlice } from "../tools/list/list.ts";
 import { FieldNameExpand, Record as RecordModel } from "./record_model.ts";
+import type { ExpandFetchFunc } from "./record_query_expand.ts";
 
 function countExpandProps(encoded: string) {
   const expandKey = `"${FieldNameExpand}":`;

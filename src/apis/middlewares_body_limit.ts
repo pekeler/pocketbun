@@ -2,8 +2,8 @@
 
 import type { App } from "../core/app.ts";
 import type { RequestEvent } from "../core/event_request.ts";
-import type { BoundHandler } from "../tools/hook/hook.ts";
 import { type MaxBodySizeCalculator } from "../core/field.ts";
+import type { BoundHandler } from "../tools/hook/hook.ts";
 import { DefaultRateLimitMiddlewarePriority } from "./middlewares.ts";
 
 export const DefaultMaxBodySize = 32 << 20;

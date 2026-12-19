@@ -1,16 +1,16 @@
 // Ported from pocketbase/core/field_url.go
 
+import { toStringValue } from "../internal/compat/cast.ts";
+import { ErrRequired, newError, ValidationErrors } from "../internal/compat/validation.ts";
 import type { App } from "./app.ts";
 import type { Collection } from "./collection_model.ts";
-import { toStringValue } from "../internal/compat/cast.ts";
-import { ValidationErrors, ErrRequired, newError } from "../internal/compat/validation.ts";
 import {
-  Fields,
-  type Field,
-  type RecordLike,
   defaultFieldHelpValidationRule,
   defaultFieldIdValidationRule,
   defaultFieldNameValidationRule,
+  type Field,
+  Fields,
+  type RecordLike,
 } from "./field.ts";
 import { ErrUnsupportedValueType } from "./validators/validators.ts";
 

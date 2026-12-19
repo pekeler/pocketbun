@@ -13,7 +13,7 @@ import { RelationField } from "../core/field_relation.ts";
 import { TextField } from "../core/field_text.ts";
 import { NewRecord, Record as RecordModel } from "../core/record_model.ts";
 import { BaseRecordProxy } from "../core/record_proxy.ts";
-import { runApiScenario, type ApiScenario } from "../tests/api.ts";
+import { type ApiScenario, runApiScenario } from "../tests/api.ts";
 import { newTestApp } from "../tests/app.ts";
 import { DefaultClient } from "../tools/subscriptions/client.ts";
 import {
@@ -757,8 +757,7 @@ describe("realtime custom auth model events", () => {
 
   const findCustomUserByEmail = (app: Awaited<ReturnType<typeof newTestApp>>["app"], email: string): CustomUser => {
     const row = app.db().query("select id, email from {{users}} where [[email]] = ?").get(email) as
-      | Record<string, unknown>
-      | undefined;
+      Record<string, unknown> | undefined;
     if (!row) {
       throw new Error("record not found");
     }

@@ -1,12 +1,11 @@
 // Ported from pocketbase/core/collection_validate.go
 
-import type { App } from "./app.ts";
-import type { RequestInfo } from "./event_request.ts";
-import { ValidationErrors, ErrRequired, newError } from "../internal/compat/validation.ts";
-import { parseIndex, findSingleColumnUniqueIndex } from "../tools/dbutils/index.ts";
+import { ErrRequired, newError, ValidationErrors } from "../internal/compat/validation.ts";
+import { findSingleColumnUniqueIndex, parseIndex } from "../tools/dbutils/index.ts";
 import { existInSlice } from "../tools/list/list.ts";
 import { buildFilterExpr } from "../tools/search/filter.ts";
 import { DefaultFilterExprLimit } from "../tools/search/types.ts";
+import type { App } from "./app.ts";
 import {
   Collection,
   CollectionTypeAuth,
@@ -16,6 +15,7 @@ import {
   parseCollectionFields,
 } from "./collection_model.ts";
 import { DefaultIdRegex } from "./db.ts";
+import type { RequestInfo } from "./event_request.ts";
 import {
   ErrMustBeSystem,
   ErrMustBeSystemAndHidden,

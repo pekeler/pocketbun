@@ -1,9 +1,9 @@
 // Ported from pocketbase/core/collection_import.go
 
-import type { App } from "./app.ts";
-import { ValidationErrors, newError } from "../internal/compat/validation.ts";
+import { newError, ValidationErrors } from "../internal/compat/validation.ts";
 import { ParseDateTime } from "../tools/types/index.ts";
-import { Collection, collectionFromRow, normalizeCollectionFields, type CollectionRow } from "./collection_model.ts";
+import type { App } from "./app.ts";
+import { Collection, collectionFromRow, type CollectionRow, normalizeCollectionFields } from "./collection_model.ts";
 import { validateCollection, validateCollectionSync } from "./collection_validate.ts";
 
 // ImportCollectionsByMarshaledJSON is the same as importCollections

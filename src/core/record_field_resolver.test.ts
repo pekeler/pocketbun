@@ -1,13 +1,13 @@
 // Ported from pocketbase/core/record_field_resolver_test.go.
 
 import { describe, expect, it, spyOn } from "bun:test";
-import type { RequestInfo } from "./event_request.ts";
 import { newTestApp } from "../tests/app.ts";
 import { existInSliceWithRegex } from "../tools/list/list.ts";
 import { buildFilterExpr } from "../tools/search/filter.ts";
 import { DefaultFilterExprLimit } from "../tools/search/types.ts";
 import { JSONRaw } from "../tools/types/index.ts";
-import { RecordFieldResolver, extractNestedVal } from "./record_field_resolver.ts";
+import type { RequestInfo } from "./event_request.ts";
+import { extractNestedVal, RecordFieldResolver } from "./record_field_resolver.ts";
 
 function appendWhere(baseSql: string, clause: string): string {
   if (!clause) {

@@ -146,8 +146,12 @@ async function runServerMode(port: number, maxUploadMiB: number): Promise<void> 
     process.exit(0);
   };
 
-  process.once("SIGINT", shutdown);
-  process.once("SIGTERM", shutdown);
+  process.once("SIGINT", () => {
+    void shutdown();
+  });
+  process.once("SIGTERM", () => {
+    void shutdown();
+  });
   process.stdin.resume();
 }
 

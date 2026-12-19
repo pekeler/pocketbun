@@ -1,14 +1,14 @@
 // Ported from pocketbase/forms/record_upsert.go
 
 import type { App } from "../core/app.ts";
-import type { Record as RecordModel } from "../core/record_model.ts";
 import { PasswordField, PasswordFieldValue } from "../core/field_password.ts";
+import type { Record as RecordModel } from "../core/record_model.ts";
 import { FieldNameExpand } from "../core/record_model.ts";
 import { NormalizeUniqueIndexError } from "../core/validators/db.ts";
 import { Equal } from "../core/validators/equal.ts";
 import { ErrUnsupportedValueType } from "../core/validators/validators.ts";
 import { toStringValue } from "../internal/compat/cast.ts";
-import { ValidationErrors, required, newError } from "../internal/compat/validation.ts";
+import { newError, required, ValidationErrors } from "../internal/compat/validation.ts";
 import { randomString } from "../tools/security/random.ts";
 
 const accessLevelDefault = 0;

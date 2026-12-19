@@ -1,10 +1,10 @@
 // Ported from pocketbase/core/field_test.go
 
 import { expect } from "bun:test";
-import type { Field } from "./field.ts";
 import { ValidationErrors } from "../internal/compat/validation.ts";
 import { newTestApp } from "../tests/app.ts";
 import { NewBaseCollection } from "./collection_model.ts";
+import type { Field } from "./field.ts";
 import { Fields } from "./field.ts";
 
 export function testFieldBaseMethods(fieldType: string): void {

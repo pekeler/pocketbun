@@ -1,7 +1,7 @@
 // Ported from pocketbase/tools/router/event_test.go
 
 import { describe, expect, it } from "bun:test";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Modifiers } from "../picker/modifiers.ts";

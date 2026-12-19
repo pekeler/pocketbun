@@ -8,13 +8,13 @@ import { mkdirSync } from "node:fs";
 import { mkdir, open } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { posix } from "node:path";
-import type { Writer } from "./blob/writer.ts";
 import { contextSignal } from "../../internal/compat/context.ts";
 import { Event, Hook } from "../hook/hook.ts";
 import { Bucket, NewBucket } from "./blob/bucket.ts";
-import { ErrNotFound, NotFoundError, type Attributes as BlobAttributes, type WriterOptions } from "./blob/driver.ts";
+import { type Attributes as BlobAttributes, ErrNotFound, NotFoundError, type WriterOptions } from "./blob/driver.ts";
 import { ErrEOF, isNotFoundError } from "./blob/errors.ts";
-import { BytesReader, File, PathReader, detectMimeTypeFromBytes, normalizeName } from "./file.ts";
+import type { Writer } from "./blob/writer.ts";
+import { BytesReader, detectMimeTypeFromBytes, File, normalizeName, PathReader } from "./file.ts";
 import { New as NewFileBlob, NewAsync as NewFileBlobAsync, TryResolveLocalPath } from "./internal/fileblob/fileblob.ts";
 
 export { ErrNotFound, NotFoundError };

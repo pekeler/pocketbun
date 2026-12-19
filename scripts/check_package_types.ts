@@ -81,7 +81,7 @@ await writeFile(
 );
 
 const proc = Bun.spawn({
-  cmd: ["bun", "x", "tsc", "-p", join(fixtureRoot, "tsconfig.json")],
+  cmd: ["bun", "check", "--no-script", "-p", join(fixtureRoot, "tsconfig.json")],
   cwd: root,
   stdout: "inherit",
   stderr: "inherit",

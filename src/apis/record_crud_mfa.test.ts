@@ -2,7 +2,7 @@
 
 import { describe, it } from "bun:test";
 import { CollectionNameMFAs } from "../core/mfa_model.ts";
-import { runApiScenario, type ApiScenario } from "../tests/api.ts";
+import { type ApiScenario, runApiScenario } from "../tests/api.ts";
 import { StubMFARecords } from "../tests/dynamic_stubs.ts";
 
 const superuserToken =

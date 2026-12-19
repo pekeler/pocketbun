@@ -2,8 +2,8 @@
 
 import type { App } from "../core/app.ts";
 import type { RequestEvent } from "../core/event_request.ts";
-import type { RouterGroup } from "../tools/router/group.ts";
 import { clusterEnabled, registerClusterOAuth2DeliveryHandler } from "../internal/cluster/context.ts";
+import type { RouterGroup } from "../tools/router/group.ts";
 import { RequireSameCollectionContextAuth, RequireSuperuserAuth, SkipSuccessActivityLog } from "./middlewares.ts";
 import { collectionPathRateLimit } from "./middlewares_rate_limit.ts";
 import { recordConfirmEmailChange } from "./record_auth_email_change_confirm.ts";
@@ -19,8 +19,8 @@ import { recordRequestVerification } from "./record_auth_verification_request.ts
 import { recordAuthWithOAuth2 } from "./record_auth_with_oauth2.ts";
 import {
   deliverClusterOAuth2RedirectLocally,
-  oauth2SubscriptionRedirect,
   oauth2RedirectConfirm,
+  oauth2SubscriptionRedirect,
 } from "./record_auth_with_oauth2_redirect.ts";
 import { recordAuthWithOTP } from "./record_auth_with_otp.ts";
 import { recordAuthWithPassword } from "./record_auth_with_password.ts";

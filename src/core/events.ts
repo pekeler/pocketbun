@@ -4,6 +4,7 @@ import type {
   DeleteEvent as FilesystemDeleteSourceEvent,
   NewWriterEvent as FilesystemNewWriterSourceEvent,
 } from "../tools/filesystem/filesystem.ts";
+import { Event } from "../tools/hook/event.ts";
 import type { Mailer, Message } from "../tools/mailer/mailer.ts";
 import type { ApiError } from "../tools/router/api_error.ts";
 import type { Router } from "../tools/router/router.ts";
@@ -11,15 +12,13 @@ import type { SearchResult } from "../tools/search/types.ts";
 import type { Client as RealtimeClient } from "../tools/subscriptions/client.ts";
 import type { Message as RealtimeMessage } from "../tools/subscriptions/message.ts";
 import type { App } from "./app.ts";
+import { Collection } from "./collection_model.ts";
 import type { Model as DbModel } from "./db_model.ts";
-import type { RequestEvent } from "./event_request.ts";
-import type { RequestInfo } from "./event_request.ts";
+import type { RequestEvent, RequestInfo } from "./event_request.ts";
 import type { FileField } from "./field_file.ts";
 import type { Record as RecordModel } from "./record_model.ts";
 import type { RecordProxy } from "./record_proxy.ts";
 import type { Settings } from "./settings_model.ts";
-import { Event } from "../tools/hook/event.ts";
-import { Collection } from "./collection_model.ts";
 
 export type HookTagger = {
   HookTags(): string[];

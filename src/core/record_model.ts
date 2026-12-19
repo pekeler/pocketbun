@@ -1,12 +1,12 @@
 // Ported from pocketbase/core/record_model.go
 
-import type { DriverValuer, Field, GetterFinder, RecordInterceptor, SetterFinder } from "./field.ts";
-import type { FileField } from "./field_file.ts";
 import { toBoolValue, toNumberValue, toStringValue } from "../internal/compat/cast.ts";
 import { toUniqueStringSlice } from "../tools/list/list.ts";
 import { Store } from "../tools/store/store.ts";
 import { GeoPoint, ParseDateTime } from "../tools/types/index.ts";
 import { Collection, CollectionNameSuperusers } from "./collection_model.ts";
+import type { DriverValuer, Field, GetterFinder, RecordInterceptor, SetterFinder } from "./field.ts";
+import type { FileField } from "./field_file.ts";
 import { attachRecordAuthMethods } from "./record_model_auth.ts";
 
 export type RecordData = { [key: string]: unknown };

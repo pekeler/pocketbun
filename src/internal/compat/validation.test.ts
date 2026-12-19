@@ -5,7 +5,7 @@
 // ozzo-validation primitives used across forms and model validators.
 
 import { describe, expect, it } from "bun:test";
-import { ErrRequired, ValidationError, ValidationErrors, isEmptyValue, newError, required } from "./validation.ts";
+import { ErrRequired, isEmptyValue, newError, required, ValidationError, ValidationErrors } from "./validation.ts";
 
 describe("validation helpers", () => {
   describe("ValidationError", () => {

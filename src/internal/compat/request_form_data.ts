@@ -185,7 +185,6 @@ export async function parseMultipartFormData(
   }
 
   const parserRequest = options.preserveBody ? (cloneRequestIfPossible(request) ?? request) : request;
-  // eslint-disable-next-line @typescript-eslint/no-deprecated -- fallback path for non-Request test doubles.
   return (await parserRequest.formData()) as ParsedFormData;
 }
 

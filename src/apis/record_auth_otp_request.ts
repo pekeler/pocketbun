@@ -1,12 +1,12 @@
 // Ported from pocketbase/apis/record_auth_otp_request.go
 
 import type { App } from "../core/app.ts";
-import type { RequestEvent } from "../core/event_request.ts";
-import type { Record as RecordModel } from "../core/record_model.ts";
 import { GenerateDefaultRandomId } from "../core/db.ts";
+import type { RequestEvent } from "../core/event_request.ts";
 import { RecordCreateOTPRequestEvent } from "../core/events.ts";
 import { NewOTP, type OTP } from "../core/otp_model.ts";
-import { ValidationErrors, newError, required } from "../internal/compat/validation.ts";
+import type { Record as RecordModel } from "../core/record_model.ts";
+import { newError, required, ValidationErrors } from "../internal/compat/validation.ts";
 import { SendRecordOTP } from "../mails/record.ts";
 import { FireAndForget } from "../tools/routine/routine.ts";
 import { randomStringWithAlphabet } from "../tools/security/random.ts";

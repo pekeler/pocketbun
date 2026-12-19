@@ -1,7 +1,7 @@
 // Ported from pocketbase/core/collection_model_auth_options.go
 
 import { toNumberValue, toStringValue } from "../internal/compat/cast.ts";
-import { ValidationErrors, ErrRequired, newError, required } from "../internal/compat/validation.ts";
+import { ErrRequired, newError, required, ValidationErrors } from "../internal/compat/validation.ts";
 import { newProviderByName } from "../tools/auth/index.ts";
 import { toUniqueStringSlice } from "../tools/list/list.ts";
 import { randomString } from "../tools/security/random.ts";

@@ -150,7 +150,18 @@ By default it scans ./pb_hooks and ./pb_migrations. Pass explicit files or direc
     .stringSliceVar(state, "extensions", "extensions", state.extensions, "comma-separated file extensions to scan");
 
   command.runE = async (_cmd, args) => {
-    const { runJSVMCaseCodemod } = await import("../plugins/jsvm/case_codemod.ts");
+    let runJSVMCaseCodemod: typeof import("../plugins/jsvm/case_codemod.ts").runJSVMCaseCodemod;
+    try {
+      ({ runJSVMCaseCodemod } = await import("../plugins/jsvm/case_codemod.ts"));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (message.includes("typescript")) {
+        return new Error(
+          'pocketbun server-js upgrade-source requires the optional "typescript" package (install with: bun add -d typescript)',
+        );
+      }
+      return err instanceof Error ? err : new Error(message);
+    }
     const summary = await runJSVMCaseCodemod(args, {
       check: state.check,
       dryRun: state.dryRun,

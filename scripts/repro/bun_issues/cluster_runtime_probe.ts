@@ -298,7 +298,7 @@ async function runWorker(): Promise<void> {
     },
   });
 
-  process.on("message", async (message: unknown) => {
+  process.on("message", (message: unknown) => {
     if (!isRecord(message)) {
       return;
     }
@@ -308,21 +308,26 @@ async function runWorker(): Promise<void> {
     }
     if (message.kind === "stop" && typeof message.force === "boolean" && !stopping) {
       stopping = true;
-      const start = performance.now();
-      await server.stop(message.force);
-      process.send?.({
-        kind: "worker.stopped",
-        elapsedMs: performance.now() - start,
-        force: message.force,
-      });
-      process.disconnect?.();
+      const force = message.force;
+      void (async () => {
+        const start = performance.now();
+        await server.stop(force);
+        process.send?.({
+          kind: "worker.stopped",
+          elapsedMs: performance.now() - start,
+          force,
+        });
+        process.disconnect?.();
+      })();
     }
   });
-  process.on("disconnect", async () => {
-    if (!stopping) {
-      await server.stop(true);
-    }
-    process.exit(0);
+  process.on("disconnect", () => {
+    void (async () => {
+      if (!stopping) {
+        await server.stop(true);
+      }
+      process.exit(0);
+    })();
   });
 
   process.send?.({
@@ -458,9 +463,11 @@ async function runProxy(rawBackends: string): Promise<void> {
       });
     },
   });
-  process.on("disconnect", async () => {
-    await server.stop(true);
-    process.exit(0);
+  process.on("disconnect", () => {
+    void (async () => {
+      await server.stop(true);
+      process.exit(0);
+    })();
   });
   process.send?.({ kind: "proxy.ready", port: server.port });
 }

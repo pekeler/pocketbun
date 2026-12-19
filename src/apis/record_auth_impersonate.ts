@@ -2,7 +2,7 @@
 
 import type { App } from "../core/app.ts";
 import type { RequestEvent } from "../core/event_request.ts";
-import { ValidationErrors, newError } from "../internal/compat/validation.ts";
+import { newError, ValidationErrors } from "../internal/compat/validation.ts";
 import { badRequest, forbidden, internalServerError, unauthorized } from "./api_errors.ts";
 import { authCollectionNotFound, findAuthCollection, readJsonBody } from "./record_auth_utils.ts";
 import { RecordAuthResponseWithToken } from "./record_helpers.ts";

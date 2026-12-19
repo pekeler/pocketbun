@@ -3,20 +3,20 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import {
   existsSync,
   lstatSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  statSync,
-  writeFileSync,
   mkdirSync,
-  rmSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
   renameSync,
+  rmSync,
+  statSync,
   truncateSync,
+  writeFileSync,
 } from "node:fs";
 import {
   mkdir as mkdirAsync,
-  readFile as readFileAsync,
   readdir as readdirAsync,
+  readFile as readFileAsync,
   rename as renameAsync,
   rm as rmAsync,
   stat as statAsync,
@@ -24,10 +24,7 @@ import {
   writeFile as writeFileAsync,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, extname, isAbsolute, join, relative, sep, normalize } from "node:path";
-import type { App } from "../../core/app.ts";
-import type { ServeEvent } from "../../core/events.ts";
-import type { Field } from "../../core/field.ts";
+import { basename, dirname, extname, isAbsolute, join, normalize, relative, sep } from "node:path";
 import { Static } from "../../apis/base.ts";
 import {
   RequireAuth,
@@ -36,10 +33,10 @@ import {
   RequireSuperuserOrOwnerAuth,
   SkipSuccessActivityLog,
 } from "../../apis/middlewares.ts";
-import { BodyLimit } from "../../apis/middlewares_body_limit.ts";
-import { DefaultMaxBodySize } from "../../apis/middlewares_body_limit.ts";
+import { BodyLimit, DefaultMaxBodySize } from "../../apis/middlewares_body_limit.ts";
 import { Gzip } from "../../apis/middlewares_gzip.ts";
-import { RecordAuthResponse, EnrichRecord, EnrichRecords } from "../../apis/record_helpers.ts";
+import { EnrichRecord, EnrichRecords, RecordAuthResponse } from "../../apis/record_helpers.ts";
+import type { App } from "../../core/app.ts";
 import {
   Collection,
   NewAuthCollection,
@@ -47,16 +44,18 @@ import {
   NewCollection,
   NewViewCollection,
 } from "../../core/collection_model.ts";
-import { RequestInfoContextDefault, type RequestInfo as RequestInfoShape } from "../../core/event_request.ts";
+import { type RequestInfo as RequestInfoShape, RequestInfoContextDefault } from "../../core/event_request.ts";
+import type { ServeEvent } from "../../core/events.ts";
+import type { Field } from "../../core/field.ts";
 import { FileField } from "../../core/field_file.ts";
 import { installFieldJSVMAliases } from "../../core/field_jsvm_aliases.ts";
 import { FieldsList, NewFieldsList } from "../../core/fields_list.ts";
 import {
-  fieldConstructors,
   assignStructValues,
   Collection as PublicCollection,
-  Record as PublicRecord,
   type FieldConstructors,
+  fieldConstructors,
+  Record as PublicRecord,
 } from "../../core/model_constructors.ts";
 import { Record as RecordModel } from "../../core/record_model.ts";
 import { AppleClientSecretCreate } from "../../forms/apple_client_secret_create.ts";
@@ -64,7 +63,7 @@ import { RecordUpsert } from "../../forms/record_upsert.ts";
 import { TestEmailSend } from "../../forms/test_email_send.ts";
 import { TestS3Filesystem } from "../../forms/test_s3_filesystem.ts";
 import { globMatch, scanGlobSync } from "../../internal/compat/bun_glob.ts";
-import { TimeoutContext, contextError, contextSignal } from "../../internal/compat/context.ts";
+import { contextError, contextSignal, TimeoutContext } from "../../internal/compat/context.ts";
 import { ValidationError } from "../../internal/compat/validation.ts";
 import {
   SendRecordAuthAlert,
@@ -75,21 +74,21 @@ import {
 } from "../../mails/record.ts";
 import { Command as CliCommand } from "../../tools/cli/command.ts";
 import {
+  And,
+  Between,
+  Exists,
   HashExp,
+  In,
+  Like,
   NewExp,
   Not,
-  And,
-  Or,
-  In,
-  NotIn,
-  Like,
-  OrLike,
-  NotLike,
-  OrNotLike,
-  Exists,
-  NotExists,
-  Between,
   NotBetween,
+  NotExists,
+  NotIn,
+  NotLike,
+  Or,
+  OrLike,
+  OrNotLike,
 } from "../../tools/dbx/expr.ts";
 import { NewFileFromBytes, NewFileFromMultipart, NewFileFromPath, NewFileFromPathAsync } from "../../tools/filesystem/file.ts";
 import { NewLocal, NewS3 } from "../../tools/filesystem/filesystem.ts";
@@ -102,18 +101,18 @@ import {
   NewTooManyRequestsError,
   NewUnauthorizedError,
 } from "../../tools/router/api_error.ts";
-import { MD5, SHA256, SHA512, HS256, HS512, Equal } from "../../tools/security/crypto.ts";
+import { Equal, HS256, HS512, MD5, SHA256, SHA512 } from "../../tools/security/crypto.ts";
 import { decrypt, encrypt } from "../../tools/security/encrypt.ts";
-import { parseJWT, parseUnverifiedJWT, newJWT } from "../../tools/security/jwt.ts";
+import { newJWT, parseJWT, parseUnverifiedJWT } from "../../tools/security/jwt.ts";
 import {
-  randomStringByRegex,
-  randomStringWithAlphabet,
   pseudorandomString,
   pseudorandomStringWithAlphabet,
   randomString,
+  randomStringByRegex,
+  randomStringWithAlphabet,
 } from "../../tools/security/random.ts";
 import { Message as SubscriptionMessageModel } from "../../tools/subscriptions/message.ts";
-import { JSONRaw, JSONArray, JSONMap, DateTime, NowDateTime } from "../../tools/types/index.ts";
+import { DateTime, JSONArray, JSONMap, JSONRaw, NowDateTime } from "../../tools/types/index.ts";
 import { FormData as HooksFormData } from "./form_data.ts";
 import { convertGoToJSName } from "./mapper.ts";
 
@@ -567,9 +566,8 @@ class RouteRequestCompat {
   }
 
   bytes(): Promise<Uint8Array> {
-    const bytes = (this.request as Request & { bytes?: () => Promise<Uint8Array> }).bytes;
-    if (typeof bytes === "function") {
-      return bytes.call(this.request);
+    if (typeof this.request.bytes === "function") {
+      return this.request.bytes();
     }
     return this.request.arrayBuffer().then((buffer) => new Uint8Array(buffer));
   }
@@ -1183,7 +1181,7 @@ class Context {
   #key: unknown;
   #value: unknown;
 
-  constructor(parent: Context | null = null, key: unknown = undefined, value: unknown = undefined) {
+  constructor(parent: Context | null = null, key?: unknown, value?: unknown) {
     this.#parent = parent;
     this.#key = key;
     this.#value = value;

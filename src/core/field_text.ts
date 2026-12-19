@@ -1,24 +1,24 @@
 // Ported from pocketbase/core/field_text.go
 // Note: validation aggregation and some DB helper checks are simplified.
 
+import { toStringValue } from "../internal/compat/cast.ts";
+import { ErrRequired, newError, required, ValidationErrors } from "../internal/compat/validation.ts";
+import { randomStringByRegex } from "../tools/security/random.ts";
 import type { App } from "./app.ts";
 import type { Collection } from "./collection_model.ts";
-import { toStringValue } from "../internal/compat/cast.ts";
-import { ErrRequired, ValidationErrors, newError, required } from "../internal/compat/validation.ts";
-import { randomStringByRegex } from "../tools/security/random.ts";
 import {
-  Fields,
-  InterceptorActionCreate,
-  InterceptorActionValidate,
-  type Field,
-  type RecordLike,
-  type SetterFinder,
-  type SetterFunc,
-  type RecordInterceptor,
   defaultFieldHelpValidationRule,
   defaultFieldIdValidationRule,
   defaultFieldNameValidationRule,
+  type Field,
+  Fields,
+  InterceptorActionCreate,
+  InterceptorActionValidate,
   maxSafeJSONInt,
+  type RecordInterceptor,
+  type RecordLike,
+  type SetterFinder,
+  type SetterFunc,
 } from "./field.ts";
 import { isRegex } from "./validators/string.ts";
 import { ErrUnsupportedValueType } from "./validators/validators.ts";

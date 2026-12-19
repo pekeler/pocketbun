@@ -2,8 +2,8 @@
 // PocketBase v0.37.0 responses without inlining large SVG blobs in source.
 
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+import { DistDirFS } from "../../ui/embed.ts";
 
 type ProviderMetadata = {
   order: number;
@@ -43,10 +43,7 @@ const providerMetadataByClassName: Record<string, ProviderMetadata> = {
   OIDC: { order: 99, logoName: "oidc" },
 };
 
-const providerAssetsDir = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../../vendor/pocketbase-admin-ui/dist/images/oauth2",
-);
+const providerAssetsDir = join(DistDirFS.root, "images/oauth2");
 const logoCache = new Map<string, string>();
 
 export function oauth2ProviderOrder(provider: unknown): number {

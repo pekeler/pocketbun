@@ -1,9 +1,9 @@
 // Ported from pocketbase/tools/archive/create.go
 
-import { createReadStream, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createReadStream, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { lstat, mkdir, open, readdir, rm, stat } from "node:fs/promises";
 import { dirname, join, posix, relative } from "node:path";
-import { createDeflateRaw, deflateRawSync } from "node:zlib";
+import { crc32 as zlibCrc32, createDeflateRaw, deflateRawSync } from "node:zlib";
 
 const textEncoder = new TextEncoder();
 const uint16Max = 0xffff;
@@ -301,13 +301,13 @@ async function buildZipAsync(
     await write(nameBytes);
     await write(extra);
 
-    let crc = 0xffffffff;
+    let crc = 0;
     let uncompressedSize = 0;
     let compressedSize = 0;
     const input = createReadStream(source);
     input.on("data", (chunk: Buffer) => {
       const bytes = new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength);
-      crc = updateCrc32(crc, bytes);
+      crc = zlibCrc32(bytes, crc);
       uncompressedSize += bytes.length;
     });
     const compressor = createDeflateRaw({ level: sourceInfo.size === 0 ? 0 : 1 });
@@ -317,7 +317,6 @@ async function buildZipAsync(
       compressedSize += bytes.length;
       await write(bytes);
     }
-    crc = (crc ^ 0xffffffff) >>> 0;
     const entryUsesZip64 = useZip64 || compressedSize > uint32Max || uncompressedSize > uint32Max;
     await write(buildDataDescriptor(crc, compressedSize, uncompressedSize, entryUsesZip64));
 
@@ -579,26 +578,6 @@ function isDynamicallySkipped(name: string, paths: ReadonlySet<string>): boolean
 
 function crc32(data: Uint8Array): number {
   return Bun.hash.crc32(data);
-}
-
-const crc32Table = (() => {
-  const table = new Uint32Array(256);
-  for (let i = 0; i < table.length; i += 1) {
-    let value = i;
-    for (let bit = 0; bit < 8; bit += 1) {
-      value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
-    }
-    table[i] = value >>> 0;
-  }
-  return table;
-})();
-
-function updateCrc32(crc: number, data: Uint8Array): number {
-  let value = crc;
-  for (const byte of data) {
-    value = crc32Table[(value ^ byte) & 0xff]! ^ (value >>> 8);
-  }
-  return value >>> 0;
 }
 
 class ChunkWriter {

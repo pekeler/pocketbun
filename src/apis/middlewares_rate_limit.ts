@@ -3,15 +3,15 @@
 import type { App } from "../core/app.ts";
 import type { Collection } from "../core/collection_model.ts";
 import type { RequestEvent } from "../core/event_request.ts";
-import type { BoundHandler } from "../tools/hook/hook.ts";
 import {
+  type RateLimitRule,
   RateLimitRuleAudienceAll,
   RateLimitRuleAudienceAuth,
   RateLimitRuleAudienceGuest,
-  type RateLimitRule,
 } from "../core/settings_model.ts";
 import { clusterEnabled } from "../internal/cluster/context.ts";
 import { isIPInList } from "../internal/compat/ip.ts";
+import type { BoundHandler } from "../tools/hook/hook.ts";
 import { Store } from "../tools/store/store.ts";
 import { tooManyRequests } from "./api_errors.ts";
 import { DefaultRateLimitMiddlewareId, DefaultRateLimitMiddlewarePriority } from "./middlewares.ts";
@@ -163,8 +163,7 @@ export function checkRateLimit(
   }
 
   const store = event.app.store().getOrSet(rateLimitersStoreKey, () => initRateLimitersStore(event.app)) as
-    | Store<string, RateLimiter>
-    | undefined;
+    Store<string, RateLimiter> | undefined;
   if (!store) {
     event.app.Logger().Warn("Failed to retrieve app rate limiters store");
     return null;

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Bun `v1.5.0` or newer is now required**, bringing Bun 1.5's Rust compression/image/Web API rewrites (faster gzip, WebP/PNG/JPEG thumbnails, and lower idle CPU/memory) out of the box.
+- **Ahead-of-time compilation (`bun compile`) support & documentation:** PocketBun apps and CLI builds compile cleanly to native executables with Bun 1.5 AOT (measured ~3x faster cold start and ~40%–70% lower idle/peak RSS in local probes), and OAuth2 provider logos now resolve consistently across source, bundled `dist/`, and AOT executables.
+- **Faster streaming backups:** Streaming ZIP64 backups now use native `node:zlib` `crc32()` instead of a byte-by-byte JavaScript loop (~7x faster on 64 MiB streaming archive creation while keeping bounded memory and >4 GiB ZIP64 support).
+- **Fewer dependencies:** Replaced `oxfmt`, `oxlint`, `oxlint-tsgolint`, and `tsc`-based build/check scripts with Bun 1.5's built-in `bun fmt`, `bun lint --type-aware`, `bun check`, and `bun build --dts`, and made `typescript` an optional peer dependency (only needed for `pocketbun server-js upgrade-source`).
+
 ## 0.43.3-pocketbun.0 - 2026-12-19
 
 - Now compatible with PocketBase `v0.43.3` [release notes](https://ganigeorgiev.com/pocketbase/pocketbase/releases?filter=tag%3D%27v0.43.3%27) (upstream commit `4149fda`).

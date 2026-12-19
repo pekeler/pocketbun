@@ -1,7 +1,7 @@
 // Ported from pocketbase/cmd/serve.go
 
-import type { App } from "../core/app.ts";
 import { serveAsync, unsupportedAutomaticHTTPSError } from "../apis/serve.ts";
+import type { App } from "../core/app.ts";
 import { clusterEnabled, clusterWorkerAddress } from "../internal/cluster/context.ts";
 import { Command } from "../tools/cli/command.ts";
 

@@ -1,9 +1,9 @@
 // Ported from pocketbase/core/record_model_test.go
 
 import { describe, expect, it } from "bun:test";
-import type { GetterFunc, SetterFunc } from "./field.ts";
 import { newTestApp } from "../tests/app.ts";
 import { NewAuthCollection, NewBaseCollection } from "./collection_model.ts";
+import type { GetterFunc, SetterFunc } from "./field.ts";
 import { NumberField } from "./field_number.ts";
 import { PasswordFieldValue } from "./field_password.ts";
 import { RelationField } from "./field_relation.ts";

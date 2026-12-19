@@ -11,7 +11,7 @@ import {
   testDefaultFieldNameValidation,
   testFieldBaseMethods,
 } from "./field.test.ts";
-import { SelectField, FieldTypeSelect } from "./field_select.ts";
+import { FieldTypeSelect, SelectField } from "./field_select.ts";
 import { NewRecord } from "./record_model.ts";
 
 describe("select field", () => {

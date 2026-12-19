@@ -1,6 +1,6 @@
 // PocketBun-only: shared filesystem test helpers for creating fixture data.
 
-import { mkdir, writeFile, mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 

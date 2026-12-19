@@ -1,7 +1,7 @@
 // PocketBun-only: provider-specific Apple OAuth2 user mapping and id_token parity tests.
 
 import { describe, expect, it } from "bun:test";
-import { generateKeyPairSync, sign, type KeyObject } from "node:crypto";
+import { generateKeyPairSync, type KeyObject, sign } from "node:crypto";
 import { startBunServerWithRetry } from "../../tests/helpers.ts";
 import { ParseDateTime } from "../types/index.ts";
 import { Apple } from "./apple.ts";

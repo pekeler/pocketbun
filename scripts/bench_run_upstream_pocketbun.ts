@@ -1,15 +1,15 @@
 // PocketBun-only: runs a PocketBun-native port of the upstream pocketbase/benchmarks app.
 
-import type { AddressInfo } from "node:net";
 import { Database } from "bun:sqlite";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import type { AddressInfo } from "node:net";
 import { createConnection, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { bench, setBenchIterationLimit } from "./bench_upstream_pocketbun/bench.ts";
-import { BenchRequest, benchmarkWorkerSlotHeader } from "./bench_upstream_pocketbun/request.ts";
+import { benchmarkWorkerSlotHeader, BenchRequest } from "./bench_upstream_pocketbun/request.ts";
 import { benchmarkSchema } from "./bench_upstream_pocketbun/schema.ts";
 
 const benchmarkRunOverrideFile = process.env.POCKETBUN_BENCHMARK_RUN_FILE ?? "/tmp/pocketbun-bench-upstream-run.txt";

@@ -4,23 +4,23 @@ import { isIP } from "node:net";
 import { basename } from "node:path";
 import type { App } from "../core/app.ts";
 import type { Collection } from "../core/collection_model.ts";
-import type { RequestInfo } from "../core/event_request.ts";
-import type { Record as RecordModel } from "../core/record_model.ts";
-import type { OAuth2Token } from "../tools/auth/auth.ts";
 import { CollectionNameSuperusers } from "../core/collection_model.ts";
+import type { RequestInfo } from "../core/event_request.ts";
 import { RequestEvent, RequestEventKeyInfoContext, RequestInfoContextOAuth2 } from "../core/event_request.ts";
 import { RecordAuthWithOAuth2RequestEvent, RecordRequestEvent } from "../core/events.ts";
-import { NewExternalAuth, type ExternalAuth } from "../core/external_auth_model.ts";
+import { type ExternalAuth, NewExternalAuth } from "../core/external_auth_model.ts";
 import { FieldTypeFile } from "../core/field_file.ts";
 import { PasswordFieldValue } from "../core/field_password.ts";
 import { TextField } from "../core/field_text.ts";
 import { MFAMethodOAuth2 } from "../core/mfa_model.ts";
+import type { Record as RecordModel } from "../core/record_model.ts";
 import { FieldNameEmail, FieldNamePassword, NewRecord } from "../core/record_model.ts";
 import { RecordUpsert } from "../forms/record_upsert.ts";
 import { takeExpiringValue } from "../internal/cluster/expiring.ts";
 import { contextSignal } from "../internal/compat/context.ts";
 import { readRequestTextAndRebind } from "../internal/compat/request_body.ts";
-import { ValidationErrors, ErrRequired, newError, required } from "../internal/compat/validation.ts";
+import { ErrRequired, newError, required, ValidationErrors } from "../internal/compat/validation.ts";
+import type { OAuth2Token } from "../tools/auth/auth.ts";
 import { AuthUser } from "../tools/auth/auth.ts";
 import { SetAuthURLParam } from "../tools/auth/oauth2.ts";
 import { findSingleColumnUniqueIndex } from "../tools/dbutils/index.ts";
@@ -252,7 +252,7 @@ async function oauth2Submit(
     requestInfo.body = createPayload ?? {};
 
     const record = NewRecord(event.Collection);
-    let data = resolveRecordData(record, requestInfo, new Map());
+    const data = resolveRecordData(record, requestInfo, new Map());
     requestInfo.body = data;
 
     let skipPlainPasswordRecordValidators = false;

@@ -1,12 +1,12 @@
 // Ported from pocketbase/apis/record_auth_with_oauth2_redirect.go
 import type { App } from "../core/app.ts";
 import type { RequestEvent } from "../core/event_request.ts";
-import type { CoordinatorDeliveryOperation } from "../internal/cluster/protocol.ts";
-import type { Client } from "../tools/subscriptions/client.ts";
 import { clusterEnabled } from "../internal/cluster/context.ts";
 import { putExpiringValue } from "../internal/cluster/expiring.ts";
+import type { CoordinatorDeliveryOperation } from "../internal/cluster/protocol.ts";
 import { readRequestTextAndRebind } from "../internal/compat/request_body.ts";
 import { randomString } from "../tools/security/random.ts";
+import type { Client } from "../tools/subscriptions/client.ts";
 import { Message } from "../tools/subscriptions/message.ts";
 import {
   RenderOAuth2RedirectConfirm,

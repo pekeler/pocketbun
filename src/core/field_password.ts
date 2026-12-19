@@ -1,25 +1,25 @@
 // Ported from pocketbase/core/field_password.go
 // Note: uses Bun.password hashing/verification in place of Go bcrypt package.
 
+import { toStringValue } from "../internal/compat/cast.ts";
+import { newError, required, ValidationErrors } from "../internal/compat/validation.ts";
 import type { App } from "./app.ts";
 import type { Collection } from "./collection_model.ts";
-import { toStringValue } from "../internal/compat/cast.ts";
-import { ValidationErrors, newError, required } from "../internal/compat/validation.ts";
 import {
-  Fields,
-  InterceptorActionAfterCreate,
-  InterceptorActionAfterUpdate,
-  type Field,
-  type GetterFinder,
-  type GetterFunc,
-  type RecordLike,
-  type SetterFinder,
-  type SetterFunc,
-  type DriverValuer,
-  type RecordInterceptor,
   defaultFieldHelpValidationRule,
   defaultFieldIdValidationRule,
   defaultFieldNameValidationRule,
+  type DriverValuer,
+  type Field,
+  Fields,
+  type GetterFinder,
+  type GetterFunc,
+  InterceptorActionAfterCreate,
+  InterceptorActionAfterUpdate,
+  type RecordInterceptor,
+  type RecordLike,
+  type SetterFinder,
+  type SetterFunc,
 } from "./field.ts";
 import { isRegex } from "./validators/string.ts";
 import { ErrUnsupportedValueType } from "./validators/validators.ts";

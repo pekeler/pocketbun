@@ -2,7 +2,6 @@
 
 import { afterEach, describe, expect, it } from "bun:test";
 import {
-  MaxClusterWorkers,
   clusterEnabled,
   clusterReusePort,
   clusterRole,
@@ -12,6 +11,7 @@ import {
   clusterWorkerSlot,
   configureClusterWorker,
   hasRemoteClusterRealtimeClients,
+  MaxClusterWorkers,
   resetClusterContextForTest,
   runsClusterSingletons,
   updateClusterRealtimeWorkers,

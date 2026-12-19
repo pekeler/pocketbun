@@ -6,66 +6,65 @@
 // embedders rely on.
 
 import { describe, expect, expectTypeOf, it } from "bun:test";
-import type { PocketBase } from "./pocketbase.ts";
 import {
+  type App,
   BaseApp,
   BindApis,
+  bindApis,
   BindCore,
+  bindCore,
   BindDbx,
-  BindFilesystem,
+  bindDbx,
   BindFilepath,
+  bindFilepath,
+  BindFilesystem,
+  bindFilesystem,
   BindForms,
+  bindForms,
   BindHTTP,
+  bindHTTP,
   BindMails,
+  bindMails,
   BindOS,
+  bindOS,
   BindSecurity,
+  bindSecurity,
+  type JSVMConfig,
+  type MigrateCmdConfig,
   MustRegisterHooksPlugin,
   MustRegisterHooksPluginAsync,
   MustRegisterJSVM,
   MustRegisterJSVMAsync,
+  mustRegisterMigrateCmd,
   MustRegisterServerJS,
+  mustRegisterServerJS,
   MustRegisterServerJSAsync,
+  mustRegisterServerJSAsync,
   New,
+  newPocketBase,
+  newPocketBaseWithConfig,
   NewWithConfig,
+  type PocketBaseConfig,
   RegisterHooksPlugin,
   RegisterHooksPluginAsync,
   RegisterJSVM,
   RegisterJSVMAsync,
-  RegisterServerJS,
-  RegisterServerJSAsync,
-  Static,
-  TemplateLangJS,
-  Version,
-  bindApis,
-  bindCore,
-  bindDbx,
-  bindFilesystem,
-  bindFilepath,
-  bindForms,
-  bindHTTP,
-  bindMails,
-  bindOS,
-  bindSecurity,
-  mustRegisterMigrateCmd,
-  mustRegisterServerJS,
-  mustRegisterServerJSAsync,
-  newPocketBase,
-  newPocketBaseWithConfig,
   registerMigrateCmd,
+  RegisterServerJS,
   registerServerJS,
+  RegisterServerJSAsync,
   registerServerJSAsync,
   requireAuth,
   requireGuestOnly,
-  serveStatic,
-  staticWildcardParam,
-  templateLangJS,
-  version,
-  type App,
-  type JSVMConfig,
-  type MigrateCmdConfig,
-  type PocketBaseConfig,
   type ServeEvent,
   type ServerJSConfig,
+  serveStatic,
+  Static,
+  staticWildcardParam,
+  TemplateLangJS,
+  templateLangJS,
+  Version,
+  version,
 } from "../index.ts";
 import { StaticWildcardParam } from "./apis/base.ts";
 import { RequireAuth, RequireGuestOnly } from "./apis/middlewares.ts";
@@ -73,8 +72,8 @@ import {
   BindApis as InternalBindApis,
   BindCore as InternalBindCore,
   BindDbx as InternalBindDbx,
-  BindFilesystem as InternalBindFilesystem,
   BindFilepath as InternalBindFilepath,
+  BindFilesystem as InternalBindFilesystem,
   BindForms as InternalBindForms,
   BindHTTP as InternalBindHTTP,
   BindMails as InternalBindMails,
@@ -92,9 +91,9 @@ import {
   Register as InternalRegisterMigrateCmd,
   TemplateLangJS as InternalTemplateLangJS,
 } from "./plugins/migratecmd/migratecmd.ts";
+import type { PocketBase } from "./pocketbase.ts";
 
-// oxlint-disable typescript-eslint/no-deprecated
-// Compatibility alias regression coverage intentionally touches deprecated exports.
+/* eslint-disable @typescript-eslint/no-deprecated -- compatibility alias regression coverage */
 describe("public api types", () => {
   it("keeps the PocketBase constructor helpers typed", () => {
     expectTypeOf(newPocketBase).returns.toEqualTypeOf<PocketBase>();
@@ -143,13 +142,11 @@ describe("public api types", () => {
     expect(registerServerJSAsync).toBe(InternalRegisterServerJSAsync);
     expect(mustRegisterServerJSAsync).toBe(InternalMustRegisterServerJSAsync);
 
-    /* eslint-disable typescript-eslint/no-deprecated -- compatibility alias regression coverage */
     expect(RegisterServerJS).toBe(InternalRegisterServerJS);
     expect(MustRegisterServerJS).toBe(InternalMustRegisterServerJS);
     expect(RegisterServerJSAsync).toBe(InternalRegisterServerJSAsync);
     expect(MustRegisterServerJSAsync).toBe(InternalMustRegisterServerJSAsync);
 
-    /* eslint-disable typescript-eslint/no-deprecated -- compatibility alias regression coverage */
     expect(RegisterJSVM).toBe(RegisterServerJS);
     expect(MustRegisterJSVM).toBe(MustRegisterServerJS);
     expect(RegisterJSVMAsync).toBe(RegisterServerJSAsync);
@@ -163,7 +160,6 @@ describe("public api types", () => {
     expectTypeOf<JSVMConfig>().toEqualTypeOf<ServerJSConfig>();
     expectTypeOf<ServerJSConfig>().toHaveProperty("bundleHooks");
     expectTypeOf<ServerJSConfig>().toHaveProperty("bundledHooksDir");
-    /* eslint-enable typescript-eslint/no-deprecated */
   });
 
   it("re-exports the upstream-style JSVM bind helpers from the package entrypoint", () => {
@@ -178,7 +174,6 @@ describe("public api types", () => {
     expect(bindApis).toBe(InternalBindApis);
     expect(bindHTTP).toBe(InternalBindHTTP);
 
-    /* eslint-disable typescript-eslint/no-deprecated -- compatibility alias regression coverage */
     expect(BindCore).toBe(InternalBindCore);
     expect(BindDbx).toBe(InternalBindDbx);
     expect(BindMails).toBe(InternalBindMails);
@@ -189,7 +184,6 @@ describe("public api types", () => {
     expect(BindForms).toBe(InternalBindForms);
     expect(BindApis).toBe(InternalBindApis);
     expect(BindHTTP).toBe(InternalBindHTTP);
-    /* eslint-enable typescript-eslint/no-deprecated */
   });
 
   it("re-exports lower-camel package helpers with legacy aliases", () => {
