@@ -132,24 +132,33 @@ function isBunRuntimeBinary(execPath: string): boolean {
   return name === "bun" || name === "bun.exe" || name === "bun-debug" || name === "bun-profile";
 }
 
-function normalizeAotProgramFileArgs(args: string[], cwd: string): string[] {
-  const out = [...args];
-  for (let i = 1; i < out.length; i += 1) {
-    const arg = out[i]!;
+function normalizeBunRestartArgs(args: string[], startIndex: number, cwd: string | null, stripBunCwd: boolean): string[] {
+  const out = args.slice(0, startIndex);
+  for (let i = startIndex; i < args.length; i += 1) {
+    const arg = args[i]!;
     if (arg === "--") {
+      out.push(...args.slice(i));
       break;
     }
-    if (arg === "--aot-program-file" && i + 1 < out.length) {
-      out[i + 1] = resolve(cwd, out[i + 1]!);
+    if (stripBunCwd && arg === "--cwd") {
+      i += 1;
+      continue;
+    }
+    if (stripBunCwd && arg.startsWith("--cwd=")) {
+      continue;
+    }
+    if (cwd !== null && arg === "--aot-program-file" && i + 1 < args.length) {
+      out.push(arg, resolve(cwd, args[i + 1]!));
+      out.push(...args.slice(i + 2));
       break;
     }
-    if (arg.startsWith("--aot-program-file=")) {
+    if (cwd !== null && arg.startsWith("--aot-program-file=")) {
       const value = arg.slice("--aot-program-file=".length);
-      if (value) {
-        out[i] = `--aot-program-file=${resolve(cwd, value)}`;
-      }
+      out.push(value ? `--aot-program-file=${resolve(cwd, value)}` : arg);
+      out.push(...args.slice(i + 1));
       break;
     }
+    out.push(arg);
   }
   return out;
 }
@@ -166,7 +175,8 @@ export function resolveRestartArgv(execPath: string, options: ResolveRestartArgv
     if (argv.length === 0) {
       return [execPath];
     }
-    return [execPath, ...execArgv, ...argv.slice(1)];
+    // Bun already applied `--cwd` before running JS and syscall.execve spawns in `process.cwd()`.
+    return [execPath, ...normalizeBunRestartArgs(execArgv, 0, null, true), ...argv.slice(1)];
   }
 
   // Compiled standalone executables and `bun --aot-program-file` both expose a virtual
@@ -175,7 +185,7 @@ export function resolveRestartArgv(execPath: string, options: ResolveRestartArgv
   // the virtual bunfs path as a user argument.
   const nativeArgv = options.nativeArgv !== undefined ? options.nativeArgv : readNativeProcessArgv();
   if (nativeArgv && nativeArgv.length > 0) {
-    const resolved = normalizeAotProgramFileArgs(nativeArgv, cwd);
+    const resolved = normalizeBunRestartArgs(nativeArgv, 1, cwd, isBunRuntimeBinary(execPath));
     resolved[0] = execPath;
     return resolved;
   }

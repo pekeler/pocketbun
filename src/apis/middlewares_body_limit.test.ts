@@ -4,8 +4,14 @@ import { describe, expect, it } from "bun:test";
 import { RequestEvent } from "../core/event_request.ts";
 import { newTestApp } from "../tests/app.ts";
 import { Router } from "../tools/router/router.ts";
-import { applyBodyLimit, BodyLimit, DefaultMaxBodySize, markServerFramedRequest } from "./middlewares_body_limit.ts";
-import { buildServeHandler } from "./serve.ts";
+import {
+  applyBodyLimit,
+  BodyLimit,
+  DefaultBodyLimitMiddlewarePriority,
+  DefaultMaxBodySize,
+  markServerFramedRequest,
+} from "./middlewares_body_limit.ts";
+import { buildServeHandler, serve, serveAsync } from "./serve.ts";
 
 const scenarios = [
   { url: "/a", size: 21, expectedStatus: 200 },
@@ -187,5 +193,66 @@ it("enforces body limits on replaced programmatic requests, exact-limit streams,
     expect(chunkedCancelled).toBe(true);
   } finally {
     await cleanup();
+  }
+});
+
+describe("BodyLimit on real serve() and serveAsync() servers", () => {
+  for (const mode of ["serve", "serveAsync"] as const) {
+    it(`rejects synthetic server.fetch() and middleware-spoofed Content-Length on ${mode}`, async () => {
+      const { app, cleanup } = await newTestApp();
+      let server: ReturnType<typeof Bun.serve> | null = null;
+      try {
+        app.OnServe().BindFunc((e) => {
+          e.Router.Bind({
+            Id: "testSpoofContentLength",
+            Priority: DefaultBodyLimitMiddlewarePriority - 1,
+            Func: (event) => {
+              if (event.request.headers.get("x-spoof-content-length")) {
+                event.request.headers.set("content-length", "5");
+              }
+              return event.Next();
+            },
+          });
+          e.Router.post("/small", async (event) => event.String(200, await event.request.text())).Bind(BodyLimit(5));
+          return e.Next();
+        });
+
+        server =
+          mode === "serve"
+            ? serve(app, { httpAddr: "127.0.0.1:0", showStartBanner: false })
+            : await serveAsync(app, { httpAddr: "127.0.0.1:0", showStartBanner: false });
+
+        // 1. In-process synthetic server.fetch() has no wire framing and must verify actual body bytes.
+        const original = new Request(`http://127.0.0.1:${server.port}/small`, {
+          method: "POST",
+          headers: { "content-length": "5" },
+          body: "hello",
+        });
+        const replaced = new Request(original, { body: "hello, world" });
+        const syntheticRes = await server.fetch(replaced);
+        expect(syntheticRes.status).toBe(413);
+
+        // 2. Real 12-byte HTTP POST must still be rejected even if pre-middleware lowers Content-Length to 5.
+        const spoofedRes = await fetch(`http://127.0.0.1:${server.port}/small`, {
+          method: "POST",
+          headers: { "x-spoof-content-length": "1" },
+          body: "hello, world",
+        });
+        expect(spoofedRes.status).toBe(413);
+
+        // 3. Real 5-byte HTTP POST within the limit succeeds.
+        const validRes = await fetch(`http://127.0.0.1:${server.port}/small`, {
+          method: "POST",
+          body: "hello",
+        });
+        expect(validRes.status).toBe(200);
+        expect(await validRes.text()).toBe("hello");
+      } finally {
+        if (server) {
+          await server.stop(true);
+        }
+        await cleanup();
+      }
+    });
   }
 });

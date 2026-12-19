@@ -19,7 +19,7 @@ import { DistDirFS } from "../ui/embed.ts";
 import { NewRouter, Static, StaticWildcardParam } from "./base.ts";
 import { DefaultInstallerFunc, loadInstallerAsync } from "./installer.ts";
 import { RequestEventKeySkipSuccessActivityLog } from "./middlewares.ts";
-import { isServerFramedRequest, markServerFramedRequest } from "./middlewares_body_limit.ts";
+import { getServerFramedContentLength, markServerFramedRequest } from "./middlewares_body_limit.ts";
 import { CORS } from "./middlewares_cors.ts";
 import { Gzip } from "./middlewares_gzip.ts";
 
@@ -141,10 +141,10 @@ function buildServeHandlerWithEvent(
         handler: router.buildHandler(
           ({ request, requestUrl, params, remoteAddress, remoteAddressResolver, pattern }) => {
             if (parentSignal) {
-              const wasServerFramed = isServerFramedRequest(request);
+              const framedContentLength = getServerFramedContentLength(request);
               request = new Request(request, { signal: AbortSignal.any([request.signal, parentSignal]) });
-              if (wasServerFramed) {
-                markServerFramedRequest(request);
+              if (framedContentLength !== null) {
+                markServerFramedRequest(request, framedContentLength);
               }
             }
             return new RequestEvent({ app, request, requestUrl, params, remoteAddress, remoteAddressResolver, pattern });
@@ -163,10 +163,10 @@ function buildServeHandlerWithEvent(
     handler: router.buildHandler(
       ({ request, requestUrl, params, remoteAddress, remoteAddressResolver, pattern }) => {
         if (parentSignal) {
-          const wasServerFramed = isServerFramedRequest(request);
+          const framedContentLength = getServerFramedContentLength(request);
           request = new Request(request, { signal: AbortSignal.any([request.signal, parentSignal]) });
-          if (wasServerFramed) {
-            markServerFramedRequest(request);
+          if (framedContentLength !== null) {
+            markServerFramedRequest(request, framedContentLength);
           }
         }
         return new RequestEvent({ app, request, requestUrl, params, remoteAddress, remoteAddressResolver, pattern });
@@ -252,7 +252,9 @@ function startServerSync(app: App, config: ServeConfig): ReturnType<typeof Bun.s
     idleTimeout: defaultServerIdleTimeoutSeconds,
     maxRequestBodySize: config.maxRequestBodySize ?? defaultMaxRequestBodySizeBytes,
     fetch(req, server) {
-      markServerFramedRequest(req);
+      if (req.headers.has("content-length") && server.requestIP(req) !== null) {
+        markServerFramedRequest(req);
+      }
       return handler(req, server);
     },
   });
@@ -277,7 +279,9 @@ async function startServerAsync(app: App, config: ServeConfig): Promise<ReturnTy
     idleTimeout: defaultServerIdleTimeoutSeconds,
     maxRequestBodySize: config.maxRequestBodySize ?? defaultMaxRequestBodySizeBytes,
     fetch(req, server) {
-      markServerFramedRequest(req);
+      if (req.headers.has("content-length") && server.requestIP(req) !== null) {
+        markServerFramedRequest(req);
+      }
       return handler(req, server);
     },
   });

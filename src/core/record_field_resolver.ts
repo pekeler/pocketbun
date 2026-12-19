@@ -131,6 +131,15 @@ export class RecordFieldResolver implements FieldResolver {
     return this.joins.length > 0 || Boolean(this.listRuleJoins && this.listRuleJoins.size > 0);
   }
 
+  hasRowidFieldCollision(): boolean {
+    for (const field of this.baseCollection.Fields) {
+      if (field.GetName().toLowerCase() === "_rowid_") {
+        return true;
+      }
+    }
+    return false;
+  }
+
   UpdateQuery(query: QueryUpdate): QueryUpdate {
     return this.updateQuery(query);
   }

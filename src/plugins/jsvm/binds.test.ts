@@ -57,6 +57,7 @@ import {
   osBinds,
   routerBinds,
   securityBinds,
+  setSyncFetchWorkerSourceForTests,
 } from "./binds.ts";
 
 setDefaultTimeout(15000);
@@ -2345,6 +2346,73 @@ server.listen(0, "127.0.0.1", () => {
     },
     30000,
   );
+
+  it.serial("http client binds send propagates response write errors and worker startup failures promptly", async () => {
+    const privateTmp = await mkdtemp(join(tmpdir(), "pb-sync-fetch-eisdir-"));
+    const prevTmpdir = process.env.TMPDIR;
+    await using server = await startExternalServer(`
+const fs = require("node:fs");
+const http = require("node:http");
+const path = require("node:path");
+const server = http.createServer((req, res) => {
+  if (req.url === "/block-write") {
+    for (const name of fs.readdirSync(${JSON.stringify(privateTmp)})) {
+      if (name.startsWith("pocketbun-sync-fetch-")) {
+        fs.mkdirSync(path.join(${JSON.stringify(privateTmp)}, name, "response.bin"), { recursive: true });
+      }
+    }
+  }
+  res.statusCode = 200;
+  res.end("ok");
+});
+server.listen(0, "127.0.0.1", () => console.log(String(server.address().port)));
+`);
+    const scope: BindScope = {};
+    baseBinds(scope);
+    httpClientBinds(scope);
+
+    try {
+      process.env.TMPDIR = privateTmp;
+      const writeStart = Date.now();
+      let writeErr = "";
+      try {
+        scope.$http.send({ url: `http://127.0.0.1:${server.port}/block-write`, timeout: 30 });
+      } catch (err) {
+        writeErr = String(err);
+      }
+      expect(writeErr).toContain("EISDIR");
+      expect(Date.now() - writeStart).toBeLessThan(1500);
+
+      // Subsequent normal request succeeds on the same worker.
+      const okRes = scope.$http.send({ url: `http://127.0.0.1:${server.port}/ok`, timeout: 5 });
+      expect(okRes.statusCode).toBe(200);
+      expect(okRes.raw).toBe("ok");
+
+      // Broken worker startup fails promptly instead of stalling for the full HTTP timeout.
+      setSyncFetchWorkerSourceForTests('throw new Error("boom");');
+      const startFailAt = Date.now();
+      let startErr = "";
+      try {
+        scope.$http.send({ url: `http://127.0.0.1:${server.port}/ok`, timeout: 30 });
+      } catch (err) {
+        startErr = String(err);
+      }
+      expect(startErr).toContain("worker failed to start");
+      expect(Date.now() - startFailAt).toBeLessThan(3000);
+
+      setSyncFetchWorkerSourceForTests(null);
+      const recovered = scope.$http.send({ url: `http://127.0.0.1:${server.port}/ok`, timeout: 5 });
+      expect(recovered.statusCode).toBe(200);
+    } finally {
+      setSyncFetchWorkerSourceForTests(null);
+      if (prevTmpdir === undefined) {
+        delete process.env.TMPDIR;
+      } else {
+        process.env.TMPDIR = prevTmpdir;
+      }
+      await rm(privateTmp, { recursive: true, force: true });
+    }
+  });
 
   it("cron binds count", () => {
     const scope: BindScope = {};

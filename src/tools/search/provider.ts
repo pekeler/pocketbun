@@ -388,8 +388,14 @@ function canUseStarCount(countCol: string, selectSql: string, fieldResolver: Fie
     return false;
   }
 
-  const joinAware = fieldResolver as FieldResolver & { hasJoins?: () => boolean };
-  if (typeof joinAware.hasJoins !== "function" || joinAware.hasJoins()) {
+  const starCountAware = fieldResolver as FieldResolver & {
+    hasJoins?: () => boolean;
+    hasRowidFieldCollision?: () => boolean;
+  };
+  if (typeof starCountAware.hasJoins !== "function" || starCountAware.hasJoins()) {
+    return false;
+  }
+  if (starCountAware.hasRowidFieldCollision?.()) {
     return false;
   }
 

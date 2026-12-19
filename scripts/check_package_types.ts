@@ -142,6 +142,69 @@ if (smokeExitCode !== 0) {
   process.exit(smokeExitCode ?? 1);
 }
 
+// Verify single-file rebundled consumer (no sibling sync_fetch_worker.js) and prompt broken-worker failure.
+const makeHookSmoke = (hookCode: string) => `
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { BaseApp, mustRegisterServerJSAsync } from "pocketbun";
+const dataDir = mkdtempSync(join(tmpdir(), "pb-smoke-d-"));
+const hooksDir = mkdtempSync(join(tmpdir(), "pb-smoke-h-"));
+writeFileSync(join(hooksDir, "hook.pb.js"), ${JSON.stringify(hookCode)});
+const app = new BaseApp({ dataDir });
+try {
+  await mustRegisterServerJSAsync(app, { hooksDir, hooksWatch: false });
+  app.bootstrap();
+} finally {
+  await app.clearBootstrap();
+  rmSync(dataDir, { recursive: true, force: true });
+  rmSync(hooksDir, { recursive: true, force: true });
+}
+process.exit(0);
+`;
+
+async function runChecked(cmd: string[], cwd: string, env = process.env): Promise<{ stdout: string; elapsedMs: number }> {
+  const started = Date.now();
+  const proc = Bun.spawn({ cmd, cwd, env, stdout: "pipe", stderr: "pipe" });
+  const [stdout, stderr, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  if (code !== 0 || stderr.trim() !== "") {
+    throw new Error(`command ${cmd.join(" ")} failed (code=${code}): ${stderr}`);
+  }
+  return { stdout: stdout.trim(), elapsedMs: Date.now() - started };
+}
+
+const rebundledDir = join(fixtureRoot, "rebundled-http");
+await mkdir(rebundledDir, { recursive: true });
+const rebundledEntry = join(fixtureRoot, "smoke_rebundled_http.ts");
+const rebundledOut = join(rebundledDir, "consumer.js");
+await writeFile(
+  rebundledEntry,
+  makeHookSmoke(
+    `onBootstrap((e) => { e.next(); const r = $http.send({ url: process.env.PB_TEST_URL, method: "GET", timeout: 5 }); console.log(JSON.stringify({ statusCode: r.statusCode, raw: r.raw })); });`,
+  ),
+);
+await runChecked(["bun", "build", rebundledEntry, "--target", "bun", "--outfile", rebundledOut], fixtureRoot);
+
+const targetServer = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("rebundled-ok") });
+try {
+  // Also place a stale/broken sibling worker beside consumer.js to verify JIT ignores stray siblings.
+  await writeFile(join(rebundledDir, "sync_fetch_worker.js"), 'throw new Error("stale sibling worker");\n');
+  const res = await runChecked(["bun", "run", rebundledOut], rebundledDir, {
+    ...process.env,
+    PB_TEST_URL: `http://127.0.0.1:${targetServer.port}/ping`,
+  });
+  const parsed = JSON.parse(res.stdout) as { statusCode?: number; raw?: string };
+  if (parsed.statusCode !== 200 || parsed.raw !== "rebundled-ok" || res.elapsedMs > 3000) {
+    throw new Error(`unexpected rebundled $http.send result (${res.elapsedMs}ms): ${res.stdout}`);
+  }
+} finally {
+  await targetServer.stop(true);
+}
+
 async function exists(path: string): Promise<boolean> {
   try {
     await Bun.file(path).bytes();

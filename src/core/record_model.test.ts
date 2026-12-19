@@ -3,13 +3,14 @@
 import { describe, expect, it } from "bun:test";
 import { newTestApp } from "../tests/app.ts";
 import { ParseDateTime } from "../tools/types/datetime.ts";
+import { JSONArray } from "../tools/types/json_array.ts";
 import { NewAuthCollection, NewBaseCollection } from "./collection_model.ts";
 import type { GetterFunc, SetterFunc } from "./field.ts";
 import { NumberField } from "./field_number.ts";
 import { PasswordFieldValue } from "./field_password.ts";
 import { RelationField } from "./field_relation.ts";
 import { TextField } from "./field_text.ts";
-import { NewRecord } from "./record_model.ts";
+import { canFastExportRecord, NewRecord, Record as RecordModel } from "./record_model.ts";
 
 class MockField extends TextField {
   FindGetter(key: string): GetterFunc | null {
@@ -177,9 +178,51 @@ describe("Record JSON serialization", () => {
     } as typeof dtWithCustomToJSON.toJSON;
     record.Set("customDt", dtWithCustomToJSON);
 
+    const jsonArrWithCustomToJSON = new JSONArray<string>("a");
+    jsonArrWithCustomToJSON.toJSON = function (key?: string) {
+      return [`custom-jsonarr:${key}`];
+    } as typeof jsonArrWithCustomToJSON.toJSON;
+    record.Set("customJsonArr", jsonArrWithCustomToJSON);
+
+    const child = NewRecord(collection, { id: "child1", title: "child-title" });
+    const arrayWithRecordAndCustomToJSON = [child] as unknown[] & { toJSON?: (key?: string) => unknown };
+    arrayWithRecordAndCustomToJSON.toJSON = function (key?: string) {
+      return [`custom-arr:${key}`];
+    };
+    record.Set("customArrWithRecord", arrayWithRecordAndCustomToJSON);
+
     const parsed = JSON.parse(JSON.stringify(record)) as Record<string, unknown>;
     expect(parsed.extra).toBe("name:extra");
     expect(parsed.items).toEqual(["idx:0", "2026-01-01 00:00:00.000Z"]);
     expect(parsed.customDt).toBe("custom-dt:customDt");
+    expect(parsed.customJsonArr).toEqual(["custom-jsonarr:customJsonArr"]);
+    expect(parsed.customArrWithRecord).toEqual(["custom-arr:customArrWithRecord"]);
+  });
+
+  it.serial("detects Record.prototype.toJSON replacement instead of treating it as the default", () => {
+    const collection = NewBaseCollection("proto_json_items");
+    const titleField = new TextField();
+    titleField.Name = "title";
+    collection.Fields.Add(titleField);
+    const record = NewRecord(collection, { id: "rec1", title: "hello" });
+
+    expect(canFastExportRecord(record)).toBe(true);
+    const originalDescriptor = Object.getOwnPropertyDescriptor(RecordModel.prototype, "toJSON");
+    try {
+      Object.defineProperty(RecordModel.prototype, "toJSON", {
+        configurable: true,
+        writable: true,
+        value(this: RecordModel, key?: string) {
+          return { protoId: this.id, key };
+        },
+      });
+      expect(canFastExportRecord(record)).toBe(false);
+      expect(JSON.parse(JSON.stringify(record))).toEqual({ protoId: "rec1", key: "" });
+    } finally {
+      if (originalDescriptor) {
+        Object.defineProperty(RecordModel.prototype, "toJSON", originalDescriptor);
+      }
+    }
+    expect(canFastExportRecord(record)).toBe(true);
   });
 });

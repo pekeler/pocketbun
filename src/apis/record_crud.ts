@@ -1611,7 +1611,7 @@ function serializeSearchResultForFlatFields(
   }
 
   const sourceItems = rawResult.items;
-  if (!Array.isArray(sourceItems)) {
+  if (!Array.isArray(sourceItems) || typeof (sourceItems as { toJSON?: unknown }).toJSON === "function") {
     return null;
   }
 
@@ -1637,7 +1637,7 @@ function serializeSearchResultForJSON(result: SearchResult<unknown>): unknown {
     return result;
   }
   const sourceItems = rawResult.items;
-  if (!Array.isArray(sourceItems)) {
+  if (!Array.isArray(sourceItems) || typeof (sourceItems as { toJSON?: unknown }).toJSON === "function") {
     return result;
   }
 

@@ -11,17 +11,37 @@ export const DefaultMaxBodySize = 32 << 20;
 export const DefaultBodyLimitMiddlewareId = "pbBodyLimit";
 export const DefaultBodyLimitMiddlewarePriority = DefaultRateLimitMiddlewarePriority + 10;
 
-// Requests created directly by Bun.serve have their body length enforced by the HTTP
-// parser at the framing layer, so a valid Content-Length <= limitBytes cannot deliver
-// more bytes unless replaced later (which yields a new Request not in this set).
-const serverFramedRequests = new WeakSet<Request>();
+// Maps transport-backed Bun.serve Request instances to their original wire-framed
+// Content-Length (captured at server entry when Transfer-Encoding is absent and
+// Bun reports a real peer via server.requestIP). Replaced Requests or Requests
+// whose headers were altered by earlier middleware fall back to byte counting.
+const serverFramedContentLengths = new WeakMap<Request, number>();
 
-export function markServerFramedRequest(request: Request): void {
-  serverFramedRequests.add(request);
+export function markServerFramedRequest(request: Request, framedContentLength?: number | null): void {
+  const length = framedContentLength !== undefined ? framedContentLength : parseExactContentLength(request.headers);
+  if (length !== null && Number.isSafeInteger(length) && length >= 0) {
+    serverFramedContentLengths.set(request, length);
+  }
 }
 
-export function isServerFramedRequest(request: Request): boolean {
-  return serverFramedRequests.has(request);
+export function getServerFramedContentLength(request: Request): number | null {
+  return serverFramedContentLengths.get(request) ?? null;
+}
+
+function parseExactContentLength(headers: Headers): number | null {
+  if (headers.has("transfer-encoding")) {
+    return null;
+  }
+  const rawContentLength = headers.get("content-length");
+  if (rawContentLength === null) {
+    return null;
+  }
+  const trimmed = rawContentLength.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    return null;
+  }
+  const contentLength = Number(trimmed);
+  return Number.isSafeInteger(contentLength) ? contentLength : null;
 }
 
 // BodyLimit returns a middleware handler that changes the default request body size limit.
@@ -90,23 +110,20 @@ export async function applyBodyLimit(event: RequestEvent, limitBytes: number): P
     return null;
   }
 
-  const rawContentLength = event.request.headers.get("content-length");
-  const hasTransferEncoding = event.request.headers.has("transfer-encoding");
-  if (!hasTransferEncoding && rawContentLength !== null) {
-    const trimmed = rawContentLength.trim();
-    if (/^\d+$/.test(trimmed)) {
-      const contentLength = Number(trimmed);
-      if (Number.isSafeInteger(contentLength)) {
-        if (contentLength > limitBytes) {
-          return requestEntityTooLarge(event);
-        }
-        // Only skip body inspection when Bun.serve itself framed this exact Request
-        // instance (unmodified by middleware or programmatic callers). For replaced or
-        // programmatic Requests, fall through and verify the actual byte count.
-        if (serverFramedRequests.has(event.request)) {
-          return null;
-        }
-      }
+  const currentContentLength = parseExactContentLength(event.request.headers);
+  if (currentContentLength !== null && currentContentLength > limitBytes) {
+    return requestEntityTooLarge(event);
+  }
+
+  const framedContentLength = serverFramedContentLengths.get(event.request);
+  if (framedContentLength !== undefined) {
+    if (framedContentLength > limitBytes) {
+      return requestEntityTooLarge(event);
+    }
+    // Only skip body inspection when Bun.serve framed this transport-backed Request
+    // and its Content-Length has not been altered or overridden by Transfer-Encoding.
+    if (currentContentLength !== null && currentContentLength === framedContentLength) {
+      return null;
     }
   }
 

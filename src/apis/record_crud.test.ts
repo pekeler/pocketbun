@@ -4,9 +4,11 @@ import { describe, expect, it } from "bun:test";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { NewAuthOrigin } from "../core/auth_origin_model.ts";
+import { NewBaseCollection } from "../core/collection_model.ts";
 import { FileField } from "../core/field_file.ts";
 import { JSONField } from "../core/field_json.ts";
-import { NewRecord } from "../core/record_model.ts";
+import { TextField } from "../core/field_text.ts";
+import { NewRecord, Record as RecordModel } from "../core/record_model.ts";
 import { type ApiScenario, runApiScenario } from "../tests/api.ts";
 import { newTestApp, type TestApp } from "../tests/app.ts";
 import { MockMultipartData } from "../tests/request.ts";
@@ -3532,6 +3534,32 @@ describe("record CRUD exact totals COUNT(*) parity", () => {
       expect(viewBody.totalItems).toBeGreaterThan(0);
       expect(queries.some((sql) => sql.includes("COUNT(DISTINCT"))).toBe(true);
       expect(queries.some((sql) => sql.startsWith("SELECT COUNT(*)"))).toBe(false);
+
+      // 6. User field shadowing SQLite's hidden _rowid_ (case-insensitive) keeps COUNT(DISTINCT ...).
+      const rowidCol = NewBaseCollection("rowid_shadow_test");
+      rowidCol.ListRule = Pointer("");
+      const rowidField = new TextField();
+      rowidField.Name = "_ROWID_";
+      rowidCol.Fields.Add(rowidField);
+      const saveColErr = await app.Save(rowidCol);
+      expect(saveColErr).toBeNull();
+      for (const id of ["shadowrec000001", "shadowrec000002"]) {
+        const rec = NewRecord(rowidCol);
+        rec.Id = id;
+        rec.Set("_ROWID_", "same");
+        const saveRecErr = await app.Save(rec);
+        expect(saveRecErr).toBeNull();
+      }
+
+      queries.length = 0;
+      const shadowRes = await handler(new Request("http://localhost/api/collections/rowid_shadow_test/records?perPage=1"));
+      expect(shadowRes.status).toBe(200);
+      const shadowBody = (await shadowRes.json()) as { items: unknown[]; totalItems: number; totalPages: number };
+      expect(shadowBody.items).toHaveLength(1);
+      expect(shadowBody.totalItems).toBe(1);
+      expect(shadowBody.totalPages).toBe(1);
+      expect(queries.some((sql) => sql.includes("COUNT(DISTINCT"))).toBe(true);
+      expect(queries.some((sql) => sql.startsWith("SELECT COUNT(*)"))).toBe(false);
     } finally {
       await cleanup();
     }
@@ -3759,6 +3787,30 @@ describe("record CRUD flat fields projection parity", () => {
           expect(body.items).toEqual([{ id: "from-result-tojson", title: "ok" }]);
         },
       },
+      {
+        name: "custom items array toJSON preserved with flat fields",
+        callNext: true,
+        fields: "id",
+        mutate: (result) => {
+          const items = result.items as unknown[] & { toJSON?: (key?: string) => unknown };
+          items.toJSON = (key?: string) => [{ id: `only-${key}`, extra: "dropped" }];
+        },
+        assert: (body) => {
+          expect(body.items).toEqual([{ id: "only-items" }]);
+        },
+      },
+      {
+        name: "custom items array toJSON preserved without fields",
+        callNext: true,
+        fields: "",
+        mutate: (result) => {
+          const items = result.items as unknown[] & { toJSON?: (key?: string) => unknown };
+          items.toJSON = (key?: string) => [{ id: `only-${key}` }];
+        },
+        assert: (body) => {
+          expect(body.items).toEqual([{ id: "only-items" }]);
+        },
+      },
     ];
 
     for (const testCase of cases) {
@@ -3776,8 +3828,9 @@ describe("record CRUD flat fields projection parity", () => {
         });
         const handler = buildServeHandler(app);
         const fieldsParam = testCase.fields ?? "id,title";
+        const fieldsQuery = fieldsParam ? `&fields=${queryEscape(fieldsParam)}` : "";
         const response = await handler(
-          new Request(`http://localhost/api/collections/demo2/records?perPage=1&fields=${queryEscape(fieldsParam)}`, {
+          new Request(`http://localhost/api/collections/demo2/records?perPage=1${fieldsQuery}`, {
             headers: { Authorization: superuserToken },
           }),
         );
@@ -3787,6 +3840,57 @@ describe("record CRUD flat fields projection parity", () => {
       } finally {
         await cleanup();
       }
+    }
+  });
+
+  it.serial("respects Record.prototype.toJSON replacement on list (with/without flat fields) and view", async () => {
+    const { app, cleanup } = await newTestApp();
+    const originalDescriptor = Object.getOwnPropertyDescriptor(RecordModel.prototype, "toJSON");
+    try {
+      Object.defineProperty(RecordModel.prototype, "toJSON", {
+        configurable: true,
+        writable: true,
+        value(this: RecordModel, key?: string) {
+          return { id: `proto:${this.id}`, fromKey: key ?? "", extra: "drop" };
+        },
+      });
+      const handler = buildServeHandler(app);
+
+      const listPlain = await handler(
+        new Request("http://localhost/api/collections/demo2/records?perPage=1", {
+          headers: { Authorization: superuserToken },
+        }),
+      );
+      expect(listPlain.status).toBe(200);
+      const listPlainBody = (await listPlain.json()) as { items: Array<Record<string, unknown>> };
+      expect(listPlainBody.items).toHaveLength(1);
+      expect(listPlainBody.items[0]!.fromKey).toBe("0");
+      expect(String(listPlainBody.items[0]!.id)).toStartWith("proto:");
+
+      const listPicked = await handler(
+        new Request("http://localhost/api/collections/demo2/records?perPage=1&fields=id,fromKey", {
+          headers: { Authorization: superuserToken },
+        }),
+      );
+      expect(listPicked.status).toBe(200);
+      const listPickedBody = (await listPicked.json()) as { items: Array<Record<string, unknown>> };
+      expect(listPickedBody.items).toHaveLength(1);
+      expect(Object.keys(listPickedBody.items[0]!)).toEqual(["id", "fromKey"]);
+      expect(listPickedBody.items[0]!.fromKey).toBe("0");
+
+      const viewPicked = await handler(
+        new Request("http://localhost/api/collections/demo2/records/llvuca81nly1qls?fields=id,fromKey", {
+          headers: { Authorization: superuserToken },
+        }),
+      );
+      expect(viewPicked.status).toBe(200);
+      const viewPickedBody = (await viewPicked.json()) as Record<string, unknown>;
+      expect(viewPickedBody).toEqual({ id: "proto:llvuca81nly1qls", fromKey: "" });
+    } finally {
+      if (originalDescriptor) {
+        Object.defineProperty(RecordModel.prototype, "toJSON", originalDescriptor);
+      }
+      await cleanup();
     }
   });
 });

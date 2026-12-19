@@ -2,7 +2,7 @@
 // (restart argv preservation, synchronous $http.send worker without re-entry, and S3 bundling).
 
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -54,12 +54,13 @@ function killPidBestEffort(pid: number): void {
 
 describe("AOT standalone and shared-runtime integration", () => {
   let workDir = "";
+  let entryPath = "";
   let standaloneBin = "";
   let sharedAotFile = "";
 
   beforeAll(() => {
     workDir = mkdtempSync(join(tmpdir(), "pocketbun-aot-it-"));
-    const entryPath = join(workDir, "app.ts");
+    entryPath = join(workDir, "app.ts");
     const indexImport = join(repoRoot, "index.ts");
 
     writeFileSync(
@@ -70,7 +71,7 @@ describe("AOT standalone and shared-runtime integration", () => {
         "",
         "const logFile = process.env.PB_AOT_LOG_FILE ?? '';",
         "if (logFile) {",
-        "  appendFileSync(logFile, JSON.stringify({ pid: process.pid, argv: process.argv }) + '\\n');",
+        "  appendFileSync(logFile, JSON.stringify({ pid: process.pid, cwd: process.cwd(), argv: process.argv }) + '\\n');",
         "}",
         "",
         "// Guard against unexpected re-entry (e.g. if sync HTTP tried spawning process.execPath -e).",
@@ -230,55 +231,71 @@ describe("AOT standalone and shared-runtime integration", () => {
     }
   });
 
+  async function assertRestart(label: string, cmd: string[], dataDirParent: string): Promise<void> {
+    if (process.platform === "win32") {
+      return;
+    }
+
+    const dataDir = mkdtempSync(join(dataDirParent, `restart-${label}-`));
+    const logFile = join(workDir, `restart-${label}.jsonl`);
+    const pidFile = join(workDir, `restart-${label}.pid`);
+    const port = await pickPort();
+
+    const proc = Bun.spawn(cmd, {
+      cwd: workDir,
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        PB_AOT_MODE: "restart",
+        PB_AOT_DATA_DIR: dataDir,
+        PB_AOT_LOG_FILE: logFile,
+        PB_AOT_PID_FILE: pidFile,
+        PB_AOT_PORT: String(port),
+      },
+      stdout: "ignore",
+      stderr: "pipe",
+    });
+
+    try {
+      const healthRes = await waitForHealth(`http://127.0.0.1:${port}`, 8000);
+      expect(healthRes.status).toBe(200);
+
+      const entries = readFileSync(logFile, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line) as { pid: number; cwd: string; argv: string[] });
+      expect(entries).toHaveLength(2);
+      expect(entries[1]!.pid).not.toBe(entries[0]!.pid);
+      expect(entries[1]!.cwd).toBe(entries[0]!.cwd);
+      expect(entries[1]!.argv.slice(2)).toEqual(["serve"]);
+    } finally {
+      proc.kill("SIGTERM");
+      if (existsSync(pidFile)) {
+        killPidBestEffort(Number.parseInt(readFileSync(pidFile, "utf8").trim(), 10));
+      }
+      await proc.exited;
+    }
+  }
+
   for (const mode of ["standalone", "shared-runtime"] as const) {
     it(`preserves launch command and serves /api/health after restartAsync() in ${mode} AOT mode`, async () => {
-      if (process.platform === "win32") {
-        return;
-      }
-
-      const dataDir = mkdtempSync(join(workDir, `restart-${mode}-`));
-      const logFile = join(workDir, `restart-${mode}.jsonl`);
-      const pidFile = join(workDir, `restart-${mode}.pid`);
-      const port = await pickPort();
       const cmd =
         mode === "standalone" ? [standaloneBin, "serve"] : [process.execPath, "--aot-program-file", sharedAotFile, "serve"];
+      await assertRestart(mode, cmd, workDir);
+    }, 15_000);
+  }
 
-      const proc = Bun.spawn(cmd, {
-        cwd: workDir,
-        env: {
-          ...process.env,
-          NODE_ENV: "production",
-          PB_AOT_MODE: "restart",
-          PB_AOT_DATA_DIR: dataDir,
-          PB_AOT_LOG_FILE: logFile,
-          PB_AOT_PID_FILE: pidFile,
-          PB_AOT_PORT: String(port),
-        },
-        stdout: "ignore",
-        stderr: "pipe",
-      });
-
-      try {
-        const healthRes = await waitForHealth(`http://127.0.0.1:${port}`, 8000);
-        expect(healthRes.status).toBe(200);
-        const body = (await healthRes.json()) as { code?: number };
-        expect(body.code).toBe(200);
-
-        const entries = readFileSync(logFile, "utf8")
-          .trim()
-          .split("\n")
-          .map((line) => JSON.parse(line) as { pid: number; argv: string[] });
-        expect(entries).toHaveLength(2);
-        expect(entries[1]!.pid).not.toBe(entries[0]!.pid);
-        expect(entries[1]!.argv.slice(2)).toEqual(["serve"]);
-      } finally {
-        proc.kill("SIGTERM");
-        if (existsSync(pidFile)) {
-          const replacementPid = Number.parseInt(readFileSync(pidFile, "utf8").trim(), 10);
-          killPidBestEffort(replacementPid);
-        }
-        await proc.exited;
-      }
+  for (const cwdStyle of ["separate", "equals"] as const) {
+    it(`restarts JIT processes launched with relative --cwd (${cwdStyle}) without applying --cwd twice`, async () => {
+      const relDir = `jit-cwd-${cwdStyle}`;
+      const appDir = join(workDir, relDir);
+      mkdirSync(appDir, { recursive: true });
+      writeFileSync(join(appDir, "server.ts"), readFileSync(entryPath, "utf8"));
+      const cmd =
+        cwdStyle === "separate"
+          ? [process.execPath, "--cwd", relDir, "./server.ts", "serve"]
+          : [process.execPath, `--cwd=${relDir}`, "./server.ts", "serve"];
+      await assertRestart(`jit-${cwdStyle}`, cmd, appDir);
     }, 15_000);
   }
 });

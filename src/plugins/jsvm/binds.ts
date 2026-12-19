@@ -25,6 +25,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, normalize, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Static } from "../../apis/base.ts";
 import {
   RequireAuth,
@@ -64,6 +65,7 @@ import { TestEmailSend } from "../../forms/test_email_send.ts";
 import { TestS3Filesystem } from "../../forms/test_s3_filesystem.ts";
 import { globMatch, scanGlobSync } from "../../internal/compat/bun_glob.ts";
 import { contextError, contextSignal, TimeoutContext } from "../../internal/compat/context.ts";
+import { isBunfsPath } from "../../internal/compat/process_argv.ts";
 import { ValidationError } from "../../internal/compat/validation.ts";
 import {
   SendRecordAuthAlert,
@@ -115,6 +117,7 @@ import { Message as SubscriptionMessageModel } from "../../tools/subscriptions/m
 import { DateTime, JSONArray, JSONMap, JSONRaw, NowDateTime } from "../../tools/types/index.ts";
 import { FormData as HooksFormData } from "./form_data.ts";
 import { convertGoToJSName } from "./mapper.ts";
+import syncFetchWorkerSource from "./sync_fetch_worker.js" with { type: "text" };
 
 const DynamicModelShapeKey = "__pbDynamicModelShape";
 const DynamicModelFactoryKey = "__pbDynamicModelFactory";
@@ -2122,25 +2125,66 @@ type SyncFetchResult = {
   error?: string;
 };
 
+const SyncFetchSignalPending = 0;
+const SyncFetchSignalAccepted = 1;
+const SyncFetchSignalWorkerError = 3;
+const SyncFetchWorkerStartupTimeoutMs = 1500;
+
 let syncFetchWorker: Worker | null = null;
+let syncFetchWorkerBlobUrl: string | null = null;
+let syncFetchWorkerSourceOverride: string | null = null;
 let activeSyncFetchSignal: Int32Array | null = null;
 let activeSyncFetchWorkerError: string | null = null;
 
+export function setSyncFetchWorkerSourceForTests(source: string | null): void {
+  syncFetchWorkerSourceOverride = source;
+  if (syncFetchWorker) {
+    resetSyncFetchWorker(syncFetchWorker);
+  }
+}
+
+function releaseSyncFetchWorkerBlobUrl(): void {
+  if (syncFetchWorkerBlobUrl) {
+    URL.revokeObjectURL(syncFetchWorkerBlobUrl);
+    syncFetchWorkerBlobUrl = null;
+  }
+}
+
+function resetSyncFetchWorker(worker: Worker): void {
+  if (syncFetchWorker === worker) {
+    syncFetchWorker = null;
+    releaseSyncFetchWorkerBlobUrl();
+  }
+  worker.terminate();
+}
+
 function getSyncFetchWorker(): Worker {
   if (!syncFetchWorker) {
-    // Use a static relative `.js` URL so Bun resolves `sync_fetch_worker.ts` from source,
-    // locates `dist/sync_fetch_worker.js` from the split npm bundle, and statically embeds
-    // the worker in `bun compile` AOT binaries without spawning `process.execPath -e`.
-    const worker = new Worker(new URL("./sync_fetch_worker.js", import.meta.url), { type: "module" });
+    const isAot =
+      Boolean((Bun as unknown as { isStandaloneExecutable?: boolean }).isStandaloneExecutable) ||
+      (import.meta.url.startsWith("file:") && isBunfsPath(fileURLToPath(import.meta.url)));
+    let worker: Worker;
+    if (isAot && syncFetchWorkerSourceOverride === null) {
+      // Static relative `.js` URL so `bun compile` embeds `sync_fetch_worker.js` inside AOT binaries.
+      worker = new Worker(new URL("./sync_fetch_worker.js", import.meta.url), { type: "module" });
+    } else {
+      // Always use the bundled worker source in JIT so single-file bundles work and stale sibling files are ignored.
+      const blobUrl = URL.createObjectURL(
+        new Blob([syncFetchWorkerSourceOverride ?? syncFetchWorkerSource], { type: "text/javascript" }),
+      );
+      syncFetchWorkerBlobUrl = blobUrl;
+      worker = new Worker(blobUrl, { type: "module" });
+    }
     worker.unref?.();
     worker.onerror = (event) => {
-      const message = event instanceof ErrorEvent ? (event.error?.message ?? event.message) : "worker error";
-      activeSyncFetchWorkerError = message || "worker error";
+      activeSyncFetchWorkerError =
+        (event instanceof ErrorEvent ? (event.error?.message ?? event.message) : "") || "worker error";
       if (syncFetchWorker === worker) {
         syncFetchWorker = null;
+        releaseSyncFetchWorkerBlobUrl();
       }
       if (activeSyncFetchSignal) {
-        Atomics.store(activeSyncFetchSignal, 0, 2);
+        Atomics.store(activeSyncFetchSignal, 0, SyncFetchSignalWorkerError);
         Atomics.notify(activeSyncFetchSignal, 0);
       }
     };
@@ -2186,20 +2230,42 @@ function runSyncFetch(
       responseBodyPath,
     });
 
+    const startedAt = Date.now();
     const waitSeconds = Number.isFinite(options.timeoutSeconds) ? Math.max(1, options.timeoutSeconds) : 1;
-    const waitMs = waitSeconds * 1000 + 2000;
-    const waitResult = Atomics.wait(signal, 0, 0, waitMs);
-    const state = Atomics.load(signal, 0);
+    const totalWaitMs = waitSeconds * 1000 + 2000;
+    const startupWaitMs = Math.min(totalWaitMs, SyncFetchWorkerStartupTimeoutMs);
 
-    if (state === 0 || waitResult === "timed-out") {
-      if (syncFetchWorker === worker) {
-        syncFetchWorker = null;
-      }
-      worker.terminate();
-      throw new Error("sync fetch failed: request timed out");
+    // Phase 1: wait briefly for the worker to start and acknowledge the request so a missing
+    // or crashed worker fails promptly instead of stalling for the full HTTP timeout.
+    let state = Atomics.load(signal, 0);
+    if (state === SyncFetchSignalPending) {
+      Atomics.wait(signal, 0, SyncFetchSignalPending, startupWaitMs);
+      state = Atomics.load(signal, 0);
     }
 
-    if (state === 2) {
+    if (state === SyncFetchSignalPending) {
+      resetSyncFetchWorker(worker);
+      throw new Error("sync fetch failed: worker failed to start");
+    }
+
+    // Worker has booted; any temporary Blob URL can now be safely revoked.
+    if (syncFetchWorker === worker) {
+      releaseSyncFetchWorkerBlobUrl();
+    }
+
+    // Phase 2: wait for the in-flight HTTP request to finish within the remaining timeout budget.
+    if (state === SyncFetchSignalAccepted) {
+      const remainingMs = Math.max(1, totalWaitMs - (Date.now() - startedAt));
+      const waitResult = Atomics.wait(signal, 0, SyncFetchSignalAccepted, remainingMs);
+      state = Atomics.load(signal, 0);
+      if (state === SyncFetchSignalAccepted || waitResult === "timed-out") {
+        resetSyncFetchWorker(worker);
+        throw new Error("sync fetch failed: request timed out");
+      }
+    }
+
+    if (state === SyncFetchSignalWorkerError) {
+      resetSyncFetchWorker(worker);
       throw new Error(`sync fetch failed: ${activeSyncFetchWorkerError ?? "worker error"}`);
     }
 

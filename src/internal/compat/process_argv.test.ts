@@ -4,7 +4,7 @@ import { describe, expect, it } from "bun:test";
 import { parseNullDelimitedArgv, readNativeProcessArgv, resolveRestartArgv } from "./process_argv.ts";
 
 describe("process_argv restart resolution", () => {
-  it("preserves script path and execArgv in JIT mode", () => {
+  it("preserves script path and execArgv in JIT mode while stripping consumed Bun --cwd flags", () => {
     const argv = resolveRestartArgv("/usr/local/bin/bun", {
       argv: ["bun", "/app/server.ts", "serve", "--http=127.0.0.1:8090"],
       execArgv: ["--smol"],
@@ -13,17 +13,33 @@ describe("process_argv restart resolution", () => {
     });
 
     expect(argv).toEqual(["/usr/local/bin/bun", "--smol", "/app/server.ts", "serve", "--http=127.0.0.1:8090"]);
+
+    const twoArgCwd = resolveRestartArgv("/usr/local/bin/bun", {
+      argv: ["bun", "/parent/app/server.ts", "serve", "--cwd", "user-arg"],
+      execArgv: ["--cwd", "app", "--smol"],
+      isStandaloneExecutable: false,
+      nativeArgv: null,
+    });
+    expect(twoArgCwd).toEqual(["/usr/local/bin/bun", "--smol", "/parent/app/server.ts", "serve", "--cwd", "user-arg"]);
+
+    const eqArgCwd = resolveRestartArgv("/usr/local/bin/bun", {
+      argv: ["bun", "/parent/app/server.ts", "serve", "--cwd=user-arg"],
+      execArgv: ["--smol", "--cwd=app"],
+      isStandaloneExecutable: false,
+      nativeArgv: null,
+    });
+    expect(eqArgCwd).toEqual(["/usr/local/bin/bun", "--smol", "/parent/app/server.ts", "serve", "--cwd=user-arg"]);
   });
 
-  it("drops virtual bunfs entrypoint for standalone executables", () => {
+  it("drops virtual bunfs entrypoint for standalone executables and preserves user --cwd args", () => {
     const fromNative = resolveRestartArgv("/opt/app/my-pocketbun", {
       argv: ["bun", "/$bunfs/root/server.ts", "serve", "--http=127.0.0.1:8090"],
       execArgv: [],
       isStandaloneExecutable: true,
-      nativeArgv: ["./my-pocketbun", "serve", "--http=127.0.0.1:8090"],
+      nativeArgv: ["./my-pocketbun", "serve", "--cwd", "user-arg", "--http=127.0.0.1:8090"],
       cwd: "/opt/app",
     });
-    expect(fromNative).toEqual(["/opt/app/my-pocketbun", "serve", "--http=127.0.0.1:8090"]);
+    expect(fromNative).toEqual(["/opt/app/my-pocketbun", "serve", "--cwd", "user-arg", "--http=127.0.0.1:8090"]);
 
     const fromFallback = resolveRestartArgv("/opt/app/my-pocketbun", {
       argv: ["bun", "/$bunfs/root/server.ts", "serve", "--http=127.0.0.1:8090"],
@@ -35,21 +51,21 @@ describe("process_argv restart resolution", () => {
     expect(fromFallback).toEqual(["/opt/app/my-pocketbun", "serve", "--http=127.0.0.1:8090"]);
   });
 
-  it("preserves and resolves --aot-program-file in shared-runtime AOT mode", () => {
+  it("preserves and resolves --aot-program-file in shared-runtime AOT mode while stripping consumed Bun --cwd", () => {
     const twoArg = resolveRestartArgv("/usr/local/bin/bun", {
       argv: ["bun", "/$bunfs/root/server.ts", "serve"],
       execArgv: [],
       isStandaloneExecutable: true,
-      nativeArgv: ["bun", "--aot-program-file", "./server.aot", "serve"],
+      nativeArgv: ["bun", "--cwd", "app", "--aot-program-file", "./server.aot", "serve", "--cwd", "user-arg"],
       cwd: "/srv/app",
     });
-    expect(twoArg).toEqual(["/usr/local/bin/bun", "--aot-program-file", "/srv/app/server.aot", "serve"]);
+    expect(twoArg).toEqual(["/usr/local/bin/bun", "--aot-program-file", "/srv/app/server.aot", "serve", "--cwd", "user-arg"]);
 
     const eqArg = resolveRestartArgv("/usr/local/bin/bun", {
       argv: ["bun", "/$bunfs/root/server.ts", "serve"],
       execArgv: [],
       isStandaloneExecutable: true,
-      nativeArgv: ["bun", "--aot-program-file=./server.aot", "serve"],
+      nativeArgv: ["bun", "--cwd=app", "--aot-program-file=./server.aot", "serve"],
       cwd: "/srv/app",
     });
     expect(eqArg).toEqual(["/usr/local/bin/bun", "--aot-program-file=/srv/app/server.aot", "serve"]);

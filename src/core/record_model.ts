@@ -1083,40 +1083,47 @@ function valuesEqual(left: unknown, right: unknown): boolean {
   }
 }
 
+const defaultRecordToJSON: unknown = Object.getOwnPropertyDescriptor(Record.prototype, "toJSON")?.value;
+const defaultDateTimeToJSON: unknown = Object.getOwnPropertyDescriptor(DateTime.prototype, "toJSON")?.value;
+const defaultGeoPointToJSON: unknown = Object.getOwnPropertyDescriptor(GeoPoint.prototype, "toJSON")?.value;
+const defaultJSONRawToJSON: unknown = Object.getOwnPropertyDescriptor(JSONRaw.prototype, "toJSON")?.value;
+const defaultJSONArrayToJSON: unknown = Object.getOwnPropertyDescriptor(JSONArray.prototype, "toJSON")?.value;
+const defaultJSONMapToJSON: unknown = Object.getOwnPropertyDescriptor(JSONMap.prototype, "toJSON")?.value;
+
 export function canFastExportRecord(value: unknown): value is Record {
-  return value instanceof Record && hasDefaultToJSON(value, Record.prototype);
+  return value instanceof Record && hasDefaultToJSON(value, defaultRecordToJSON);
 }
 
-function hasDefaultToJSON(value: object, proto: object): boolean {
-  return (
-    !Object.prototype.hasOwnProperty.call(value, "toJSON") &&
-    (value as { toJSON?: unknown }).toJSON === (proto as { toJSON?: unknown }).toJSON
-  );
+function hasDefaultToJSON(value: object, defaultToJSON: unknown): boolean {
+  return !Object.prototype.hasOwnProperty.call(value, "toJSON") && (value as { toJSON?: unknown }).toJSON === defaultToJSON;
 }
 
 function normalizeJSONExportValue(value: unknown): unknown {
   if (value === null || typeof value !== "object") {
     return value;
   }
-  if (canFastExportRecord(value)) {
-    return value.exportJSONPayload();
+  if (value instanceof Record) {
+    return hasDefaultToJSON(value, defaultRecordToJSON) ? value.exportJSONPayload() : value;
   }
-  if (value instanceof DateTime && hasDefaultToJSON(value, DateTime.prototype)) {
-    return value.toJSON();
+  if (value instanceof DateTime) {
+    return hasDefaultToJSON(value, defaultDateTimeToJSON) ? value.toJSON() : value;
   }
-  if (value instanceof GeoPoint && hasDefaultToJSON(value, GeoPoint.prototype)) {
-    return value.toJSON();
+  if (value instanceof GeoPoint) {
+    return hasDefaultToJSON(value, defaultGeoPointToJSON) ? value.toJSON() : value;
   }
-  if (value instanceof JSONRaw && hasDefaultToJSON(value, JSONRaw.prototype)) {
-    return value.toJSON();
+  if (value instanceof JSONRaw) {
+    return hasDefaultToJSON(value, defaultJSONRawToJSON) ? value.toJSON() : value;
   }
-  if (value instanceof JSONArray && hasDefaultToJSON(value, JSONArray.prototype)) {
-    return normalizeJSONExportArray(value);
+  if (value instanceof JSONArray) {
+    return hasDefaultToJSON(value, defaultJSONArrayToJSON) ? normalizeJSONExportArray(value) : value;
   }
-  if (value instanceof JSONMap && hasDefaultToJSON(value, JSONMap.prototype)) {
-    return value.toJSON();
+  if (value instanceof JSONMap) {
+    return hasDefaultToJSON(value, defaultJSONMapToJSON) ? value.toJSON() : value;
   }
   if (Array.isArray(value)) {
+    if (typeof (value as { toJSON?: unknown }).toJSON === "function") {
+      return value;
+    }
     return normalizeJSONExportArray(value);
   }
   return value;
