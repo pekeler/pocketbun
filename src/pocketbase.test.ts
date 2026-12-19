@@ -4,7 +4,14 @@ import { describe, expect, it } from "bun:test";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { newPocketBase, newPocketBaseWithConfig, type PocketBaseConfig, version } from "./pocketbase.ts";
+import {
+  newPocketBase,
+  newPocketBaseWithConfig,
+  type PocketBaseConfig,
+  pocketbaseVersion,
+  Version,
+  version,
+} from "./pocketbase.ts";
 import { removeDirWithRetry } from "./tests/fs.ts";
 import { Command } from "./tools/cli/command.ts";
 
@@ -195,8 +202,11 @@ describe("pocketbase", () => {
     }
   });
 
-  it("version resolves to the PocketBun package version", () => {
-    expect(version).not.toBe("(untracked)");
-    expect(version).toContain("-pocketbun.");
+  it("reports the package version and PocketBase compatibility independently", async () => {
+    const pkg = (await Bun.file(new URL("../package.json", import.meta.url)).json()) as { version: string };
+    const tag = (await Bun.file(new URL("../pocketbase_tag.txt", import.meta.url)).text()).trim();
+    expect(version).toBe(process.env.POCKETBUN_VERSION || pkg.version);
+    expect(Version).toBe(version);
+    expect(`v${pocketbaseVersion}`).toBe(tag);
   });
 });

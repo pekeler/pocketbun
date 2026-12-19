@@ -182,27 +182,15 @@ Add tests whenever:
 - Do not leave `TBD` in the active changelog section when committing user-facing or developer-relevant changes.
 
 ## Versioning
-PocketBun versions must be valid SemVer for npm/Bun tooling, and must clearly encode which PocketBase release we target.
 
-### Scheme
-We mirror the upstream PocketBase `X.Y.Z` and add a PocketBun-specific patch as a SemVer *pre-release*:
+PocketBun follows [Semantic Versioning](https://semver.org/) independently of PocketBase, starting at `1.0.0`. Use `X.Y.Z` for stable releases and `X.Y.Z-rc.N` for candidates, starting at `rc.1`. Git tags prefix the package version with `v`. Keep historical versions and tags unchanged.
 
-**PocketBun version = `X.Y.Z-pocketbun.N`**
+Classify the full release by its impact on PocketBun users, including changes from upstream.
 
-- `X.Y.Z` is the PocketBase version we are compatible with.
-- `N` is a PocketBun-only increment for fixes/changes that keep compatibility with the same upstream `X.Y.Z`.
+- **Major** for breaking changes to the documented API, hooks, CLI, or deployment behavior, including raising the minimum Bun version.
+- **Minor** for compatible features, deprecations, and substantial improvements.
+- **Patch** for backward-compatible fixes.
 
-Examples:
-- Compatible with PocketBase `v0.36.1` (first PocketBun release): `0.36.1-pocketbun.0`
-- Bugfix release while still compatible with `v0.36.1`: `0.36.1-pocketbun.1`
-- After syncing to PocketBase `v0.36.2`: `0.36.2-pocketbun.0`
+Keep `pocketbase_tag.txt` as the single source of truth for the compatible PocketBase tag. When it changes, update the README compatibility line and changelog. Keep the starter on the stable line. Run `bun run docs:version` after changing either version, then `bun run check:versions`.
 
-### Source of truth
-- `pocketbase_tag.txt` contains the upstream tag, e.g. `v0.36.1`.
-- The `X.Y.Z` in `package.json` **must match** `pocketbase_tag.txt` (strip the leading `v`).
-- When `pocketbase_tag.txt` changes to a new `vX.Y.Z`, reset `N` to `0`.
-
-### Rules
-- Never publish a plain `X.Y.Z` (without the `-pocketbun.N` suffix).
-- Git tags/releases should match the package version, prefixed with `v`, e.g. `v0.36.1-pocketbun.2`.
-- Release notes must state: “Compatible with PocketBase vX.Y.Z” and, when available, include the upstream commit hash.
+Choose the PocketBun version explicitly with `bun run release <version>` or `bun run release <version> --rc N`. Preview with `bun run release:dry` and the same arguments. Candidates use npm `next` and GitHub prereleases. Leave `## Unreleased` open until the stable release, which dates it, publishes to npm `latest`, and updates hosted docs. Release notes must state “Compatible with PocketBase vX.Y.Z” and include the upstream commit hash when available.

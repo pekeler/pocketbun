@@ -16,6 +16,7 @@ await rm(fixtureRoot, { recursive: true, force: true });
 await mkdir(packageRoot, { recursive: true });
 await cp(resolve(root, "dist"), join(packageRoot, "dist"), { recursive: true });
 await cp(resolve(root, "package.json"), join(packageRoot, "package.json"));
+await cp(resolve(root, "bin", "pocketbun"), join(packageRoot, "bin", "pocketbun"));
 
 await writeFile(join(fixtureRoot, "package.json"), JSON.stringify({ type: "module", private: true }, null, 2) + "\n");
 await writeFile(
@@ -39,8 +40,9 @@ await writeFile(
 await writeFile(
   join(fixtureRoot, "index.ts"),
   [
-    'import { BaseApp, PocketBase, Record, TextField, NumberField, BoolField, URLField, EmailField, EditorField, PasswordField, DateField, AutodateField, JSONField, RelationField, SelectField, FileField, GeoPointField, bindCore, type CoreBindings, Collection, newCollection, newBaseCollection, newAuthCollection, newViewCollection, serveAsync, type CollectionInit, type PocketBaseConfig } from "pocketbun";',
+    'import { version, pocketbaseVersion, BaseApp, PocketBase, Record, TextField, NumberField, BoolField, URLField, EmailField, EditorField, PasswordField, DateField, AutodateField, JSONField, RelationField, SelectField, FileField, GeoPointField, bindCore, type CoreBindings, Collection, newCollection, newBaseCollection, newAuthCollection, newViewCollection, serveAsync, type CollectionInit, type PocketBaseConfig } from "pocketbun";',
     "",
+    "const versions: string[] = [version, pocketbaseVersion];",
     "const config: PocketBaseConfig = { DefaultDev: true };",
     "const pb = new PocketBase(config);",
     "const app = new BaseApp({ dataDir: 'pb_data' });",
@@ -175,6 +177,23 @@ async function runChecked(cmd: string[], cwd: string, env = process.env): Promis
     throw new Error(`command ${cmd.join(" ")} failed (code=${code}): ${stderr}`);
   }
   return { stdout: stdout.trim(), elapsedMs: Date.now() - started };
+}
+
+// The CLI and package exports must agree even without the source tree or tag file.
+const pkg = (await Bun.file(join(root, "package.json")).json()) as { version: string };
+const tag = (await Bun.file(join(root, "pocketbase_tag.txt")).text()).trim();
+const expectedVersion = `pocketbun ${process.env.POCKETBUN_VERSION || pkg.version} (PocketBase ${tag})`;
+const cli = await runChecked(["bun", join(packageRoot, "bin", "pocketbun"), "--version"], fixtureRoot);
+const api = await runChecked(
+  [
+    "bun",
+    "-e",
+    'import { version, pocketbaseVersion } from "pocketbun"; console.log(`pocketbun ${version} (PocketBase v${pocketbaseVersion})`);',
+  ],
+  fixtureRoot,
+);
+if (cli.stdout !== expectedVersion || api.stdout !== expectedVersion) {
+  throw new Error(`Expected ${expectedVersion}, got CLI ${cli.stdout} and API ${api.stdout}.`);
 }
 
 const rebundledDir = join(fixtureRoot, "rebundled-http");

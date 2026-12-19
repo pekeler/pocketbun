@@ -10,18 +10,11 @@ Check published releases at https://ganigeorgiev.com/pocketbase/pocketbase/relea
 
    Edit `pocketbase_tag.txt` and set it to the new PocketBase tag (for example `v0.36.2`).
 
-2) Update the PocketBun version.
+2) Refresh the compatibility information.
 
-   Set `package.json` to the matching version using the PocketBun scheme:
+   Update the PocketBase compatibility line in `README.md`. Run `bun run docs:version` to refresh both versions in the docs header. The CLI and package exports read the same two sources at build time.
 
-   - If the tag is `vX.Y.Z`, set `version` to `X.Y.Z-pocketbun.0`.
-   - If this is a PocketBun-only follow-up without changing the upstream tag, `bash scripts/release.sh publish pocketbun` will increment the `pocketbun.N` suffix when the current package version is already published.
-
-   Do this during release preparation, not immediately after the previous release. Between releases, keep `package.json` on the latest published version and collect pending notes under `## Unreleased` in `CHANGELOG.md`.
-
-   Then verify the unavoidable version sources agree:
-
-       bun run check:versions
+   Keep `package.json` on the latest published PocketBun version until release preparation. Collect pending notes under `## Unreleased` in `CHANGELOG.md`.
 
 3) Review release notes and prepare a diff.
 
@@ -113,11 +106,33 @@ Check published releases at https://ganigeorgiev.com/pocketbase/pocketbase/relea
 
 9) Commit.
 
-   Commit the version bump, upstream sync changes, and any fixes/tests. Keep commits focused and note the new upstream tag in commit messages or release notes.
+   Commit the upstream sync changes and any fixes or tests. Keep commits focused and note the new upstream tag in commit messages or release notes.
+
+## Preparing a PocketBun release
+
+Choose the next stable `X.Y.Z` according to the impact of all pending changes on PocketBun users. Apply the same rules to upstream syncs, even when PocketBase labels a breaking change as a patch.
+
+- **Major** for breaking API, hook, CLI, or deployment changes, including a higher minimum Bun version.
+- **Minor** for compatible features, deprecations, and substantial improvements.
+- **Patch** for backward-compatible fixes.
+
+Keep the changes under one non-empty `## Unreleased` heading. Run `bun run release:check` and commit the pending work. Start with a clean working tree. Pass the target version to the release command without a leading `v`. The script updates `package.json` and the generated docs metadata for you.
+
+| Goal | Preview | Publish |
+| --- | --- | --- |
+| First candidate | `bun run release:dry 1.0.0 --rc 1` | `bun run release 1.0.0 --rc 1` |
+| Another candidate if needed | `bun run release:dry 1.0.0-rc.2` | `bun run release 1.0.0-rc.2` |
+| Stable release | `bun run release:dry 1.0.0` | `bun run release 1.0.0` |
+
+`1.0.0 --rc 1` and `1.0.0-rc.1` select the same version. A preview stages the requested version in a temporary directory and runs `npm publish --dry-run`. Both modes reject downgrades, occupied versions and existing tags.
+
+- **Candidates** go to npm `next` and GitHub prereleases. Each tag captures the current `## Unreleased` notes. The starter and hosted docs stay on the stable release.
+- **Validation** can finish in one session. Pin the exact candidate in a consuming app with `bun add --exact pocketbun@1.0.0-rc.1`. Check startup and migrations on a copy of the data, sign in, exercise important hooks and API calls, and verify a backup and restart. If a fix is needed, publish the next numbered candidate and retest.
+- **Stable releases** can ship as soon as validation passes. The command dates the notes, updates the starter caret range for a new major, and publishes to npm `latest`. The generator has its own release cycle.
 
 ## Notes
 
 - The `examples/` directory is PocketBun-specific and does not exist upstream. Keep the example projects runnable after upgrades, but exclude them from upstream mapping audits and avoid treating missing upstream examples as porting gaps.
-- `bash scripts/release.sh publish pocketbun` first prepares the next unpublished `pocketbun.N` version if the current package version already exists on npm, finalizes either `## Unreleased` or `## X.Y.Z-pocketbun.N (Unreleased)`, validates that the final changelog has exactly one non-empty section for the package version, pushes the current release commit, waits for successful GitHub CI on that exact commit, publishes the package, and pushes the release tag. It does not prepare the next `pocketbun.N` version after publishing.
+- Publication commits changed release files, pushes the commit, waits for successful GitHub CI on that commit, publishes to npm, and pushes the matching Git tag. The GitHub release title and notes include the PocketBase tag from `pocketbase_tag.txt`.
 - `bash scripts/release.sh publish create-pocketbun` also pushes the current release commit and waits for successful GitHub CI on that exact commit before publishing or tagging.
-- Hosted docs are deployed by `.github/workflows/docs-pages.yml` after the GitHub Release workflow succeeds for a PocketBun release tag. Manual reruns must pass the release tag to avoid publishing docs from unreleased `master` changes.
+- Hosted docs are deployed by `.github/workflows/docs-pages.yml` after the GitHub Release workflow succeeds for a stable PocketBun release tag. Manual reruns must pass the release tag to avoid publishing docs from unreleased `master` changes.

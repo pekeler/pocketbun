@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (for example v0.36.2-pocketbun.6)"
+        description: "Release tag (for example v1.0.0 or v1.0.0-rc.1)"
         required: true
         type: string
 
@@ -22,7 +22,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
 
       - name: Build release notes from changelog
         env:
@@ -32,29 +32,33 @@ jobs:
           set -euo pipefail
 
           tag_name="${INPUT_TAG:-$REF_TAG}"
-          if [[ -z "${tag_name}" ]]; then
-            echo "Missing release tag name." >&2
+          if [[ "$tag_name" != "v$(jq -r '.version' package.json)" ]]; then
+            echo "Release tag must match the PocketBun version in package.json." >&2
             exit 1
           fi
 
           version="${tag_name#v}"
           section_file="/tmp/pocketbun-release-section.md"
           notes_file="/tmp/pocketbun-release-notes.md"
-          section_count="$(awk -v prefix="## ${version} - " 'index($0, prefix) == 1 { count++ } END { print count + 0 }' CHANGELOG.md)"
-
-          if [[ "${section_count}" -ne 1 ]]; then
-            echo "Expected exactly one CHANGELOG.md section for ${version}, found ${section_count}." >&2
+          heading="## ${version} - "
+          if [[ "$version" =~ -rc\.[1-9][0-9]*$ ]]; then
+            # At the candidate tag, Unreleased is an immutable snapshot of the pending notes.
+            heading="## Unreleased"
+          elif [[ ! "$version" =~ ^[1-9][0-9]*\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Unexpected release version: ${version}" >&2
             exit 1
           fi
 
-          awk -v version="${version}" '
-            $0 ~ "^## " version " - " { found = 1; next }
-            found && $0 ~ "^## " { exit }
-            found { print }
-          ' CHANGELOG.md > "${section_file}"
-
-          if ! grep -q '[^[:space:]]' "${section_file}"; then
-            echo "Empty CHANGELOG.md section for ${version}" >&2
+          if ! awk -v heading="$heading" '
+            /^## / {
+              active = (heading == "## Unreleased" ? $0 == heading : index($0, heading) == 1)
+              if (active) count++
+              next
+            }
+            active { print; if (/[^[:space:]]/) found = 1 }
+            END { exit count == 1 && found ? 0 : 1 }
+          ' CHANGELOG.md > "${section_file}"; then
+            echo "Expected one non-empty CHANGELOG.md section for ${version}." >&2
             exit 1
           fi
 
@@ -62,10 +66,14 @@ jobs:
           {
             echo "Compatible with PocketBase ${upstream_tag}"
             echo
+            if [[ "$heading" == "## Unreleased" ]]; then
+              printf 'Install this release candidate with `bun add --exact pocketbun@%s`.\n\n' "$version"
+            fi
             cat "${section_file}"
           } > "${notes_file}"
 
           echo "TAG_NAME=${tag_name}" >> "$GITHUB_ENV"
+          echo "RELEASE_TITLE=${tag_name} (PocketBase ${upstream_tag})" >> "$GITHUB_ENV"
           echo "NOTES_FILE=${notes_file}" >> "$GITHUB_ENV"
 
       - name: Create or update GitHub Release
@@ -74,8 +82,12 @@ jobs:
         run: |
           set -euo pipefail
 
+          action=create
           if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
-            gh release edit "${TAG_NAME}" --title "${TAG_NAME}" --notes-file "${NOTES_FILE}" --latest
-          else
-            gh release create "${TAG_NAME}" --title "${TAG_NAME}" --notes-file "${NOTES_FILE}" --latest
+            action=edit
           fi
+          flags=(--latest)
+          if [[ "$TAG_NAME" == *-rc.* ]]; then
+            flags=(--prerelease --latest=false)
+          fi
+          gh release "$action" "${TAG_NAME}" --title "${RELEASE_TITLE}" --notes-file "${NOTES_FILE}" "${flags[@]}"

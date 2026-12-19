@@ -1,2 +1,3 @@
-# Generated from package.json by bun run docs:version.
-version: "0.43.3-pocketbun.0"
+# Generated from package.json and pocketbase_tag.txt by bun run docs:version.
+version: "1.0.0-rc.1"
+pocketbase_tag: "v0.43.3"

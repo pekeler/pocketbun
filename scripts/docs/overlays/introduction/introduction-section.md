@@ -1,6 +1,8 @@
 ## Introduction
 
-Please keep in mind that PocketBun is still under active development and full backward compatibility is not guaranteed before reaching v1.0.0. PocketBun is NOT recommended for production critical applications yet, unless you are fine with reading the [changelog](/blob/master/CHANGELOG.md) and applying some manual migration steps from time to time.
+PocketBun follows [Semantic Versioning](https://semver.org/) independently of PocketBase. Run `pocketbun --version` to see the installed version and the compatible upstream PocketBase release. Applications can import `version` and `pocketbaseVersion` from `pocketbun` to read both numbers without a leading `v`.
+
+To move from 0.x to 1.x, install Bun 1.5.0 or newer and run `bun add 'pocketbun@^1.0.0'`. Breaking changes, including increases to the minimum Bun version, require a new major release. Before upgrading a production deployment, read the [changelog](https://github.com/pekeler/pocketbun/blob/master/CHANGELOG.md), back up your data, and test migrations on a copy.
 
 PocketBun is an open source backend consisting of embedded database (SQLite) with realtime subscriptions, builtin auth management, convenient dashboard UI and simple REST-ish API. It can be used as a standalone application and can be extended with JavaScript.
 

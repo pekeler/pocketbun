@@ -5,6 +5,8 @@
 
 PocketBun is a port of [PocketBase](https://pocketbase.io) to TypeScript/Bun.
 
+**Compatible with PocketBase `v0.43.3`.** Run `pocketbun --version` to see both versions for your installation.
+
 > PocketBase is an open source Go backend that includes:
 > 
 > - embedded database (_SQLite_) with **realtime subscriptions**
@@ -20,9 +22,17 @@ PocketBase is a well-designed, self-hosted Backend-as-a-Service. You can extend 
 
 PocketBun is a semi-automated port that aims for maximum compatibility with PocketBase’s API and behavior while taking full advantage of everything that [Bun has to offer](https://bun.com). It's a version of PocketBase that feels native to JS/TS developers.
 
-## Warning
+## Compatibility and upgrades
 
-PocketBase is still under active development and NOT recommended for production. Naturally, the same applies to PocketBun.
+Starting with 1.0.0, PocketBun follows [Semantic Versioning](https://semver.org/) independently of PocketBase. A major release signals a breaking change to the public API, deployment requirements, or minimum Bun version. This also applies when an upstream PocketBase update introduces the change. Minor releases add compatible features and improvements. Patch releases deliver compatible fixes.
+
+For stable 1.x releases, install Bun 1.5.0 or newer and run `bun add 'pocketbun@^1.0.0'`. Use that range in place of `"latest"` to stay on 1.x.
+
+To test a release candidate, use the exact version from its [GitHub release](https://github.com/pekeler/pocketbun/releases), for example `bun add --exact pocketbun@1.0.0-rc.1`. Candidates use the npm `next` tag. Switch back to the stable range after testing.
+
+You can also import `version` and `pocketbaseVersion` from `pocketbun`. Both values are version strings without a leading `v`.
+
+PocketBase remains under active development. Before upgrading a production deployment, read the [changelog](https://github.com/pekeler/pocketbun/blob/master/CHANGELOG.md), back up your data, and test migrations on a copy.
 
 ## Docs
 

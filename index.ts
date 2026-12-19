@@ -22,6 +22,7 @@ import {
   PocketBase,
   newPocketBase,
   newPocketBaseWithConfig,
+  pocketbaseVersion,
   Version,
   type PocketBaseConfig,
 } from "./src/pocketbase.ts";
@@ -94,6 +95,7 @@ export {
   NewWithConfig,
   PocketBase,
   type PocketBaseConfig,
+  pocketbaseVersion,
   Version,
   version,
 };

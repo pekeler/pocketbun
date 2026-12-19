@@ -1,5 +1,6 @@
-// PocketBun-only: validates the unavoidable version sources that cannot be
-// collapsed because npm needs package.json and upstream sync uses pocketbase_tag.txt.
+// PocketBun-only: check the independent package version, upstream target and Bun requirement.
+
+import { parseReleaseVersion } from "./release_version.ts";
 
 type PackageJson = {
   version?: unknown;
@@ -11,9 +12,9 @@ function fail(message: string): never {
   throw new Error(message);
 }
 
+const releaseVersion = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
 const pocketbaseTag = (await Bun.file("pocketbase_tag.txt").text()).trim();
-const tagMatch = pocketbaseTag.match(/^v([0-9]+\.[0-9]+\.[0-9]+)$/);
-if (!tagMatch) {
+if (!pocketbaseTag.startsWith("v") || !releaseVersion.test(pocketbaseTag.slice(1))) {
   fail(`Invalid pocketbase_tag.txt value '${pocketbaseTag}'. Expected vX.Y.Z.`);
 }
 
@@ -23,18 +24,22 @@ if (typeof packageJson.version !== "string") {
 }
 
 const packageVersion = packageJson.version;
-const versionMatch = packageVersion.match(/^([0-9]+\.[0-9]+\.[0-9]+)-pocketbun\.([0-9]+)$/);
-if (!versionMatch) {
-  fail(`Invalid package.json version '${packageVersion}'. Expected X.Y.Z-pocketbun.N.`);
-}
+const { candidate } = parseReleaseVersion(packageVersion);
 
-const upstreamVersion = tagMatch[1];
-const packageUpstreamVersion = versionMatch[1];
-if (packageUpstreamVersion !== upstreamVersion) {
-  fail(
-    `Version mismatch: pocketbase_tag.txt targets ${pocketbaseTag}, but package.json version is ${packageVersion}. ` +
-      `Expected package.json to start with ${upstreamVersion}-pocketbun.`,
-  );
+const template = (await Bun.file("create-pocketbun/template/simple/package.json").json()) as {
+  dependencies?: { pocketbun?: unknown };
+};
+const range = template.dependencies?.pocketbun;
+// Before the first stable release the existing generator installs npm's latest tag.
+const initialCandidate = packageVersion.startsWith("1.0.0-rc.") && range === "latest";
+if (
+  !initialCandidate &&
+  (typeof range !== "string" ||
+    !range.startsWith("^") ||
+    !releaseVersion.test(range.slice(1)) ||
+    (!candidate && !Bun.semver.satisfies(packageVersion, range)))
+) {
+  fail("Expected the starter to use a stable caret range compatible with the released PocketBun major.");
 }
 
 const bunEngine = packageJson.engines?.bun;
@@ -70,6 +75,9 @@ for (const path of [".github/workflows/ci.yml", ".github/workflows/cluster-runti
 }
 
 const readme = await Bun.file("README.md").text();
+if (!readme.includes(`Compatible with PocketBase \`${pocketbaseTag}\``)) {
+  fail(`Expected README.md to show compatibility with PocketBase ${pocketbaseTag}.`);
+}
 if (!readme.includes(`PocketBun requires Bun \`v${bunMinimum}\` or newer.`)) {
   fail(`Expected README.md to require Bun v${bunMinimum}.`);
 }

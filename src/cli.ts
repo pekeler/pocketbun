@@ -7,10 +7,11 @@ import type { ServeEvent } from "./core/events.ts";
 import { clusterEnabled, validateWorkerCount } from "./internal/cluster/context.ts";
 import { MustRegisterAsync as registerServerJS } from "./plugins/jsvm/jsvm.ts";
 import { MustRegister as registerMigrateCmd, TemplateLangJS as templateLangJS } from "./plugins/migratecmd/migratecmd.ts";
-import { newPocketBase, registerDefaultCommands } from "./pocketbase.ts";
+import { newPocketBase, pocketbaseVersion, registerDefaultCommands, version } from "./pocketbase.ts";
 
 export async function main(): Promise<void> {
   const app = newPocketBase();
+  app.rootCmd.version = `pocketbun ${version} (PocketBase v${pocketbaseVersion})`;
   const args = process.argv.slice(2);
 
   // ---------------------------------------------------------------

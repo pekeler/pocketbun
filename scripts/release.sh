@@ -7,8 +7,15 @@ cd "$ROOT_DIR"
 usage() {
   cat <<'USAGE'
 Usage:
-  bash scripts/release.sh dry <pocketbun|create-pocketbun>
-  bash scripts/release.sh publish <pocketbun|create-pocketbun>
+  bun run release:dry <version> [--rc N]
+  bun run release <version> [--rc N]
+  bun run release:create:dry
+  bun run release:create
+
+Examples:
+  bun run release 1.0.0 --rc 1   # 1.0.0-rc.1 on npm next
+  bun run release 1.0.0-rc.2     # 1.0.0-rc.2 on npm next
+  bun run release 1.0.0          # 1.0.0 on npm latest
 
 Environment:
   POCKETBUN_RELEASE_CI_WAIT_SECONDS  Seconds to wait for GitHub CI before publishing (default: 1800)
@@ -33,31 +40,18 @@ ensure_clean_tree() {
 ensure_unpublished() {
   local name="$1"
   local version="$2"
-  if [[ "$(npm_package_version_state "$name" "$version")" == "published" ]]; then
-    echo "Release blocked: ${name}@${version} already exists on npm." >&2
-    echo "Bump package.json version first." >&2
-    exit 1
-  fi
-}
-
-npm_package_version_state() {
-  local name="$1"
-  local version="$2"
   local output
 
   if output="$(npm view "${name}@${version}" version 2>&1)"; then
-    echo "published"
-    return 0
+    echo "Release blocked: ${name}@${version} already exists on npm." >&2
+    exit 1
   fi
 
-  if grep -Eq '(^|[[:space:]])(E404|404)([[:space:]]|$)' <<< "$output"; then
-    echo "missing"
-    return 0
+  if ! grep -Eq '(^|[[:space:]])(E404|404)([[:space:]]|$)' <<< "$output"; then
+    echo "Release blocked: unable to check npm for ${name}@${version}." >&2
+    echo "$output" >&2
+    exit 1
   fi
-
-  echo "Release blocked: unable to check npm for ${name}@${version}." >&2
-  echo "$output" >&2
-  exit 1
 }
 
 ensure_tag_missing() {
@@ -158,6 +152,12 @@ ensure_successful_ci_for_head() {
 
     case "$state" in
       success)
+        # Another task may have changed the checkout while CI was running.
+        ensure_clean_tree
+        if [[ "$(git rev-parse HEAD)" != "$sha" ]]; then
+          echo "Release blocked: HEAD changed while waiting for CI on ${sha}." >&2
+          exit 1
+        fi
         echo "CI passed: ${url}"
         return 0
         ;;
@@ -192,142 +192,17 @@ ensure_successful_ci_for_head() {
   done
 }
 
-release_changelog_section_count() {
-  local version="$1"
-  awk -v prefix="## ${version} - " '
-    index($0, prefix) == 1 { count++ }
-    END { print count + 0 }
-  ' CHANGELOG.md
-}
-
-validate_release_changelog_section() {
-  local version="$1"
-  local count
-  count="$(release_changelog_section_count "$version")"
-  if [[ "$count" -ne 1 ]]; then
-    echo "Release blocked: expected exactly one CHANGELOG.md release section for ${version}, found ${count}." >&2
-    exit 1
-  fi
-
-  if ! awk -v prefix="## ${version} - " '
-    index($0, prefix) == 1 { in_section = 1; next }
-    in_section && /^## / { exit }
-    in_section && /[^[:space:]]/ { found = 1 }
-    END { exit found ? 0 : 1 }
-  ' CHANGELOG.md; then
-    echo "Release blocked: CHANGELOG.md release section for ${version} is empty." >&2
-    exit 1
-  fi
-}
-
-changelog_state() {
-  local version="$1"
-  local generic_unreleased_header="## Unreleased"
-  local unreleased_header="## ${version} (Unreleased)"
-  local released_header_prefix="## ${version} - "
-
-  if [[ ! -f CHANGELOG.md ]]; then
-    echo "Release blocked: CHANGELOG.md is missing." >&2
-    exit 1
-  fi
-
-  if grep -Fq "$released_header_prefix" CHANGELOG.md; then
-    echo "released"
-    return 0
-  fi
-
-  if grep -Fqx "$generic_unreleased_header" CHANGELOG.md || grep -Fqx "$unreleased_header" CHANGELOG.md; then
-    echo "unreleased"
-    return 0
-  fi
-
-  echo "Release blocked: expected changelog header '$generic_unreleased_header', '$unreleased_header', or released header '${released_header_prefix}YYYY-MM-DD'." >&2
-  exit 1
-}
-
-has_unreleased_changelog() {
-  local version="$1"
-  grep -Fqx "## Unreleased" CHANGELOG.md || grep -Fqx "## ${version} (Unreleased)" CHANGELOG.md
-}
-
 publish_package() {
   local dir="$1"
   local dry="$2"
+  local dist_tag="$3"
   pushd "$dir" >/dev/null
   if [[ "$dry" -eq 1 ]]; then
-    npm publish --access public --tag latest --dry-run
+    npm publish --access public --tag "$dist_tag" --dry-run
   else
-    npm publish --access public --tag latest
+    npm publish --access public --tag "$dist_tag"
   fi
   popd >/dev/null
-}
-
-set_package_version() {
-  local version="$1"
-  bun --eval "
-const file = \"package.json\";
-const version = \"$version\";
-const data = JSON.parse(await Bun.file(file).text());
-data.version = version;
-await Bun.write(file, JSON.stringify(data, null, 2) + \"\\n\");
-"
-}
-
-retarget_versioned_unreleased_changelog() {
-  local from_version="$1"
-  local to_version="$2"
-  bun --eval "
-const file = \"CHANGELOG.md\";
-const from = \"## ${from_version} (Unreleased)\";
-const to = \"## ${to_version} (Unreleased)\";
-let text = (await Bun.file(file).text()).replace(/\\r\\n/g, \"\\n\");
-if (text.includes(from)) {
-  text = text.replace(from, to);
-  await Bun.write(file, text.endsWith(\"\\n\") ? text : text + \"\\n\");
-}
-"
-}
-
-prepare_next_pocketbun_version() {
-  local package_name="$1"
-  local package_version="$2"
-  local package_base
-  local package_suffix
-  local candidate_version
-  local candidate_suffix
-
-  if ! has_unreleased_changelog "$package_version"; then
-    return 0
-  fi
-
-  if [[ "$(npm_package_version_state "$package_name" "$package_version")" == "missing" ]]; then
-    return 0
-  fi
-
-  if [[ ! "$package_version" =~ ^([0-9]+\.[0-9]+\.[0-9]+)-pocketbun\.([0-9]+)$ ]]; then
-    echo "Release blocked: cannot auto-bump non-PocketBun version '${package_version}'." >&2
-    exit 1
-  fi
-
-  package_base="${BASH_REMATCH[1]}"
-  package_suffix="${BASH_REMATCH[2]}"
-  candidate_suffix=$((package_suffix + 1))
-
-  while true; do
-    candidate_version="${package_base}-pocketbun.${candidate_suffix}"
-    if [[ "$(npm_package_version_state "$package_name" "$candidate_version")" == "missing" ]]; then
-      break
-    fi
-    candidate_suffix=$((candidate_suffix + 1))
-  done
-
-  echo "==> Prepare ${package_name}@${candidate_version}"
-  echo "${package_name}@${package_version} already exists on npm; using next unpublished PocketBun patch."
-  set_package_version "$candidate_version"
-  retarget_versioned_unreleased_changelog "$package_version" "$candidate_version"
-  bun run docs:version
-  git add package.json docs/_data/pocketbun.yml CHANGELOG.md
-  git commit -m "chore: prepare ${candidate_version}"
 }
 
 push_release_head() {
@@ -335,82 +210,61 @@ push_release_head() {
   git push
 }
 
-today_utc() {
-  date -u +"%Y-%m-%d"
-}
-
-finalize_changelog_release() {
-  local version="$1"
-  local release_date="$2"
-  bun --eval "
-const file = \"CHANGELOG.md\";
-const version = \"$version\";
-const releaseDate = \"$release_date\";
-const genericFrom = \"## Unreleased\";
-const versionedFrom = \"## \" + version + \" (Unreleased)\";
-const to = \"## \" + version + \" - \" + releaseDate;
-let text = (await Bun.file(file).text()).replace(/\\r\\n/g, \"\\n\");
-const from = text.includes(genericFrom) ? genericFrom : versionedFrom;
-if (!text.includes(from)) {
-  throw new Error(\"Missing changelog header: \" + genericFrom + \" or \" + versionedFrom);
-}
-text = text.replace(from, to);
-await Bun.write(file, text.endsWith(\"\\n\") ? text : text + \"\\n\");
-"
-}
-
-release_pocketbun() {
+release_pocketbun() (
   local mode="$1"
-  local package_json="package.json"
-  local package_name
-  local package_version
-  local release_tag
-  local changelog_status
+  local version="$2"
+  local release_tag="v${version}"
+  local dist_tag="latest"
+  local files=(package.json docs/_data/pocketbun.yml CHANGELOG.md create-pocketbun/template/simple/package.json)
 
-  package_name="$(json_field "$package_json" "name")"
-  package_version="$(json_field "$package_json" "version")"
+  # Prepare both modes from the same tracked files. A preview or failed preflight
+  # must not modify the working tree, its generated docs, or its dist/ directory.
+  local staging
+  staging="$(mktemp -d)"
+  trap 'rm -rf -- "$staging"' EXIT
+  git checkout-index --all --prefix="$staging/"
+  ln -s "$ROOT_DIR/node_modules" "$staging/node_modules"
+  (
+    cd "$staging"
+    bun scripts/release_version.ts "$version"
+    bun run docs:version
+    bun run check:versions
+  )
 
-  if [[ "$mode" == "publish" ]]; then
-    ensure_npm_auth
-    prepare_next_pocketbun_version "$package_name" "$package_version"
+  if [[ "$version" == *-rc.* ]]; then
+    dist_tag="next"
   fi
-
-  package_version="$(json_field "$package_json" "version")"
-  release_tag="v${package_version}"
-  changelog_status="$(changelog_state "$package_version")"
-
-  ensure_unpublished "$package_name" "$package_version"
+  echo "==> pocketbun@${version} (npm ${dist_tag}, Git ${release_tag})"
+  ensure_unpublished pocketbun "$version"
   ensure_tag_missing "$release_tag"
 
   if [[ "$mode" == "dry" ]]; then
-    echo "==> Dry-run ${package_name}@${package_version}"
-    publish_package "$ROOT_DIR" 1
+    publish_package "$staging" 1 "$dist_tag"
     echo "Dry-run complete."
     return 0
   fi
 
-  local release_date
-  release_date="$(today_utc)"
-
-  if [[ "$changelog_status" == "unreleased" ]]; then
-    echo "==> Finalize release notes for ${package_version}"
-    finalize_changelog_release "$package_version" "$release_date"
-    git add CHANGELOG.md
-    git commit -m "chore(release): ${package_version}"
-  else
-    echo "==> Release notes for ${package_version} already finalized; continuing."
+  ensure_npm_auth
+  ensure_clean_tree
+  local file
+  for file in "${files[@]}"; do
+    if ! cmp -s "$staging/$file" "$file"; then
+      cp "$staging/$file" "$file"
+    fi
+  done
+  if ! git diff --quiet -- "${files[@]}"; then
+    git add -- "${files[@]}"
+    git commit -m "chore(release): ${version}"
   fi
 
-  validate_release_changelog_section "$package_version"
   push_release_head
   ensure_successful_ci_for_head
 
-  echo "==> Publish ${package_name}@${package_version}"
-  publish_package "$ROOT_DIR" 0
-
-  git tag -m "Release ${package_name}@${package_version}" "$release_tag"
+  echo "==> Publish pocketbun@${version}"
+  publish_package "$ROOT_DIR" 0 "$dist_tag"
+  git tag -m "Release pocketbun@${version}" "$release_tag"
   git push origin "$release_tag"
-}
+)
 
 release_create_pocketbun() {
   local mode="$1"
@@ -433,7 +287,7 @@ release_create_pocketbun() {
 
   if [[ "$mode" == "dry" ]]; then
     echo "==> Dry-run ${package_name}@${package_version}"
-    publish_package "$package_dir" 1
+    publish_package "$package_dir" 1 latest
     echo "Dry-run complete."
     return 0
   fi
@@ -442,50 +296,47 @@ release_create_pocketbun() {
   ensure_successful_ci_for_head
 
   echo "==> Publish ${package_name}@${package_version}"
-  publish_package "$package_dir" 0
+  publish_package "$package_dir" 0 latest
 
   git tag -m "Release ${package_name}@${package_version}" "$release_tag"
   git push origin "$release_tag"
 }
 
 MODE="${1:-}"
-if [[ -z "$MODE" ]]; then
-  usage
+TARGET="${2:-}"
+if [[ -z "$TARGET" || ( "$MODE" != "dry" && "$MODE" != "publish" ) ]]; then
+  usage >&2
   exit 1
 fi
-shift || true
-
-TARGET="${1:-}"
-if [[ -z "$TARGET" ]]; then
+shift 2
+if [[ "${1:-}" == "--help" ]]; then
   usage
-  exit 1
+  exit 0
 fi
-shift || true
-
-if [[ $# -gt 0 ]]; then
-  echo "Unknown option: $1" >&2
-  usage
-  exit 1
-fi
-
-if [[ "$MODE" != "dry" && "$MODE" != "publish" ]]; then
-  echo "Unknown command: $MODE" >&2
-  usage
-  exit 1
-fi
-
-ensure_clean_tree
 
 case "$TARGET" in
   pocketbun)
-    release_pocketbun "$MODE"
+    if [[ $# == 3 && "$2" == "--rc" && "$3" =~ ^[1-9][0-9]*$ ]]; then
+      VERSION="$1-rc.$3"
+    elif [[ $# == 1 ]]; then
+      VERSION="$1"
+    else
+      usage >&2
+      exit 1
+    fi
+    ensure_clean_tree
+    release_pocketbun "$MODE" "$VERSION"
     ;;
   create-pocketbun)
+    if [[ $# != 0 ]]; then
+      usage >&2
+      exit 1
+    fi
+    ensure_clean_tree
     release_create_pocketbun "$MODE"
     ;;
   *)
-    echo "Unknown package target: $TARGET" >&2
-    usage
+    usage >&2
     exit 1
     ;;
 esac

@@ -141,7 +141,7 @@ describe("Command", () => {
   });
 
   it("Execute prints version with --version", async () => {
-    const root = new Command({ Use: "pocketbun", Version: "0.36.2-pocketbun.0" });
+    const root = new Command({ Use: "pocketbun", Version: "1.0.0" });
 
     let out = "";
     root.SetOut({
@@ -152,7 +152,7 @@ describe("Command", () => {
 
     const err = await root.Execute(["--version"]);
     expect(err).toBeNull();
-    expect(out.trim()).toBe("0.36.2-pocketbun.0");
+    expect(out.trim()).toBe("1.0.0");
   });
 
   it("Execute handles root flags before subcommands", async () => {
