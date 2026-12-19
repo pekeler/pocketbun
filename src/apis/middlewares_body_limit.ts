@@ -78,11 +78,20 @@ export async function applyBodyLimit(event: RequestEvent, limitBytes: number): P
   }
 
   const rawContentLength = event.request.headers.get("content-length");
-  if (rawContentLength && rawContentLength !== "") {
-    const contentLength = Number(rawContentLength);
-    if (Number.isFinite(contentLength)) {
-      if (contentLength > limitBytes) {
-        return requestEntityTooLarge(event);
+  const hasTransferEncoding = event.request.headers.has("transfer-encoding");
+  if (!hasTransferEncoding && rawContentLength !== null) {
+    const trimmed = rawContentLength.trim();
+    if (/^\d+$/.test(trimmed)) {
+      const contentLength = Number(trimmed);
+      if (Number.isSafeInteger(contentLength)) {
+        if (contentLength > limitBytes) {
+          return requestEntityTooLarge(event);
+        }
+        // HTTP framing (Bun.serve) strictly enforces Content-Length, so a body with
+        // Content-Length <= limitBytes cannot deliver more than limitBytes. Avoid eagerly
+        // buffering the stream so large uploads spool in O(1) memory and JSON writes avoid
+        // double-reading the request body.
+        return null;
       }
     }
   }

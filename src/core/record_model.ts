@@ -32,27 +32,25 @@ export const internalCustomFieldKeyPrefix = "@pbInternal";
 export class Record {
   id: string;
   #collection: Collection;
-  #data: RecordData;
-  #originalData: RecordData;
+  #data: Map<string, unknown> | null = null;
+  #originalData: Map<string, unknown>;
   #isNew: boolean;
   #exportCustomData = false;
   #ignoreEmailVisibility = false;
   #ignoreUnchangedFields = false;
-  #customVisibility = new Store<string, boolean>();
+  #customVisibility: Map<string, boolean> | null = null;
   #expand: Store<string, unknown> | null = null;
   #hookTags: string[] | null = null;
   #fieldInterceptors: RecordInterceptor[] | null = null;
 
   static fromRow(collection: Collection, row: RecordData): Record {
-    const record = new Record(collection, {}, false);
-    record.#data = {};
-    record.#originalData = {};
+    const record = new Record(collection, undefined, false);
 
     for (const field of collection.Fields) {
       const name = field.GetName();
       const raw = Object.prototype.hasOwnProperty.call(row, name) ? normalizeRowValue(row[name]) : null;
       const prepared = field.PrepareValue(record, raw);
-      record.#originalData[name] = prepared;
+      record.#originalData.set(name, prepared);
       if (name === FieldNameId) {
         record.id = toStringValue(prepared);
       }
@@ -61,32 +59,40 @@ export class Record {
     return record;
   }
 
-  constructor(collection: Collection, data: RecordData = {}, isNew = false) {
+  constructor(collection: Collection, data?: RecordData, isNew = false) {
     this.#collection = collection;
-    this.#data = {};
-    this.#originalData = {};
+    this.#data = null;
+    this.#originalData = new Map();
     this.id = "";
     this.#isNew = isNew;
 
     if (isNew) {
+      this.#data = new Map();
       for (const field of collection.Fields) {
         const name = field.GetName();
         if (name === FieldNameId) {
           continue;
         }
         const prepared = field.PrepareValue(this, null);
-        this.#originalData[name] = prepared;
+        this.#originalData.set(name, prepared);
         // Deviation: mirror defaults into #data to emulate Go's store.GetOk fallback behavior.
-        this.#data[name] = prepared;
+        this.#data.set(name, prepared);
       }
 
-      this.Load(data);
+      if (data) {
+        this.Load(data);
+      }
       return;
     }
 
-    this.#data = { ...data };
-    this.#originalData = { ...data };
-    this.id = typeof data.id === "string" ? data.id : "";
+    if (data) {
+      const entries = Object.entries(data);
+      if (entries.length > 0) {
+        this.#data = new Map(entries);
+        this.#originalData = new Map(entries);
+      }
+      this.id = typeof data.id === "string" ? data.id : "";
+    }
   }
 
   collection(): Collection {
@@ -99,20 +105,23 @@ export class Record {
 
   set Id(value: string) {
     this.id = toStringValue(value);
-    this.#data.id = this.id;
+    if (!this.#data) {
+      this.#data = new Map();
+    }
+    this.#data.set(FieldNameId, this.id);
   }
 
   getRawDataValue(field: string): unknown {
-    return this.#data[field];
+    return this.#data?.get(field);
   }
 
   getRawDataBool(field: string): boolean {
-    return Boolean(this.#data[field]);
+    return Boolean(this.#data?.get(field));
   }
 
   GetRaw(field: string): unknown {
-    if (Object.prototype.hasOwnProperty.call(this.#data, field)) {
-      const value = this.#data[field];
+    if (this.#data) {
+      const value = this.#data.get(field);
       if (value !== undefined) {
         return value;
       }
@@ -123,7 +132,7 @@ export class Record {
     if (field === FieldNameExpand) {
       return this.Expand();
     }
-    return this.#originalData[field];
+    return this.#originalData.get(field);
   }
 
   getRaw(field: string): unknown {
@@ -139,7 +148,10 @@ export class Record {
       }
       return;
     }
-    this.#data[field] = value;
+    if (!this.#data) {
+      this.#data = new Map();
+    }
+    this.#data.set(field, value);
     if (field === FieldNameId) {
       this.id = toStringValue(value);
     }
@@ -161,8 +173,12 @@ export class Record {
     if (!this.id) {
       return new Error("missing record primary key");
     }
-    this.#originalData = { ...this.#originalData, ...this.#data };
-    this.#data = {};
+    if (this.#data) {
+      for (const [key, value] of this.#data) {
+        this.#originalData.set(key, value);
+      }
+      this.#data = null;
+    }
     this.#isNew = false;
     return null;
   }
@@ -320,7 +336,7 @@ export class Record {
   }
 
   LastSavedPK(): string {
-    const pk = this.#originalData.id;
+    const pk = this.#originalData.get(FieldNameId);
     return typeof pk === "string" ? pk : "";
   }
 
@@ -339,11 +355,10 @@ export class Record {
   Original(): Record {
     // Deviation: Original() immediately overwrites the constructor-managed
     // record state, so avoid the heavier isNew=true field-default initialization.
-    const original = new Record(this.#collection, {}, false);
-    original.#data = {};
-    original.#originalData = { ...this.#originalData };
-    const savedId = typeof original.#originalData.id === "string" ? original.#originalData.id : "";
-    if (savedId) {
+    const original = new Record(this.#collection, undefined, false);
+    original.#originalData = new Map(this.#originalData);
+    const savedId = original.#originalData.get(FieldNameId);
+    if (typeof savedId === "string" && savedId) {
       original.id = savedId;
       original.#isNew = false;
     } else {
@@ -366,13 +381,13 @@ export class Record {
 
   Clone(): Record {
     const clone = this.Original();
-    clone.#data = { ...this.#data };
+    clone.#data = this.#data ? new Map(this.#data) : null;
     clone.#exportCustomData = this.#exportCustomData;
     clone.#ignoreEmailVisibility = this.#ignoreEmailVisibility;
     clone.#ignoreUnchangedFields = this.#ignoreUnchangedFields;
-    clone.#customVisibility.reset(Object.fromEntries(this.#customVisibility.getAll()));
+    clone.#customVisibility = this.#customVisibility ? new Map(this.#customVisibility) : null;
     if (this.#expand) {
-      clone.SetExpand(Object.fromEntries(this.#expand.getAll()));
+      clone.SetExpand(this.#expand.toJSON());
     }
     clone.Id = this.id;
     return clone;
@@ -394,15 +409,19 @@ export class Record {
       knownFields.add(field.GetName());
     }
 
-    const merged = { ...this.#originalData, ...this.#data };
-    for (const [key, value] of Object.entries(merged)) {
-      if (knownFields.has(key)) {
-        continue;
-      }
-      if (key.startsWith(internalCustomFieldKeyPrefix)) {
+    for (const [key, value] of this.#originalData) {
+      if (knownFields.has(key) || key.startsWith(internalCustomFieldKeyPrefix)) {
         continue;
       }
       result[key] = value;
+    }
+    if (this.#data) {
+      for (const [key, value] of this.#data) {
+        if (knownFields.has(key) || key.startsWith(internalCustomFieldKeyPrefix)) {
+          continue;
+        }
+        result[key] = value;
+      }
     }
 
     return result;
@@ -412,7 +431,7 @@ export class Record {
     if (!this.#expand) {
       return {};
     }
-    return Object.fromEntries(this.#expand.getAll());
+    return this.#expand.toJSON();
   }
 
   HasExpand(): boolean {
@@ -539,6 +558,9 @@ export class Record {
   }
 
   Hide(...fieldNames: string[]): this {
+    if (!this.#customVisibility) {
+      this.#customVisibility = new Map();
+    }
     for (const name of fieldNames) {
       this.#customVisibility.set(name, false);
     }
@@ -546,6 +568,9 @@ export class Record {
   }
 
   Unhide(...fieldNames: string[]): this {
+    if (!this.#customVisibility) {
+      this.#customVisibility = new Map();
+    }
     for (const name of fieldNames) {
       this.#customVisibility.set(name, true);
     }
@@ -769,65 +794,118 @@ export class Record {
     return this.isSuperuser();
   }
 
-  export(options: RecordExportOptions = {}): RecordData {
-    const exportData: RecordData = {};
-    const includeHidden = Boolean(options.includeHidden);
-    const ignoreEmailVisibility = Boolean(options.ignoreEmailVisibility) || this.#ignoreEmailVisibility;
-    const hasCustomVisibility = this.#customVisibility.length() > 0;
-    const customVisibility = hasCustomVisibility ? this.#customVisibility.getAll() : null;
+  #getWithFinders(field: string, getterFinders: GetterFinder[]): unknown {
+    if (field === FieldNameExpand) {
+      return this.Expand();
+    }
+    for (let i = 0; i < getterFinders.length; i += 1) {
+      const getter = getterFinders[i]!.FindGetter(field);
+      if (getter) {
+        return getter(this);
+      }
+    }
+    return this.GetRaw(field);
+  }
 
-    for (const field of this.#collection.Fields) {
+  export(options: RecordExportOptions = {}): RecordData {
+    return this.#exportInternal(Boolean(options.includeHidden), Boolean(options.ignoreEmailVisibility), false);
+  }
+
+  // PocketBun perf helper: exports a plain JSON-ready object with nested Records
+  // and custom toJSON values (DateTime, GeoPoint, JSONRaw, etc.) unwrapped so
+  // JSON.stringify stays on JavaScriptCore's fast path without per-field toJSON callbacks.
+  exportJSONPayload(): RecordData {
+    return this.#exportInternal(false, false, true);
+  }
+
+  #exportInternal(includeHidden: boolean, ignoreEmailVisibilityOption: boolean, plainJSON: boolean): RecordData {
+    const exportData: RecordData = {};
+    const isAuth = this.#collection.isAuth();
+    const ignoreEmailVisibility = ignoreEmailVisibilityOption || this.#ignoreEmailVisibility;
+    const hideEmail = isAuth && !ignoreEmailVisibility && !this.GetBool(FieldNameEmailVisibility);
+    const customVisibility = this.#customVisibility;
+    const hasCustomVisibility = customVisibility !== null && customVisibility.size > 0;
+    const fields = this.#collection.Fields;
+    let hasIdField = false;
+
+    // Collect GetterFinder fields once to avoid an O(N^2) field scan inside export().
+    let getterFinders: GetterFinder[] | null = null;
+    for (let i = 0; i < fields.length; i += 1) {
+      const candidate = fields[i] as unknown as GetterFinder;
+      if (typeof candidate.FindGetter === "function") {
+        if (!getterFinders) {
+          getterFinders = [];
+        }
+        getterFinders.push(candidate);
+      }
+    }
+
+    for (let i = 0; i < fields.length; i += 1) {
+      const field = fields[i]!;
       const name = field.GetName();
-      const custom = customVisibility?.get(name);
+      if (isAuth && (name === FieldNamePassword || name === FieldNameTokenKey || (hideEmail && name === FieldNameEmail))) {
+        continue;
+      }
+      const custom = hasCustomVisibility ? customVisibility.get(name) : undefined;
       const isVisible = custom ?? (includeHidden ? true : !field.GetHidden());
       if (!isVisible) {
         continue;
       }
-      exportData[name] = this.Get(name);
+      if (name === FieldNameId) {
+        hasIdField = true;
+      }
+      const value = getterFinders ? this.#getWithFinders(name, getterFinders) : this.GetRaw(name);
+      exportData[name] = plainJSON ? normalizeJSONExportValue(value) : value;
     }
 
     if (this.#exportCustomData) {
       for (const [key, value] of Object.entries(this.CustomData())) {
-        const customFlag = customVisibility?.get(key);
+        if (isAuth && (key === FieldNamePassword || key === FieldNameTokenKey || (hideEmail && key === FieldNameEmail))) {
+          continue;
+        }
+        const customFlag = hasCustomVisibility ? customVisibility.get(key) : undefined;
         if (customFlag === false) {
           continue;
         }
-        exportData[key] = value;
+        if (key === FieldNameId) {
+          hasIdField = true;
+        }
+        exportData[key] = plainJSON ? normalizeJSONExportValue(value) : value;
       }
     }
 
-    if (!Object.prototype.hasOwnProperty.call(exportData, FieldNameId)) {
+    if (!hasIdField) {
       exportData[FieldNameId] = this.id;
     }
 
-    if (this.#collection.isAuth()) {
-      delete exportData[FieldNamePassword];
-      delete exportData[FieldNameTokenKey];
-
-      if (!ignoreEmailVisibility && !this.GetBool(FieldNameEmailVisibility)) {
-        delete exportData[FieldNameEmail];
-      }
-    }
-
-    const collectionIdVisible = customVisibility?.get(FieldNameCollectionId);
+    const collectionIdVisible = hasCustomVisibility ? customVisibility.get(FieldNameCollectionId) : undefined;
     if (!hasCustomVisibility || collectionIdVisible !== false) {
       exportData[FieldNameCollectionId] = this.#collection.id;
     }
-    const collectionNameVisible = customVisibility?.get(FieldNameCollectionName);
+    const collectionNameVisible = hasCustomVisibility ? customVisibility.get(FieldNameCollectionName) : undefined;
     if (!hasCustomVisibility || collectionNameVisible !== false) {
       exportData[FieldNameCollectionName] = this.#collection.name;
     }
 
-    const expandVisible = customVisibility?.get(FieldNameExpand);
+    const expandVisible = hasCustomVisibility ? customVisibility.get(FieldNameExpand) : undefined;
     if ((!hasCustomVisibility || expandVisible !== false) && this.#expand) {
-      exportData[FieldNameExpand] = Object.fromEntries(this.#expand.getAll());
+      const rawExpand = this.#expand.toJSON();
+      if (plainJSON) {
+        const exportedExpand: RecordData = {};
+        for (const [key, value] of Object.entries(rawExpand)) {
+          exportedExpand[key] = normalizeJSONExportValue(value);
+        }
+        exportData[FieldNameExpand] = exportedExpand;
+      } else {
+        exportData[FieldNameExpand] = rawExpand;
+      }
     }
 
     return exportData;
   }
 
   publicExport(): RecordData {
-    return this.export();
+    return this.#exportInternal(false, false, false);
   }
 
   PublicExport(): RecordData {
@@ -835,11 +913,11 @@ export class Record {
   }
 
   toJSON(): RecordData {
-    return this.publicExport();
+    return this.exportJSONPayload();
   }
 
   MarshalJSON(): string {
-    return JSON.stringify(this.publicExport());
+    return JSON.stringify(this.exportJSONPayload());
   }
 
   marshalJSON(): string {
@@ -977,4 +1055,36 @@ function valuesEqual(left: unknown, right: unknown): boolean {
   } catch {
     return false;
   }
+}
+
+function normalizeJSONExportValue(value: unknown): unknown {
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+  if (value instanceof Record) {
+    return value.exportJSONPayload();
+  }
+  if (Array.isArray(value)) {
+    let hasObjectItem = false;
+    for (let i = 0; i < value.length; i += 1) {
+      const item = value[i];
+      if (item !== null && typeof item === "object") {
+        hasObjectItem = true;
+        break;
+      }
+    }
+    if (!hasObjectItem) {
+      return value;
+    }
+    const normalized = new Array<unknown>(value.length);
+    for (let i = 0; i < value.length; i += 1) {
+      normalized[i] = normalizeJSONExportValue(value[i]);
+    }
+    return normalized;
+  }
+  const jsonable = value as { toJSON?: () => unknown };
+  if (typeof jsonable.toJSON === "function") {
+    return jsonable.toJSON();
+  }
+  return value;
 }

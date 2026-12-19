@@ -1,42 +1,26 @@
-// PocketBun-only: tests worker path resolution for source and bundled CLI runtimes.
+// PocketBun-only: tests LogWriter worker lifecycle and synchronous SQLite fallback.
 
+import { Database } from "bun:sqlite";
 import { describe, expect, it, spyOn } from "bun:test";
-import { resolve } from "node:path";
-import { resolveLogWriterWorkerScriptPath } from "./log_writer.ts";
-
-describe("resolveLogWriterWorkerScriptPath", () => {
-  it("prefers local worker path when running from source", () => {
-    const baseDir = resolve("repo", "src", "tools", "logger");
-    const workerPath = resolve("repo", "src", "tools", "logger", "log_writer_worker.ts");
-    const result = resolveLogWriterWorkerScriptPath(baseDir, (path) => path === workerPath);
-
-    expect(result).toBe(workerPath);
-  });
-
-  it("resolves source worker path from bundled dist entrypoint", () => {
-    const baseDir = resolve("repo", "dist", "src");
-    const workerPath = resolve("repo", "src", "tools", "logger", "log_writer_worker.ts");
-    const result = resolveLogWriterWorkerScriptPath(baseDir, (path) => path === workerPath);
-
-    expect(result).toBe(workerPath);
-  });
-
-  it("returns null when no candidate worker path exists", () => {
-    const result = resolveLogWriterWorkerScriptPath(resolve("repo", "unknown"), () => false);
-
-    expect(result).toBeNull();
-  });
-});
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { LogWriter } from "./log_writer.ts";
 
 describe("LogWriter", () => {
-  it("waits for worker termination and closes repeatedly", async () => {
+  it.serial("uses static worker URL, waits for termination, and closes repeatedly", async () => {
     const fakeWorker = new FakeWorker();
+    let capturedUrl: string | URL | undefined;
     using workerSpy = spyOn(globalThis, "Worker");
-    (workerSpy as unknown as { mockImplementation(implementation: () => Worker): void }).mockImplementation(
-      () => fakeWorker as unknown as Worker,
-    );
-    const { LogWriter } = await import("./log_writer.ts");
+    (
+      workerSpy as unknown as { mockImplementation(implementation: (scriptURL: string | URL) => Worker): void }
+    ).mockImplementation((scriptURL) => {
+      capturedUrl = scriptURL;
+      return fakeWorker as unknown as Worker;
+    });
+
     const writer = new LogWriter("unused.db");
+    expect(String(capturedUrl)).toEndWith("/log_writer_worker.js");
 
     let resolved = false;
     const closePromise = writer.close().then(() => {
@@ -53,6 +37,56 @@ describe("LogWriter", () => {
 
     expect(resolved).toBe(true);
     expect(fakeWorker.terminateCalls).toBe(1);
+  });
+
+  it.serial("falls back to synchronous SQLite when Worker fails during init", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "pb-log-writer-fallback-"));
+    const dbPath = join(dir, "logs.db");
+    try {
+      const setupDb = new Database(dbPath);
+      setupDb.run("CREATE TABLE items (name TEXT)");
+      setupDb.close();
+
+      const failingWorker = new FailingWorker();
+      using workerSpy = spyOn(globalThis, "Worker");
+      (workerSpy as unknown as { mockImplementation(implementation: () => Worker): void }).mockImplementation(
+        () => failingWorker as unknown as Worker,
+      );
+
+      const writer = new LogWriter(dbPath);
+      const err = await writer.run("INSERT INTO {{items}} ([[name]]) VALUES (?)", ["fallback"]);
+      expect(err).toBeNull();
+      await writer.close();
+
+      const verifyDb = new Database(dbPath);
+      const rows = verifyDb.query("SELECT name FROM items").all() as Array<{ name: string }>;
+      verifyDb.close();
+      expect(rows).toEqual([{ name: "fallback" }]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("writes logs via the real background worker", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "pb-log-writer-real-"));
+    const dbPath = join(dir, "logs.db");
+    try {
+      const setupDb = new Database(dbPath);
+      setupDb.run("CREATE TABLE items (name TEXT)");
+      setupDb.close();
+
+      const writer = new LogWriter(dbPath);
+      const err = await writer.run("INSERT INTO {{items}} ([[name]]) VALUES (?)", ["from-worker"]);
+      expect(err).toBeNull();
+      await writer.close();
+
+      const verifyDb = new Database(dbPath);
+      const rows = verifyDb.query("SELECT name FROM items").all() as Array<{ name: string }>;
+      verifyDb.close();
+      expect(rows).toEqual([{ name: "from-worker" }]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -71,4 +105,17 @@ class FakeWorker extends EventTarget {
   terminate(): void {
     this.terminateCalls += 1;
   }
+}
+
+class FailingWorker extends EventTarget {
+  onerror: ((this: Worker, ev: ErrorEvent) => unknown) | null = null;
+  onmessage: ((this: Worker, ev: MessageEvent) => unknown) | null = null;
+
+  postMessage(): void {
+    queueMicrotask(() => {
+      this.onerror?.call(this as unknown as Worker, new ErrorEvent("error", { message: "worker load failed" }));
+    });
+  }
+
+  terminate(): void {}
 }

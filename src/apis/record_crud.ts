@@ -343,7 +343,7 @@ async function recordsList(app: App, event: RequestEvent): Promise<Response> {
       };
     }
 
-    return event.json(200, hookEvent.Result);
+    return event.json(200, serializeSearchResultForJSON(hookEvent.Result));
   };
 
   const listHook = app.OnRecordsListRequest();
@@ -361,7 +361,7 @@ async function recordsList(app: App, event: RequestEvent): Promise<Response> {
   }
 
   if (hookEvent.Result) {
-    return event.json(200, hookEvent.Result);
+    return event.json(200, serializeSearchResultForJSON(hookEvent.Result));
   }
 
   return badRequest(event, "");
@@ -435,7 +435,7 @@ async function recordView(app: App, event: RequestEvent): Promise<Response> {
       if (enrichErr) {
         return internalServerError(event, "Failed to enrich record", enrichErr);
       }
-      return event.json(200, recordRef.publicExport());
+      return event.json(200, recordRef.exportJSONPayload());
     };
 
     const viewHook = app.OnRecordViewRequest();
@@ -616,7 +616,7 @@ export async function recordCreate(app: App, event: RequestEvent, createHook = a
       return internalServerError(event, "Failed to enrich record", enrichErr);
     }
 
-    return event.json(200, targetRecord.publicExport());
+    return event.json(200, targetRecord.exportJSONPayload());
   };
 
   if (createHook.Length() === 0) {
@@ -639,7 +639,7 @@ export async function recordCreate(app: App, event: RequestEvent, createHook = a
     return internalServerError(event, "Failed to enrich record", enrichErr);
   }
 
-  return event.json(200, record.publicExport());
+  return event.json(200, record.exportJSONPayload());
 }
 
 export async function recordUpdate(app: App, event: RequestEvent, updateHook = app.OnRecordUpdateRequest()): Promise<Response> {
@@ -758,7 +758,7 @@ export async function recordUpdate(app: App, event: RequestEvent, updateHook = a
       return internalServerError(event, "Failed to enrich record", enrichErr);
     }
 
-    return event.json(200, targetRecord.publicExport());
+    return event.json(200, targetRecord.exportJSONPayload());
   };
 
   // Deviation: skip hook trigger wiring when there are no handlers.
@@ -780,7 +780,7 @@ export async function recordUpdate(app: App, event: RequestEvent, updateHook = a
     return internalServerError(event, "Failed to enrich record", enrichErr);
   }
 
-  return event.json(200, record.publicExport());
+  return event.json(200, record.exportJSONPayload());
 }
 
 export async function recordDelete(app: App, event: RequestEvent, deleteHook = app.OnRecordDeleteRequest()): Promise<Response> {
@@ -1550,6 +1550,22 @@ function internalServerError(event: RequestEvent, message: string, err: unknown 
     message: message || "Something went wrong while processing your request.",
     data,
   });
+}
+
+function serializeSearchResultForJSON(result: SearchResult<unknown>): SearchResult<unknown> {
+  const sourceItems = result.items;
+  const items = new Array<unknown>(sourceItems.length);
+  for (let i = 0; i < sourceItems.length; i += 1) {
+    const item = sourceItems[i];
+    items[i] = item instanceof RecordModel ? item.exportJSONPayload() : item;
+  }
+  return {
+    items,
+    page: result.page,
+    perPage: result.perPage,
+    totalItems: result.totalItems,
+    totalPages: result.totalPages,
+  };
 }
 
 function appendWhere(baseSql: string, clause: string): string {

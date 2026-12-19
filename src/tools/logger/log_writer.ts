@@ -1,9 +1,6 @@
 // PocketBun-only: log writer helper that offloads log DB writes to a worker.
 
 import { Database, type SQLQueryBindings } from "bun:sqlite";
-import { existsSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
 import { applyDefaultDbPragmas } from "../dbx/connect_pragmas.ts";
 import { rewriteDbxIdentifiers } from "../dbx/identifiers.ts";
 
@@ -34,13 +31,22 @@ export class LogWriter {
   private workerClosedPromise: Promise<void> | null = null;
 
   constructor(dbPath: string) {
-    const workerScriptPath = resolveLogWriterWorkerScriptPath(dirname(fileURLToPath(import.meta.url)));
-    if (workerScriptPath) {
-      this.#worker = new Worker(pathToFileURL(workerScriptPath), { type: "module" });
+    // Use a static relative `.js` URL so Bun resolves `log_writer_worker.ts` from source,
+    // locates `dist/log_writer_worker.js` from the split npm bundle, and statically bundles
+    // the worker into `bun compile` AOT executables without falling back to main-thread SQLite.
+    let worker: Worker | null = null;
+    try {
+      worker = new Worker(new URL("./log_writer_worker.js", import.meta.url), { type: "module" });
+    } catch {
+      worker = null;
+    }
+
+    if (worker) {
+      this.#worker = worker;
       this.workerClosedPromise = new Promise<void>((resolveClosed) => {
-        this.#worker?.addEventListener("close", () => resolveClosed(), { once: true });
+        worker.addEventListener("close", () => resolveClosed(), { once: true });
       });
-      this.#worker.onmessage = (event) => {
+      worker.onmessage = (event) => {
         const data = event.data as WorkerResponse;
         if (data.id === -1 && this.#readyResolve) {
           this.#ready = Boolean(data.ok);
@@ -53,13 +59,19 @@ export class LogWriter {
           this.#closeResolve = null;
         }
       };
-      this.#worker.onerror = (event) => {
+      worker.onerror = (event) => {
         const error = event instanceof ErrorEvent ? (event.error ?? new Error(event.message)) : new Error("worker error");
-        console.error("Log writer worker error", error);
-        if (this.#readyResolve) {
+        if (this.#readyResolve && !this.#ready && !this.#closed) {
+          // Worker script failed to boot (e.g., custom bundle without emitted worker file);
+          // fall back to synchronous SQLite so logging continues working.
+          this.#worker = null;
+          this.workerClosedPromise = null;
+          this.#openSyncDb(dbPath);
           this.#readyResolve();
           this.#readyResolve = null;
+          return;
         }
+        console.error("Log writer worker error", error);
         if (this.#closeResolve) {
           this.#closeResolve();
           this.#closeResolve = null;
@@ -69,11 +81,14 @@ export class LogWriter {
       this.#readyPromise = new Promise<void>((resolveReady) => {
         this.#readyResolve = resolveReady;
       });
-      this.#worker.postMessage({ type: "init", dbPath });
+      worker.postMessage({ type: "init", dbPath });
       return;
     }
 
-    // Fallback for bundled CLI runs where the worker module isn't emitted as a standalone file.
+    this.#openSyncDb(dbPath);
+  }
+
+  #openSyncDb(dbPath: string): void {
     try {
       this.#syncDb = new Database(dbPath);
       applyDefaultDbPragmas(this.#syncDb);
@@ -177,27 +192,4 @@ export class LogWriter {
     this.workerClosedPromise = null;
     this.#closePromise = null;
   }
-}
-
-export function resolveLogWriterWorkerScriptPath(
-  baseDir: string,
-  fileExists: (path: string) => boolean = existsSync,
-): string | null {
-  const candidates = [
-    resolve(baseDir, "./log_writer_worker.ts"),
-    resolve(baseDir, "./log_writer_worker.js"),
-    resolve(baseDir, "./tools/logger/log_writer_worker.ts"),
-    resolve(baseDir, "./tools/logger/log_writer_worker.js"),
-    resolve(baseDir, "../../src/tools/logger/log_writer_worker.ts"),
-    resolve(baseDir, "../../src/tools/logger/log_writer_worker.js"),
-  ];
-
-  for (let i = 0; i < candidates.length; i += 1) {
-    const candidate = candidates[i]!;
-    if (fileExists(candidate)) {
-      return candidate;
-    }
-  }
-
-  return null;
 }

@@ -2,6 +2,7 @@
 
 import { describe, it } from "bun:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { FormData as HooksFormData } from "../plugins/jsvm/form_data.ts";
 import { type ApiScenario, runApiScenario } from "../tests/api.ts";
 import type { TestApp } from "../tests/app.ts";
 import { MockMultipartData } from "../tests/request.ts";
@@ -616,4 +617,40 @@ describe("batch api", () => {
       await runApiScenario(scenario);
     });
   }
+  it.serial("handles batch requests when globalThis.FormData is replaced by JSVM FormData", async () => {
+    const originalFormData = globalThis.FormData;
+    (globalThis as unknown as { FormData: unknown }).FormData = HooksFormData;
+    try {
+      await runApiScenario(
+        enableBatch({
+          name: "batch with JSVM FormData global",
+          method: "POST",
+          url: "/api/batch",
+          body: `{
+            "requests": [
+              {"method":"POST", "url":"/api/collections/demo2/records", "body": {"title": "from_jsvm_batch"}}
+            ]
+          }`,
+          expectedStatus: 200,
+          expectedContent: ['"status":200', '"title":"from_jsvm_batch"'],
+          expectedEvents: {
+            "*": 0,
+            OnBatchRequest: 1,
+            OnRecordCreateRequest: 1,
+            OnRecordCreate: 1,
+            OnRecordCreateExecute: 1,
+            OnRecordAfterCreateSuccess: 1,
+            OnRecordValidate: 1,
+            OnRecordEnrich: 1,
+            OnModelCreate: 1,
+            OnModelCreateExecute: 1,
+            OnModelAfterCreateSuccess: 1,
+            OnModelValidate: 1,
+          },
+        }),
+      );
+    } finally {
+      globalThis.FormData = originalFormData;
+    }
+  });
 });

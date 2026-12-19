@@ -118,7 +118,11 @@ export async function RecordAuthResponseWithToken(
     }
 
     const requestInfo: RequestInfo = {
-      ...originalRequestInfo,
+      query: originalRequestInfo.query,
+      headers: originalRequestInfo.headers,
+      body: originalRequestInfo.body,
+      method: originalRequestInfo.method,
+      context: originalRequestInfo.context,
       auth: authRecord,
     };
 
@@ -153,9 +157,9 @@ export async function RecordAuthResponseWithToken(
       }
     }
 
-    const result: { meta?: unknown; record: RecordModel; token: string } = {
+    const result: { meta?: unknown; record: unknown; token: string } = {
       token,
-      record: authRecord,
+      record: authRecord.exportJSONPayload(),
     };
     if (meta != null) {
       result.meta = meta;
@@ -168,7 +172,7 @@ export async function RecordAuthResponseWithToken(
     return out;
   }
 
-  return event.json(200, { token, record: authRecord, meta });
+  return event.json(200, { token, record: authRecord.exportJSONPayload(), meta });
 }
 
 export function EnrichRecord(event: RequestEvent, record: RecordModel, ...defaultExpands: string[]): Promise<Error | null> {

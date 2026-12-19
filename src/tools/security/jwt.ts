@@ -136,11 +136,9 @@ function safeEqual(a: Buffer, b: Buffer): boolean {
 
 function base64UrlEncode(input: string | Buffer): string {
   const buffer = typeof input === "string" ? Buffer.from(input, "utf8") : input;
-  return buffer.toString("base64").replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+  return buffer.toString("base64url");
 }
 
 function base64UrlDecode(input: string): Buffer {
-  const normalized = input.replace(/-/g, "+").replace(/_/g, "/");
-  const padding = "=".repeat((4 - (normalized.length % 4)) % 4);
-  return Buffer.from(normalized + padding, "base64");
+  return Buffer.from(input, "base64url");
 }

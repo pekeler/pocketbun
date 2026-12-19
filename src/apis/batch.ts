@@ -1,5 +1,6 @@
 // Ported from pocketbase/apis/batch.go
 
+import { randomUUID } from "node:crypto";
 import type { App } from "../core/app.ts";
 import {
   RequestEvent,
@@ -254,6 +255,7 @@ async function processInternalRequest(
   }
 
   headers.set("content-type", multipart.contentType);
+  headers.set("content-length", String(multipart.body.byteLength));
 
   const request = new Request(requestUrl.toString(), {
     method: ir.Method.toUpperCase(),
@@ -414,9 +416,13 @@ const validBatchActions: Array<{
   },
 ];
 
-async function multipartDataFromInternalRequest(ir: InternalRequest): Promise<{ body: Uint8Array; contentType: string }> {
-  const form = new FormData();
+const multipartEncoder = new TextEncoder();
 
+function escapeMultipartParam(value: string): string {
+  return value.replaceAll("\r", "%0D").replaceAll("\n", "%0A").replaceAll('"', "%22");
+}
+
+async function multipartDataFromInternalRequest(ir: InternalRequest): Promise<{ body: Uint8Array; contentType: string }> {
   const regularFields: Record<string, unknown> = {};
   const fileFields: Array<{ key: string; file: LocalFile }> = [];
 
@@ -437,7 +443,20 @@ async function multipartDataFromInternalRequest(ir: InternalRequest): Promise<{ 
     regularFields[key] = rawValue;
   }
 
-  form.append(JSONPayloadKey, JSON.stringify(regularFields));
+  // Encode multipart/form-data directly instead of relying on globalThis.FormData,
+  // which JSVM hooks replace with PocketBase's compatibility FormData class.
+  const boundary = `----pb_batch_${randomUUID()}`;
+  const jsonPart = `--${boundary}\r\nContent-Disposition: form-data; name="${JSONPayloadKey}"\r\n\r\n${JSON.stringify(regularFields)}\r\n`;
+
+  if (fileFields.length === 0) {
+    return {
+      body: multipartEncoder.encode(`${jsonPart}--${boundary}--\r\n`),
+      contentType: `multipart/form-data; boundary=${boundary}`,
+    };
+  }
+
+  const chunks: Uint8Array[] = [multipartEncoder.encode(jsonPart)];
+  const crlf = multipartEncoder.encode("\r\n");
 
   for (const entry of fileFields) {
     if (!entry.file.Reader) {
@@ -445,15 +464,34 @@ async function multipartDataFromInternalRequest(ir: InternalRequest): Promise<{ 
     }
 
     const data = await ReadFileReaderBytesAsync(entry.file.Reader);
-    const file = new File([data], entry.file.Name);
-    form.append(entry.key, file);
+    const name = escapeMultipartParam(entry.key);
+    const filename = escapeMultipartParam(entry.file.Name || "file");
+    chunks.push(
+      multipartEncoder.encode(
+        `--${boundary}\r\nContent-Disposition: form-data; name="${name}"; filename="${filename}"\r\nContent-Type: application/octet-stream\r\n\r\n`,
+      ),
+      data,
+      crlf,
+    );
   }
 
-  const req = new Request("http://localhost", { method: "POST", body: form });
-  const contentType = req.headers.get("content-type") ?? "";
-  const body = new Uint8Array(await req.arrayBuffer());
+  chunks.push(multipartEncoder.encode(`--${boundary}--\r\n`));
 
-  return { body, contentType };
+  let totalLength = 0;
+  for (const chunk of chunks) {
+    totalLength += chunk.byteLength;
+  }
+  const body = new Uint8Array(totalLength);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return {
+    body,
+    contentType: `multipart/form-data; boundary=${boundary}`,
+  };
 }
 
 async function extractPrefixedFiles(form: RequestFormData, ...prefixes: string[]): Promise<Map<string, LocalFile[]>> {

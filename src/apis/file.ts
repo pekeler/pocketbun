@@ -132,7 +132,10 @@ class FileApi {
       }
 
       const requestInfo: RequestInfo = {
-        ...originalRequestInfo,
+        query: originalRequestInfo.query,
+        headers: originalRequestInfo.headers,
+        body: originalRequestInfo.body,
+        method: originalRequestInfo.method,
         context: RequestInfoContextProtectedFile,
         auth: authRecord,
       };

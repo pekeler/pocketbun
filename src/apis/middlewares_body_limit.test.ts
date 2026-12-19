@@ -102,3 +102,61 @@ it("stops pulling oversized streams and preserves exact-limit rereads", async ()
     await cleanup();
   }
 });
+
+it("does not eagerly buffer streaming bodies when Content-Length is within the limit", async () => {
+  const { app, cleanup } = await newTestApp();
+  try {
+    let pulls = 0;
+    const stream = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          pulls++;
+          controller.enqueue(new TextEncoder().encode("hello"));
+          controller.close();
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const event = new RequestEvent({
+      app,
+      request: new Request("http://localhost/", {
+        method: "POST",
+        body: stream,
+        headers: { "content-length": "5" },
+      }),
+    });
+    expect(await applyBodyLimit(event, 20)).toBeNull();
+    expect(pulls).toBe(0);
+    expect(await event.request.text()).toBe("hello");
+    expect(pulls).toBe(1);
+
+    // Transfer-Encoding takes precedence over Content-Length and must still enforce the stream limit.
+    let chunkedPulls = 0;
+    let chunkedCancelled = false;
+    const chunkedStream = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          chunkedPulls++;
+          controller.enqueue(new Uint8Array(21));
+        },
+        cancel() {
+          chunkedCancelled = true;
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const chunkedEvent = new RequestEvent({
+      app,
+      request: new Request("http://localhost/", {
+        method: "POST",
+        body: chunkedStream,
+        headers: { "content-length": "5", "transfer-encoding": "chunked" },
+      }),
+    });
+    expect((await applyBodyLimit(chunkedEvent, 20))?.status).toBe(413);
+    expect(chunkedPulls).toBe(1);
+    expect(chunkedCancelled).toBe(true);
+  } finally {
+    await cleanup();
+  }
+});
