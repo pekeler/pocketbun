@@ -86,7 +86,7 @@ type LifecycleRequestResult = {
   afterResponse?: () => void;
 };
 
-type LifecycleState = "running" | "restarting" | "restoring";
+type LifecycleState = "running" | "restarting" | "starting" | "restoring";
 
 export type PrimaryGuard = {
   path: string;
@@ -287,7 +287,7 @@ export async function runClusterPrimary(options: ClusterPrimaryOptions): Promise
           message,
           handleLifecycleRequest,
           (operation) =>
-            lifecycleState === "running" || operation.kind === "backup.release"
+            lifecycleState === "running" || lifecycleState === "starting" || operation.kind === "backup.release"
               ? null
               : new Error(`cluster is ${lifecycleState}`),
         );
@@ -444,6 +444,9 @@ export async function runClusterPrimary(options: ClusterPrimaryOptions): Promise
   const recycleWorkers = async (reason: "restart" | "restore"): Promise<void> => {
     try {
       await stopWorkers([...records.values()], reason);
+      // Old workers are stopped and a fresh coordinator is active; let newly spawned
+      // workers serve normal coordinator ops (e.g. rate limits) while slots come up.
+      lifecycleState = "starting";
       await startMissingWorkers();
       lifecycleState = "running";
       log(`[cluster] ${reason} complete with ${plans.length} workers`);

@@ -1345,6 +1345,11 @@ it.serial(
       states = await waitForStates(requester, (items) => items.every((state) => !beforeRestart.has(state.pid)));
       expect(states.every((state) => state.appName === "after-backup")).toBeTrue();
       expect((await requester.fetch("/__cluster_rate")).response.status).toBe(200);
+      await withTimeout(
+        primary.output.waitFor("[cluster] restart complete with 3 workers"),
+        "cluster restart completion",
+        20_000,
+      );
 
       const beforeRestore = new Set(states.map((state) => state.pid));
       if (process.platform === "win32") {
