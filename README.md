@@ -24,15 +24,9 @@ PocketBun is a semi-automated port that aims for maximum compatibility with Pock
 
 ## Compatibility and upgrades
 
-Starting with 1.0.0, PocketBun follows [Semantic Versioning](https://semver.org/) independently of PocketBase. A major release signals a breaking change to the public API, deployment requirements, or minimum Bun version. This also applies when an upstream PocketBase update introduces the change. Minor releases add compatible features and improvements. Patch releases deliver compatible fixes.
+PocketBun uses SemVer independently of PocketBase. To stay on 1.x, run `bun add 'pocketbun@^1.0.0'`.
 
-For stable 1.x releases, install Bun 1.5.0 or newer and run `bun add 'pocketbun@^1.0.0'`. Use that range in place of `"latest"` to stay on 1.x.
-
-To test a release candidate, use the exact version from its [GitHub release](https://github.com/pekeler/pocketbun/releases), for example `bun add --exact pocketbun@1.0.0-rc.1`. Candidates use the npm `next` tag. Switch back to the stable range after testing.
-
-You can also import `version` and `pocketbaseVersion` from `pocketbun`. Both values are version strings without a leading `v`.
-
-PocketBase remains under active development. Before upgrading a production deployment, read the [changelog](https://github.com/pekeler/pocketbun/blob/master/CHANGELOG.md), back up your data, and test migrations on a copy.
+Before upgrading in production, read the [changelog](https://github.com/pekeler/pocketbun/blob/master/CHANGELOG.md), back up your data, and test migrations on a copy.
 
 ## Docs
 

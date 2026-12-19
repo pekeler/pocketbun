@@ -19,10 +19,6 @@ Quick links:
 
 ## Introduction
 
-PocketBun follows [Semantic Versioning](https://semver.org/) independently of PocketBase. Run `pocketbun --version` to see the installed version and the compatible upstream PocketBase release. Applications can import `version` and `pocketbaseVersion` from `pocketbun` to read both numbers without a leading `v`.
-
-To move from 0.x to 1.x, install Bun 1.5.0 or newer and run `bun add 'pocketbun@^1.0.0'`. Breaking changes, including increases to the minimum Bun version, require a new major release. Before upgrading a production deployment, read the [changelog](https://github.com/pekeler/pocketbun/blob/master/CHANGELOG.md), back up your data, and test migrations on a copy.
-
 PocketBun is an open source backend consisting of embedded database (SQLite) with realtime subscriptions, builtin auth management, convenient dashboard UI and simple REST-ish API. It can be used as a standalone application and can be extended with JavaScript.
 
 The easiest way to get started is to install PocketBun with Bun package manager:
@@ -48,6 +44,12 @@ By default, PocketBun will create and manage 2 new directories in the current wo
 You can even write custom migration scripts. For more info check the [JS migrations docs](./extend.md#migrations).
 
 You could find all available commands and their options by running `pocketbun --help` or `pocketbun [command] --help`
+
+### Versions and upgrades
+
+PocketBun uses SemVer independently of PocketBase. Run `pocketbun --version` to see both versions, or import `version` and `pocketbaseVersion` from `pocketbun`.
+
+To upgrade from 0.x, install Bun 1.5.0 or newer and run `bun add 'pocketbun@^1.0.0'`. Before upgrading in production, read the [changelog](https://github.com/pekeler/pocketbun/blob/master/CHANGELOG.md), back up your data, and test migrations on a copy.
 ## How to use PocketBun
 
 The easiest way to use PocketBun is by interacting with its Web APIs directly from the client-side (e.g. mobile app or browser SPA).

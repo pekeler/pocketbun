@@ -183,14 +183,8 @@ Add tests whenever:
 
 ## Versioning
 
-PocketBun follows [Semantic Versioning](https://semver.org/) independently of PocketBase, starting at `1.0.0`. Use `X.Y.Z` for stable releases and `X.Y.Z-rc.N` for candidates, starting at `rc.1`. Git tags prefix the package version with `v`. Keep historical versions and tags unchanged.
+PocketBun uses SemVer independently of PocketBase. Treat increases to the minimum Bun version and incompatible upstream changes as breaking changes. Prefix the package version with `v` for Git tags. Keep historical versions and tags unchanged.
 
-Classify the full release by its impact on PocketBun users, including changes from upstream.
+Keep `pocketbase_tag.txt` as the single source of truth for the compatible PocketBase tag. When it changes, update the README compatibility line and changelog. Keep the starter on the latest published major. Run `bun run docs:version` after changing either version, then `bun run check:versions`.
 
-- **Major** for breaking changes to the documented API, hooks, CLI, or deployment behavior, including raising the minimum Bun version.
-- **Minor** for compatible features, deprecations, and substantial improvements.
-- **Patch** for backward-compatible fixes.
-
-Keep `pocketbase_tag.txt` as the single source of truth for the compatible PocketBase tag. When it changes, update the README compatibility line and changelog. Keep the starter on the stable line. Run `bun run docs:version` after changing either version, then `bun run check:versions`.
-
-Choose the PocketBun version explicitly with `bun run release <version>` or `bun run release <version> --rc N`. Preview with `bun run release:dry` and the same arguments. Candidates use npm `next` and GitHub prereleases. Leave `## Unreleased` open until the stable release, which dates it, publishes to npm `latest`, and updates hosted docs. Release notes must state “Compatible with PocketBase vX.Y.Z” and include the upstream commit hash when available.
+Leave `## Unreleased` open until publication. See [Preparing a PocketBun release](docs/maintainers/UPGRADING.md#preparing-a-pocketbun-release) for testing and publishing. Release notes must state “Compatible with PocketBase vX.Y.Z” and include the upstream commit hash when available.
