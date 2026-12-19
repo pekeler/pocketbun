@@ -647,15 +647,18 @@ export class FileField
     return err;
   }
 
-  // Ensure custom hooks and skipped validators cannot bypass the id checks for file operations.
+  // validateRecordForFilesOP performs minimal checks to ensure that
+  // the record can be safely utilized for file operations.
+  //
+  // This is mostly an extra precaution to prevent misuse and conflicts
+  // with the internal expectations in case of custom hooks or skipped validators.
   private validateRecordForFilesOP(app: App, record: RecordModel): Error | null {
     if (!record.IsNew()) return null;
     if (!record.Id) return new ValidationErrors({ id: newError("validation_missing_id", "The record id is missing.") });
-    const collection = record.collection();
-    const idField = collection.Fields.GetByName("id");
+    const idField = record.collection().Fields.GetByName("id");
     if (!(idField instanceof TextField))
       return new ValidationErrors({ id: new Error("expect TextField instance for the id field") });
-    const error = idField.ValidatePlainValue(record.Id) ?? UniqueId(app.db(), collection.name)(record.Id);
+    const error = idField.ValidatePlainValue(record.Id) ?? UniqueId(app.db(), record.TableName())(record.Id);
     return error ? new ValidationErrors({ id: error }) : null;
   }
 
@@ -733,17 +736,15 @@ export class FileField
     fsys.SetContext(ctx);
 
     const baseFilesPath = recordModel.BaseFilesPath();
-    if (record.IsNew() && !(await fsys.IsEmptyDir(baseFilesPath))) {
-      return new Error(`${baseFilesPath} is not empty - new record files upload requires an empty dir`);
-    }
 
-    const succeeded: string[] = [];
+    const succeeded: string[] = []; // list of uploaded file names
     for (const upload of uploads) {
       try {
         const path = `${baseFilesPath}/${upload.Name}`;
         await fsys.UploadFile(upload, path);
         succeeded.push(upload.Name);
       } catch (error) {
+        // Stop on the first error since we currently don't allow partial uploads.
         await this.deleteFilesByNamesList(newContextIfInvalid(ctx), app, record, succeeded);
         return new Error(`failed to upload all files: ${(error as Error).message}`);
       }

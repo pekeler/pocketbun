@@ -937,19 +937,23 @@ it("partial file uploads are removed even when the upload context is cancelled",
   }
 });
 
-it("requires an empty storage directory for new record uploads", async () => {
+it("creates a record with multiple file fields", async () => {
   const { app, cleanup } = await newTestApp();
   try {
-    const collection = NewBaseCollection("reserved_dir");
-    collection.Fields.Add(Object.assign(new FileField(), { Name: "file" }));
-    expect(await app.Save(collection)).toBeNull();
-    const record = NewRecord(collection);
-    record.Id = "testrecord00001";
-    await using fsys = app.NewFilesystem();
-    await fsys.Upload(new Uint8Array([1]), record.BaseFilesPath() + "/existing.txt");
-    record.Set("file", NewFileFromBytes(new Uint8Array([2]), "new.txt"));
-    expect((await app.Save(record))?.message).toContain("requires an empty dir");
-    await checkRecordFiles(app, record, ["existing.txt"]);
+    const demo1 = app.findCollectionByNameOrIdOrNull("demo1");
+    if (!demo1) throw new Error("Missing demo1 collection");
+
+    const bytes = new TextEncoder().encode("test");
+    const f1 = NewFileFromBytes(bytes, "new1.txt");
+    const f2 = NewFileFromBytes(bytes, "new2.txt");
+    const f3 = NewFileFromBytes(bytes, "new3.txt");
+
+    const record = NewRecord(demo1);
+    record.Set("file_one", f1);
+    record.Set("file_many", [f2, f3]);
+
+    expect(await app.Save(record)).toBeNull();
+    await checkRecordFiles(app, record, [f1.Name, f2.Name, f3.Name]);
   } finally {
     await cleanup();
   }
