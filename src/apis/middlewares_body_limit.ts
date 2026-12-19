@@ -11,6 +11,19 @@ export const DefaultMaxBodySize = 32 << 20;
 export const DefaultBodyLimitMiddlewareId = "pbBodyLimit";
 export const DefaultBodyLimitMiddlewarePriority = DefaultRateLimitMiddlewarePriority + 10;
 
+// Requests created directly by Bun.serve have their body length enforced by the HTTP
+// parser at the framing layer, so a valid Content-Length <= limitBytes cannot deliver
+// more bytes unless replaced later (which yields a new Request not in this set).
+const serverFramedRequests = new WeakSet<Request>();
+
+export function markServerFramedRequest(request: Request): void {
+  serverFramedRequests.add(request);
+}
+
+export function isServerFramedRequest(request: Request): boolean {
+  return serverFramedRequests.has(request);
+}
+
 // BodyLimit returns a middleware handler that changes the default request body size limit.
 //
 // If limitBytes <= 0, no limit is applied.
@@ -87,11 +100,12 @@ export async function applyBodyLimit(event: RequestEvent, limitBytes: number): P
         if (contentLength > limitBytes) {
           return requestEntityTooLarge(event);
         }
-        // HTTP framing (Bun.serve) strictly enforces Content-Length, so a body with
-        // Content-Length <= limitBytes cannot deliver more than limitBytes. Avoid eagerly
-        // buffering the stream so large uploads spool in O(1) memory and JSON writes avoid
-        // double-reading the request body.
-        return null;
+        // Only skip body inspection when Bun.serve itself framed this exact Request
+        // instance (unmodified by middleware or programmatic callers). For replaced or
+        // programmatic Requests, fall through and verify the actual byte count.
+        if (serverFramedRequests.has(event.request)) {
+          return null;
+        }
       }
     }
   }

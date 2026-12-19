@@ -92,6 +92,56 @@ if (exitCode !== 0) {
   process.exit(exitCode ?? 1);
 }
 
+// Verify runtime smoke checks against the packed dist/ layout (without repo src/ beside it).
+await writeFile(
+  join(fixtureRoot, "smoke_s3.ts"),
+  [
+    'import { mkdtempSync, rmSync } from "node:fs";',
+    'import { tmpdir } from "node:os";',
+    'import { join } from "node:path";',
+    'import { BaseApp } from "pocketbun";',
+    "",
+    'const dataDir = mkdtempSync(join(tmpdir(), "pocketbun-packed-s3-"));',
+    "const app = new BaseApp({ dataDir });",
+    "try {",
+    "  app.bootstrap();",
+    "  const settings = app.settings();",
+    "  const dummyS3 = {",
+    "    enabled: true,",
+    '    bucket: "test-bucket",',
+    '    region: "us-east-1",',
+    '    endpoint: "https://s3.example.test",',
+    '    accessKey: "test-access-key",',
+    '    secret: "test-secret-key",',
+    "    forcePathStyle: true,",
+    "  };",
+    "  settings.s3 = { ...dummyS3 };",
+    "  settings.backups.s3 = { ...dummyS3 };",
+    "  const filesFs = await app.newFilesystem();",
+    "  await filesFs.Close();",
+    "  const backupsFs = await app.newBackupsFilesystem();",
+    "  await backupsFs.Close();",
+    "} finally {",
+    "  await app.clearBootstrap();",
+    "  rmSync(dataDir, { recursive: true, force: true });",
+    "}",
+    "process.exit(0);",
+    "",
+  ].join("\n"),
+);
+
+const smokeProc = Bun.spawn({
+  cmd: ["bun", "run", join(fixtureRoot, "smoke_s3.ts")],
+  cwd: fixtureRoot,
+  stdout: "inherit",
+  stderr: "inherit",
+});
+
+const smokeExitCode = await smokeProc.exited;
+if (smokeExitCode !== 0) {
+  process.exit(smokeExitCode ?? 1);
+}
+
 async function exists(path: string): Promise<boolean> {
   try {
     await Bun.file(path).bytes();

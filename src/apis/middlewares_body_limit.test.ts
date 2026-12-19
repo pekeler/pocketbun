@@ -4,7 +4,8 @@ import { describe, expect, it } from "bun:test";
 import { RequestEvent } from "../core/event_request.ts";
 import { newTestApp } from "../tests/app.ts";
 import { Router } from "../tools/router/router.ts";
-import { applyBodyLimit, BodyLimit, DefaultMaxBodySize } from "./middlewares_body_limit.ts";
+import { applyBodyLimit, BodyLimit, DefaultMaxBodySize, markServerFramedRequest } from "./middlewares_body_limit.ts";
+import { buildServeHandler } from "./serve.ts";
 
 const scenarios = [
   { url: "/a", size: 21, expectedStatus: 200 },
@@ -103,11 +104,41 @@ it("stops pulling oversized streams and preserves exact-limit rereads", async ()
   }
 });
 
-it("does not eagerly buffer streaming bodies when Content-Length is within the limit", async () => {
+it("enforces body limits on replaced programmatic requests, exact-limit streams, and chunked bodies", async () => {
   const { app, cleanup } = await newTestApp();
   try {
+    app.OnServe().BindFunc((e) => {
+      e.Router.post("/small", async (event) => event.String(200, await event.request.text())).Bind(BodyLimit(5));
+      return e.Next();
+    });
+    const handler = buildServeHandler(app);
+
+    // A replaced Request keeping stale Content-Length must still be rejected with 413.
+    const original = new Request("http://localhost/small", {
+      method: "POST",
+      headers: { "content-length": "5" },
+      body: "hello",
+    });
+    markServerFramedRequest(original);
+    const replaced = new Request(original, { body: "hello, world" });
+    const replacedRes = await handler(replaced);
+    expect(replacedRes.status).toBe(413);
+
+    // Exact-limit streaming body without Content-Length succeeds and preserves body bytes.
+    const exactStream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("he"));
+        controller.enqueue(new TextEncoder().encode("llo"));
+        controller.close();
+      },
+    });
+    const exactRes = await handler(new Request("http://localhost/small", { method: "POST", body: exactStream }));
+    expect(exactRes.status).toBe(200);
+    expect(await exactRes.text()).toBe("hello");
+
+    // Server-framed requests with valid Content-Length <= limit skip eager buffering.
     let pulls = 0;
-    const stream = new ReadableStream<Uint8Array>(
+    const framedStream = new ReadableStream<Uint8Array>(
       {
         pull(controller) {
           pulls++;
@@ -117,20 +148,19 @@ it("does not eagerly buffer streaming bodies when Content-Length is within the l
       },
       { highWaterMark: 0 },
     );
-    const event = new RequestEvent({
-      app,
-      request: new Request("http://localhost/", {
-        method: "POST",
-        body: stream,
-        headers: { "content-length": "5" },
-      }),
+    const framedReq = new Request("http://localhost/", {
+      method: "POST",
+      body: framedStream,
+      headers: { "content-length": "5" },
     });
-    expect(await applyBodyLimit(event, 20)).toBeNull();
+    markServerFramedRequest(framedReq);
+    const framedEvent = new RequestEvent({ app, request: framedReq });
+    expect(await applyBodyLimit(framedEvent, 20)).toBeNull();
     expect(pulls).toBe(0);
-    expect(await event.request.text()).toBe("hello");
+    expect(await framedEvent.request.text()).toBe("hello");
     expect(pulls).toBe(1);
 
-    // Transfer-Encoding takes precedence over Content-Length and must still enforce the stream limit.
+    // Transfer-Encoding takes precedence over Content-Length even on server-framed requests.
     let chunkedPulls = 0;
     let chunkedCancelled = false;
     const chunkedStream = new ReadableStream<Uint8Array>(
@@ -145,14 +175,13 @@ it("does not eagerly buffer streaming bodies when Content-Length is within the l
       },
       { highWaterMark: 0 },
     );
-    const chunkedEvent = new RequestEvent({
-      app,
-      request: new Request("http://localhost/", {
-        method: "POST",
-        body: chunkedStream,
-        headers: { "content-length": "5", "transfer-encoding": "chunked" },
-      }),
+    const chunkedReq = new Request("http://localhost/", {
+      method: "POST",
+      body: chunkedStream,
+      headers: { "content-length": "5", "transfer-encoding": "chunked" },
     });
+    markServerFramedRequest(chunkedReq);
+    const chunkedEvent = new RequestEvent({ app, request: chunkedReq });
     expect((await applyBodyLimit(chunkedEvent, 20))?.status).toBe(413);
     expect(chunkedPulls).toBe(1);
     expect(chunkedCancelled).toBe(true);

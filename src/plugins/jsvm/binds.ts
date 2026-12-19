@@ -2107,7 +2107,7 @@ type SyncFetchPayload = {
   status: number;
   headers: Array<[string, string]>;
   setCookie: string | null;
-  bodyBase64: string;
+  hasBody?: boolean;
 };
 
 type SyncFetchResponse = {
@@ -2122,113 +2122,32 @@ type SyncFetchResult = {
   error?: string;
 };
 
-const syncFetchScript = String.raw`
-const { request: httpRequest } = require("node:http");
-const { request: httpsRequest } = require("node:https");
-const { readFileSync, renameSync, writeFileSync } = require("node:fs");
+let syncFetchWorker: Worker | null = null;
+let activeSyncFetchSignal: Int32Array | null = null;
+let activeSyncFetchWorkerError: string | null = null;
 
-const rawUrl = process.env.PB_SYNC_URL ?? "";
-const method = process.env.PB_SYNC_METHOD ?? "GET";
-const headers = JSON.parse(process.env.PB_SYNC_HEADERS ?? "{}");
-const timeout = Math.max(1, Number(process.env.PB_SYNC_TIMEOUT ?? "120"));
-const hasBody = process.env.PB_SYNC_HAS_BODY === "1";
-const bodyPath = process.env.PB_SYNC_BODY ?? "";
-const outputPath = process.env.PB_SYNC_OUTPUT ?? "";
-
-if (!rawUrl || !outputPath || (hasBody && !bodyPath)) {
-  console.error("missing url, body, or output path");
-  process.exit(1);
-}
-
-const publish = (result) => {
-  const tempPath = outputPath + ".tmp";
-  writeFileSync(tempPath, JSON.stringify(result));
-  renameSync(tempPath, outputPath);
-};
-
-(async () => {
-  try {
-    const body = hasBody ? readFileSync(bodyPath) : undefined;
-
-    const lowerHeaders = {};
-    for (const [key, value] of Object.entries(headers)) {
-      lowerHeaders[key.toLowerCase()] = value;
-    }
-    if (body && !("content-length" in lowerHeaders)) {
-      headers["content-length"] = String(body.length);
-    }
-
-    const url = new URL(rawUrl);
-    const requestFn = url.protocol === "https:" ? httpsRequest : httpRequest;
-
-    const payload = await new Promise((resolve, reject) => {
-      const req = requestFn(
-        url,
-        { method, headers },
-        (res) => {
-          const chunks = [];
-          let settled = false;
-          const finishResolve = () => {
-            if (settled) {
-              return;
-            }
-            settled = true;
-            const resBytes = Buffer.concat(chunks);
-            const headerEntries = [];
-            for (const [key, value] of Object.entries(res.headers)) {
-              if (Array.isArray(value)) {
-                for (const item of value) {
-                  headerEntries.push([key, String(item)]);
-                }
-                continue;
-              }
-              if (value != null) {
-                headerEntries.push([key, String(value)]);
-              }
-            }
-            const setCookieHeader = res.headers["set-cookie"];
-            const setCookie = Array.isArray(setCookieHeader)
-              ? setCookieHeader.join("\n")
-              : setCookieHeader ?? null;
-            resolve({
-              status: res.statusCode ?? 0,
-              headers: headerEntries,
-              setCookie,
-              bodyBase64: Buffer.from(resBytes).toString("base64"),
-            });
-          };
-          const finishReject = (err) => {
-            if (settled) {
-              return;
-            }
-            settled = true;
-            reject(err);
-          };
-          res.on("data", (chunk) => chunks.push(chunk));
-          res.on("end", finishResolve);
-          res.on("close", finishResolve);
-          res.on("error", finishReject);
-          res.on("aborted", () => finishReject(new Error("response aborted")));
-        },
-      );
-
-      req.setTimeout(timeout * 1000, () => {
-        req.destroy(new Error("timeout"));
-      });
-      req.on("error", reject);
-
-      if (body) {
-        req.write(body);
+function getSyncFetchWorker(): Worker {
+  if (!syncFetchWorker) {
+    // Use a static relative `.js` URL so Bun resolves `sync_fetch_worker.ts` from source,
+    // locates `dist/sync_fetch_worker.js` from the split npm bundle, and statically embeds
+    // the worker in `bun compile` AOT binaries without spawning `process.execPath -e`.
+    const worker = new Worker(new URL("./sync_fetch_worker.js", import.meta.url), { type: "module" });
+    worker.unref?.();
+    worker.onerror = (event) => {
+      const message = event instanceof ErrorEvent ? (event.error?.message ?? event.message) : "worker error";
+      activeSyncFetchWorkerError = message || "worker error";
+      if (syncFetchWorker === worker) {
+        syncFetchWorker = null;
       }
-      req.end();
-    });
-
-    publish({ response: payload });
-  } catch (err) {
-    publish({ error: String(err) });
-    process.exit(1);
+      if (activeSyncFetchSignal) {
+        Atomics.store(activeSyncFetchSignal, 0, 2);
+        Atomics.notify(activeSyncFetchSignal, 0);
+      }
+    };
+    syncFetchWorker = worker;
   }
-})();`;
+  return syncFetchWorker;
+}
 
 function runSyncFetch(
   url: string,
@@ -2240,42 +2159,52 @@ function runSyncFetch(
       : options.body != null
         ? new TextEncoder().encode(toPrimitiveString(options.body))
         : undefined;
-  // Bun 1.4 can report spawnSync completion early on Windows (oven-sh/bun#27482).
-  // Launch one child and wait for its atomically published result instead of
-  // retrying requests that may already have completed.
   const outputDir = mkdtempSync(join(tmpdir(), "pocketbun-sync-fetch-"));
   const bodyPath = join(outputDir, "request.bin");
   const outputPath = join(outputDir, "response.json");
+  const responseBodyPath = join(outputDir, "response.bin");
 
   try {
     if (bodyBytes) {
       writeFileSync(bodyPath, bodyBytes);
     }
-    const child = Bun.spawn({
-      cmd: [process.execPath, "-e", syncFetchScript],
-      env: {
-        ...process.env,
-        PB_SYNC_URL: url,
-        PB_SYNC_METHOD: options.method,
-        PB_SYNC_HEADERS: JSON.stringify(options.headers ?? {}),
-        PB_SYNC_TIMEOUT: String(options.timeoutSeconds),
-        PB_SYNC_HAS_BODY: bodyBytes ? "1" : "0",
-        PB_SYNC_BODY: bodyPath,
-        PB_SYNC_OUTPUT: outputPath,
-      },
-      stdin: "ignore",
-      stdout: "ignore",
-      stderr: "ignore",
+
+    const signal = new Int32Array(new SharedArrayBuffer(4));
+    activeSyncFetchSignal = signal;
+    activeSyncFetchWorkerError = null;
+
+    const worker = getSyncFetchWorker();
+    worker.postMessage({
+      signal,
+      url,
+      method: options.method,
+      headers: options.headers ?? {},
+      timeoutSeconds: options.timeoutSeconds,
+      hasBody: Boolean(bodyBytes),
+      bodyPath,
+      outputPath,
+      responseBodyPath,
     });
 
     const waitSeconds = Number.isFinite(options.timeoutSeconds) ? Math.max(1, options.timeoutSeconds) : 1;
-    const deadline = Date.now() + waitSeconds * 1000 + 1000;
-    while (!existsSync(outputPath)) {
-      if (Date.now() >= deadline) {
-        child.kill();
-        throw new Error("sync fetch failed: child timed out");
+    const waitMs = waitSeconds * 1000 + 2000;
+    const waitResult = Atomics.wait(signal, 0, 0, waitMs);
+    const state = Atomics.load(signal, 0);
+
+    if (state === 0 || waitResult === "timed-out") {
+      if (syncFetchWorker === worker) {
+        syncFetchWorker = null;
       }
-      Bun.sleepSync(5);
+      worker.terminate();
+      throw new Error("sync fetch failed: request timed out");
+    }
+
+    if (state === 2) {
+      throw new Error(`sync fetch failed: ${activeSyncFetchWorkerError ?? "worker error"}`);
+    }
+
+    if (!existsSync(outputPath)) {
+      throw new Error("sync fetch failed: empty response");
     }
 
     const output = readFileSync(outputPath, "utf8").trim();
@@ -2297,7 +2226,8 @@ function runSyncFetch(
       throw new Error("sync fetch failed: invalid response (missing response)");
     }
     const payload = result.response;
-    const body = Uint8Array.from(Buffer.from(payload.bodyBase64 ?? "", "base64"));
+    const body =
+      payload.hasBody && existsSync(responseBodyPath) ? new Uint8Array(readFileSync(responseBodyPath)) : new Uint8Array();
     return {
       status: payload.status,
       headers: payload.headers ?? [],
@@ -2305,6 +2235,8 @@ function runSyncFetch(
       body,
     };
   } finally {
+    activeSyncFetchSignal = null;
+    activeSyncFetchWorkerError = null;
     rmSync(outputDir, { recursive: true, force: true });
   }
 }

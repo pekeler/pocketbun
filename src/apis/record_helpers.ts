@@ -9,7 +9,7 @@ import { RecordAuthRequestEvent, RecordEnrichEvent } from "../core/events.ts";
 import type { RelationField } from "../core/field_relation.ts";
 import { NewMFA } from "../core/mfa_model.ts";
 import { RecordFieldResolver } from "../core/record_field_resolver.ts";
-import { Record as RecordModel } from "../core/record_model.ts";
+import { canFastExportRecord, Record as RecordModel } from "../core/record_model.ts";
 import { isIPInList } from "../internal/compat/ip.ts";
 import { SendRecordAuthAlert } from "../mails/record.ts";
 import { buildFilterExpr } from "../tools/search/filter.ts";
@@ -157,9 +157,10 @@ export async function RecordAuthResponseWithToken(
       }
     }
 
+    const serializedRecord = canFastExportRecord(authRecord) ? authRecord.exportJSONPayload() : authRecord;
     const result: { meta?: unknown; record: unknown; token: string } = {
       token,
-      record: authRecord.exportJSONPayload(),
+      record: serializedRecord,
     };
     if (meta != null) {
       result.meta = meta;
@@ -172,7 +173,11 @@ export async function RecordAuthResponseWithToken(
     return out;
   }
 
-  return event.json(200, { token, record: authRecord.exportJSONPayload(), meta });
+  return event.json(200, {
+    token,
+    record: canFastExportRecord(authRecord) ? authRecord.exportJSONPayload() : authRecord,
+    meta,
+  });
 }
 
 export function EnrichRecord(event: RequestEvent, record: RecordModel, ...defaultExpands: string[]): Promise<Error | null> {

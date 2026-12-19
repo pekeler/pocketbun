@@ -8,12 +8,13 @@ import { FileField } from "../core/field_file.ts";
 import { JSONField } from "../core/field_json.ts";
 import { NewRecord } from "../core/record_model.ts";
 import { type ApiScenario, runApiScenario } from "../tests/api.ts";
-import type { TestApp } from "../tests/app.ts";
+import { newTestApp, type TestApp } from "../tests/app.ts";
 import { MockMultipartData } from "../tests/request.ts";
 import { Event } from "../tools/router/event.ts";
 import { JSONPayloadKey } from "../tools/router/unmarshal_request_data.ts";
 import { Pointer } from "../tools/types/types.ts";
 import { DefaultMaxBodySize } from "./middlewares_body_limit.ts";
+import { buildServeHandler } from "./serve.ts";
 
 const regularUserToken =
   "eyJhbGciOiJIUzI1NiJ9.eyJpZCI6IjRxMXhsY2xtZmxva3UzMyIsInR5cGUiOiJhdXRoIiwiY29sbGVjdGlvbklkIjoiX3BiX3VzZXJzX2F1dGhfIiwiZXhwIjoyNTI0NjA0NDYxLCJyZWZyZXNoYWJsZSI6dHJ1ZX0.ZT3F0Z3iM-xbGgSG3LEKiEzHrPHr8t8IuHLZGGNuxLo";
@@ -3371,6 +3372,79 @@ describe("record CRUD update", () => {
     const name = scenario.name ?? `${scenario.method}:${scenario.url}`;
     it(name, async () => {
       await runApiScenario(scenario);
+    });
+  }
+});
+
+describe("record CRUD list hook result serialization", () => {
+  for (const callNext of [true, false]) {
+    const modeLabel = callNext ? "continuation (e.next())" : "fallback response";
+
+    it(`preserves non-array items, null items, extra properties, and custom item toJSON on ${modeLabel}`, async () => {
+      const cases: Array<{
+        mutate: (result: Record<string, unknown>) => void;
+        assert: (body: Record<string, unknown>) => void;
+      }> = [
+        {
+          mutate: (result) => {
+            result.items = { summary: "hook" };
+          },
+          assert: (body) => {
+            expect(body.items).toEqual({ summary: "hook" });
+          },
+        },
+        {
+          mutate: (result) => {
+            result.items = null;
+          },
+          assert: (body) => {
+            expect(body.items).toBeNull();
+          },
+        },
+        {
+          mutate: (result) => {
+            result.meta = { facet: 3 };
+          },
+          assert: (body) => {
+            expect(body.meta).toEqual({ facet: 3 });
+            expect(Array.isArray(body.items)).toBe(true);
+          },
+        },
+        {
+          mutate: (result) => {
+            const items = result.items as Array<{ id: string; toJSON?: () => unknown }>;
+            items[0]!.toJSON = function () {
+              return { id: this.id };
+            };
+          },
+          assert: (body) => {
+            const items = body.items as Array<Record<string, unknown>>;
+            expect(items).toHaveLength(1);
+            expect(Object.keys(items[0]!)).toEqual(["id"]);
+          },
+        },
+      ];
+
+      for (const testCase of cases) {
+        const { app, cleanup } = await newTestApp();
+        try {
+          app.OnRecordsListRequest().BindFunc((event) => {
+            testCase.mutate(event.Result as unknown as Record<string, unknown>);
+            return callNext ? event.Next() : null;
+          });
+          const handler = buildServeHandler(app);
+          const response = await handler(
+            new Request("http://localhost/api/collections/demo2/records?perPage=1", {
+              headers: { Authorization: superuserToken },
+            }),
+          );
+          expect(response.status).toBe(200);
+          const body = (await response.json()) as Record<string, unknown>;
+          testCase.assert(body);
+        } finally {
+          await cleanup();
+        }
+      }
     });
   }
 });

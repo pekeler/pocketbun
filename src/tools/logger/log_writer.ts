@@ -44,7 +44,17 @@ export class LogWriter {
     if (worker) {
       this.#worker = worker;
       this.workerClosedPromise = new Promise<void>((resolveClosed) => {
-        worker.addEventListener("close", () => resolveClosed(), { once: true });
+        worker.addEventListener(
+          "close",
+          () => {
+            if (this.#readyResolve) {
+              this.#readyResolve();
+              this.#readyResolve = null;
+            }
+            resolveClosed();
+          },
+          { once: true },
+        );
       });
       worker.onmessage = (event) => {
         const data = event.data as WorkerResponse;
@@ -61,14 +71,20 @@ export class LogWriter {
       };
       worker.onerror = (event) => {
         const error = event instanceof ErrorEvent ? (event.error ?? new Error(event.message)) : new Error("worker error");
-        if (this.#readyResolve && !this.#ready && !this.#closed) {
-          // Worker script failed to boot (e.g., custom bundle without emitted worker file);
-          // fall back to synchronous SQLite so logging continues working.
-          this.#worker = null;
-          this.workerClosedPromise = null;
-          this.#openSyncDb(dbPath);
+        if (this.#readyResolve) {
+          if (!this.#ready && !this.#closed) {
+            // Worker script failed to boot (e.g., custom bundle without emitted worker file);
+            // fall back to synchronous SQLite while the writer is still open.
+            this.#worker = null;
+            this.workerClosedPromise = null;
+            this.#openSyncDb(dbPath);
+          }
           this.#readyResolve();
           this.#readyResolve = null;
+          if (this.#closeResolve) {
+            this.#closeResolve();
+            this.#closeResolve = null;
+          }
           return;
         }
         console.error("Log writer worker error", error);
@@ -105,6 +121,9 @@ export class LogWriter {
     }
     if (!this.#ready && this.#readyPromise) {
       await this.#readyPromise;
+    }
+    if (this.#closed) {
+      return new Error("log writer is closed");
     }
     if (this.#syncDb) {
       try {

@@ -6,7 +6,6 @@ import { mkdirSync } from "node:fs";
 // Deviation: generated thumbnails are intentionally stored as WebP instead of
 // preserving PocketBase's per-source output formats.
 import { mkdir, open } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { posix } from "node:path";
 import { contextSignal } from "../../internal/compat/context.ts";
 import { Event, Hook } from "../hook/hook.ts";
@@ -16,10 +15,10 @@ import { ErrEOF, isNotFoundError } from "./blob/errors.ts";
 import type { Writer } from "./blob/writer.ts";
 import { BytesReader, detectMimeTypeFromBytes, File, normalizeName, PathReader } from "./file.ts";
 import { New as NewFileBlob, NewAsync as NewFileBlobAsync, TryResolveLocalPath } from "./internal/fileblob/fileblob.ts";
+import { S3 } from "./internal/s3blob/s3/s3.ts";
+import { New as NewS3Blob } from "./internal/s3blob/s3blob.ts";
 
 export { ErrNotFound, NotFoundError };
-
-const requireModule = createRequire(import.meta.url);
 
 export type Attributes = {
   Size: number;
@@ -110,12 +109,6 @@ const multipartByteRangesBoundary = "POCKETBUN_BYTERANGE";
 // force "Content-Disposition: attachment" header.
 const forceAttachmentParam = "download";
 
-type S3Module = typeof import("./internal/s3blob/s3/s3.ts");
-type S3BlobModule = typeof import("./internal/s3blob/s3blob.ts");
-
-let s3Ctor: S3Module["S3"] | null = null;
-let newS3BlobFactory: S3BlobModule["New"] | null = null;
-
 export class DeleteEvent extends Event {
   constructor(
     public Filesystem: System,
@@ -189,19 +182,6 @@ function newBunImage(input: ConstructorParameters<typeof Bun.Image>[0]): Bun.Ima
   return new Bun.Image(input, { autoOrient: true });
 }
 
-function getS3Support(): { S3: S3Module["S3"]; NewS3Blob: S3BlobModule["New"] } {
-  if (!s3Ctor) {
-    s3Ctor = (requireModule("./internal/s3blob/s3/s3.ts") as S3Module).S3;
-  }
-  if (!newS3BlobFactory) {
-    newS3BlobFactory = (requireModule("./internal/s3blob/s3blob.ts") as S3BlobModule).New;
-  }
-  return {
-    S3: s3Ctor,
-    NewS3Blob: newS3BlobFactory,
-  };
-}
-
 export class System {
   #bucket: Bucket;
   #ctx: AbortSignal | null;
@@ -234,7 +214,6 @@ export class System {
     secret: string,
     s3ForcePathStyle: boolean,
   ): System {
-    const { S3, NewS3Blob } = getS3Support();
     const client = Object.assign(new S3(), {
       Bucket: bucketName,
       Region: region,

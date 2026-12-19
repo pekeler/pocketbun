@@ -67,6 +67,28 @@ describe("LogWriter", () => {
     }
   });
 
+  it.serial("settles pending writes if worker init fails after close() has started", async () => {
+    const manualWorker = new ManualWorker();
+    using workerSpy = spyOn(globalThis, "Worker");
+    (workerSpy as unknown as { mockImplementation(implementation: () => Worker): void }).mockImplementation(
+      () => manualWorker as unknown as Worker,
+    );
+
+    const writer = new LogWriter("unused.db");
+    const runPromise = writer.run("INSERT INTO {{items}} ([[name]]) VALUES (?)", ["pending"]);
+    const closePromise = writer.close();
+
+    manualWorker.onerror?.call(
+      manualWorker as unknown as Worker,
+      new ErrorEvent("error", { message: "worker failed during shutdown" }),
+    );
+    manualWorker.dispatchEvent(new Event("close"));
+
+    const [runErr] = await Promise.all([runPromise, closePromise]);
+    expect(runErr).toBeInstanceOf(Error);
+    expect(manualWorker.terminateCalls).toBe(1);
+  });
+
   it("writes logs via the real background worker", async () => {
     const dir = mkdtempSync(join(tmpdir(), "pb-log-writer-real-"));
     const dbPath = join(dir, "logs.db");
@@ -118,4 +140,16 @@ class FailingWorker extends EventTarget {
   }
 
   terminate(): void {}
+}
+
+class ManualWorker extends EventTarget {
+  onerror: ((this: Worker, ev: ErrorEvent) => unknown) | null = null;
+  onmessage: ((this: Worker, ev: MessageEvent) => unknown) | null = null;
+  terminateCalls = 0;
+
+  postMessage(): void {}
+
+  terminate(): void {
+    this.terminateCalls += 1;
+  }
 }

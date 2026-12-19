@@ -8,6 +8,7 @@ import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { clusterEnabled, runsClusterSingletons } from "../internal/cluster/context.ts";
 import { baseAppContext } from "../internal/compat/context.ts";
+import { resolveRestartArgv } from "../internal/compat/process_argv.ts";
 import * as slog from "../internal/compat/slog.ts";
 import { newError, required, ValidationErrors } from "../internal/compat/validation.ts";
 import { Providers } from "../tools/auth/auth.ts";
@@ -2727,11 +2728,15 @@ export class BaseApp implements App {
     }
 
     const execPath = this.resolveRestartExecPath();
+    const restartArgv = this.buildRestartArgv(execPath);
+    if (restartArgv instanceof Error) {
+      return restartArgv;
+    }
     const event = new TerminateEvent(this, true);
     const result = this.OnTerminate().Trigger(event, async (e) => {
       await e.App.clearBootstrap();
 
-      const restartErr = execve(execPath, this.buildRestartArgv(execPath), this.buildRestartEnvv());
+      const restartErr = execve(execPath, restartArgv, this.buildRestartEnvv());
 
       // Attempt to restart the bootstrap process in case execve returns an error.
       try {
@@ -2781,12 +2786,16 @@ export class BaseApp implements App {
     }
 
     const execPath = this.resolveRestartExecPath();
+    const restartArgv = this.buildRestartArgv(execPath);
+    if (restartArgv instanceof Error) {
+      return restartArgv;
+    }
     const event = new TerminateEvent(this, true);
 
     const result = this.OnTerminate().Trigger(event, async (e) => {
       await e.App.clearBootstrap();
 
-      const restartErr = execve(execPath, this.buildRestartArgv(execPath), this.buildRestartEnvv());
+      const restartErr = execve(execPath, restartArgv, this.buildRestartEnvv());
 
       // Attempt to restart the bootstrap process in case execve returns an error.
       try {
@@ -2827,14 +2836,8 @@ export class BaseApp implements App {
     }
   }
 
-  private buildRestartArgv(execPath: string): string[] {
-    if (process.argv.length === 0) {
-      return [execPath];
-    }
-
-    const argv = [...process.argv];
-    argv[0] = execPath;
-    return argv;
+  private buildRestartArgv(execPath: string): string[] | Error {
+    return resolveRestartArgv(execPath);
   }
 
   private buildRestartEnvv(): string[] {

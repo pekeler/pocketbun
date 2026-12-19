@@ -19,6 +19,7 @@ import { DistDirFS } from "../ui/embed.ts";
 import { NewRouter, Static, StaticWildcardParam } from "./base.ts";
 import { DefaultInstallerFunc, loadInstallerAsync } from "./installer.ts";
 import { RequestEventKeySkipSuccessActivityLog } from "./middlewares.ts";
+import { isServerFramedRequest, markServerFramedRequest } from "./middlewares_body_limit.ts";
 import { CORS } from "./middlewares_cors.ts";
 import { Gzip } from "./middlewares_gzip.ts";
 
@@ -139,7 +140,13 @@ function buildServeHandlerWithEvent(
         serveEvent,
         handler: router.buildHandler(
           ({ request, requestUrl, params, remoteAddress, remoteAddressResolver, pattern }) => {
-            if (parentSignal) request = new Request(request, { signal: AbortSignal.any([request.signal, parentSignal]) });
+            if (parentSignal) {
+              const wasServerFramed = isServerFramedRequest(request);
+              request = new Request(request, { signal: AbortSignal.any([request.signal, parentSignal]) });
+              if (wasServerFramed) {
+                markServerFramedRequest(request);
+              }
+            }
             return new RequestEvent({ app, request, requestUrl, params, remoteAddress, remoteAddressResolver, pattern });
           },
           { lazyRemoteAddress: true, lazyRequestUrl: true },
@@ -155,7 +162,13 @@ function buildServeHandlerWithEvent(
     serveEvent,
     handler: router.buildHandler(
       ({ request, requestUrl, params, remoteAddress, remoteAddressResolver, pattern }) => {
-        if (parentSignal) request = new Request(request, { signal: AbortSignal.any([request.signal, parentSignal]) });
+        if (parentSignal) {
+          const wasServerFramed = isServerFramedRequest(request);
+          request = new Request(request, { signal: AbortSignal.any([request.signal, parentSignal]) });
+          if (wasServerFramed) {
+            markServerFramedRequest(request);
+          }
+        }
         return new RequestEvent({ app, request, requestUrl, params, remoteAddress, remoteAddressResolver, pattern });
       },
       { lazyRemoteAddress: true, lazyRequestUrl: true },
@@ -238,7 +251,10 @@ function startServerSync(app: App, config: ServeConfig): ReturnType<typeof Bun.s
     // Keep it aligned with realtime connect idle behavior (5 minutes).
     idleTimeout: defaultServerIdleTimeoutSeconds,
     maxRequestBodySize: config.maxRequestBodySize ?? defaultMaxRequestBodySizeBytes,
-    fetch: handler,
+    fetch(req, server) {
+      markServerFramedRequest(req);
+      return handler(req, server);
+    },
   });
 
   serveEvent.Server = server;
@@ -260,7 +276,10 @@ async function startServerAsync(app: App, config: ServeConfig): Promise<ReturnTy
     // Keep it aligned with realtime connect idle behavior (5 minutes).
     idleTimeout: defaultServerIdleTimeoutSeconds,
     maxRequestBodySize: config.maxRequestBodySize ?? defaultMaxRequestBodySizeBytes,
-    fetch: handler,
+    fetch(req, server) {
+      markServerFramedRequest(req);
+      return handler(req, server);
+    },
   });
   serveEvent.Server = server;
   bindGracefulShutdown(app, server);

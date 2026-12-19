@@ -10,7 +10,13 @@ import { RecordRequestEvent, RecordsListRequestEvent } from "../core/events.ts";
 import { FieldTypeFile } from "../core/field_file.ts";
 import { PasswordFieldValue } from "../core/field_password.ts";
 import { RecordFieldResolver } from "../core/record_field_resolver.ts";
-import { FieldNamePassword, NewRecord, Record as RecordModel, type RecordData } from "../core/record_model.ts";
+import {
+  canFastExportRecord,
+  FieldNamePassword,
+  NewRecord,
+  Record as RecordModel,
+  type RecordData,
+} from "../core/record_model.ts";
 import { RecordUpsert } from "../forms/record_upsert.ts";
 import { readRequestTextAndRebind } from "../internal/compat/request_body.ts";
 import { multipartValueToFilesystemFile, parseMultipartFormData } from "../internal/compat/request_form_data.ts";
@@ -435,7 +441,7 @@ async function recordView(app: App, event: RequestEvent): Promise<Response> {
       if (enrichErr) {
         return internalServerError(event, "Failed to enrich record", enrichErr);
       }
-      return event.json(200, recordRef.exportJSONPayload());
+      return event.json(200, serializeRecordForJSON(recordRef));
     };
 
     const viewHook = app.OnRecordViewRequest();
@@ -616,7 +622,7 @@ export async function recordCreate(app: App, event: RequestEvent, createHook = a
       return internalServerError(event, "Failed to enrich record", enrichErr);
     }
 
-    return event.json(200, targetRecord.exportJSONPayload());
+    return event.json(200, serializeRecordForJSON(targetRecord));
   };
 
   if (createHook.Length() === 0) {
@@ -639,7 +645,7 @@ export async function recordCreate(app: App, event: RequestEvent, createHook = a
     return internalServerError(event, "Failed to enrich record", enrichErr);
   }
 
-  return event.json(200, record.exportJSONPayload());
+  return event.json(200, serializeRecordForJSON(record));
 }
 
 export async function recordUpdate(app: App, event: RequestEvent, updateHook = app.OnRecordUpdateRequest()): Promise<Response> {
@@ -758,7 +764,7 @@ export async function recordUpdate(app: App, event: RequestEvent, updateHook = a
       return internalServerError(event, "Failed to enrich record", enrichErr);
     }
 
-    return event.json(200, targetRecord.exportJSONPayload());
+    return event.json(200, serializeRecordForJSON(targetRecord));
   };
 
   // Deviation: skip hook trigger wiring when there are no handlers.
@@ -780,7 +786,7 @@ export async function recordUpdate(app: App, event: RequestEvent, updateHook = a
     return internalServerError(event, "Failed to enrich record", enrichErr);
   }
 
-  return event.json(200, record.exportJSONPayload());
+  return event.json(200, serializeRecordForJSON(record));
 }
 
 export async function recordDelete(app: App, event: RequestEvent, deleteHook = app.OnRecordDeleteRequest()): Promise<Response> {
@@ -1552,19 +1558,48 @@ function internalServerError(event: RequestEvent, message: string, err: unknown 
   });
 }
 
-function serializeSearchResultForJSON(result: SearchResult<unknown>): SearchResult<unknown> {
-  const sourceItems = result.items;
+function serializeRecordForJSON(record: RecordModel): unknown {
+  return canFastExportRecord(record) ? record.exportJSONPayload() : record;
+}
+
+function serializeSearchResultForJSON(result: SearchResult<unknown>): unknown {
+  if (!result || typeof result !== "object") {
+    return result;
+  }
+
+  const rawResult = result as Record<string, unknown>;
+  const sourceItems = rawResult.items;
+  if (!Array.isArray(sourceItems)) {
+    return result;
+  }
+
   const items = new Array<unknown>(sourceItems.length);
   for (let i = 0; i < sourceItems.length; i += 1) {
     const item = sourceItems[i];
-    items[i] = item instanceof RecordModel ? item.exportJSONPayload() : item;
+    items[i] = canFastExportRecord(item) ? item.exportJSONPayload() : item;
   }
+
+  const keys = Object.keys(rawResult);
+  if (
+    keys.length === 5 &&
+    "items" in rawResult &&
+    "page" in rawResult &&
+    "perPage" in rawResult &&
+    "totalItems" in rawResult &&
+    "totalPages" in rawResult
+  ) {
+    return {
+      items,
+      page: result.page,
+      perPage: result.perPage,
+      totalItems: result.totalItems,
+      totalPages: result.totalPages,
+    };
+  }
+
   return {
+    ...rawResult,
     items,
-    page: result.page,
-    perPage: result.perPage,
-    totalItems: result.totalItems,
-    totalPages: result.totalPages,
   };
 }
 

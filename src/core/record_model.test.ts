@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from "bun:test";
 import { newTestApp } from "../tests/app.ts";
+import { ParseDateTime } from "../tools/types/datetime.ts";
 import { NewAuthCollection, NewBaseCollection } from "./collection_model.ts";
 import type { GetterFunc, SetterFunc } from "./field.ts";
 import { NumberField } from "./field_number.ts";
@@ -149,4 +150,36 @@ it("getUnsavedFiles returns an empty list for missing and non-file fields", () =
   const record = NewRecord(collection);
   expect(record.getUnsavedFiles("")).toEqual([]);
   expect(record.getUnsavedFiles("title")).toEqual([]);
+});
+
+describe("Record JSON serialization", () => {
+  it("preserves toJSON(key) semantics for custom objects, array elements, and overridden serializers", () => {
+    const collection = NewBaseCollection("items");
+    const record = NewRecord(collection);
+    record.WithCustomData(true);
+    record.Set("extra", {
+      toJSON(key: string) {
+        return `name:${key}`;
+      },
+    });
+    record.Set("items", [
+      {
+        toJSON(key: string) {
+          return `idx:${key}`;
+        },
+      },
+      ParseDateTime("2026-01-01 00:00:00.000Z"),
+    ]);
+
+    const dtWithCustomToJSON = ParseDateTime("2026-01-01 00:00:00.000Z");
+    dtWithCustomToJSON.toJSON = function (key?: string) {
+      return `custom-dt:${key}`;
+    } as typeof dtWithCustomToJSON.toJSON;
+    record.Set("customDt", dtWithCustomToJSON);
+
+    const parsed = JSON.parse(JSON.stringify(record)) as Record<string, unknown>;
+    expect(parsed.extra).toBe("name:extra");
+    expect(parsed.items).toEqual(["idx:0", "2026-01-01 00:00:00.000Z"]);
+    expect(parsed.customDt).toBe("custom-dt:customDt");
+  });
 });

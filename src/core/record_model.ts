@@ -3,7 +3,7 @@
 import { toBoolValue, toNumberValue, toStringValue } from "../internal/compat/cast.ts";
 import { toUniqueStringSlice } from "../tools/list/list.ts";
 import { Store } from "../tools/store/store.ts";
-import { GeoPoint, ParseDateTime } from "../tools/types/index.ts";
+import { DateTime, GeoPoint, JSONArray, JSONMap, JSONRaw, ParseDateTime } from "../tools/types/index.ts";
 import { Collection, CollectionNameSuperusers } from "./collection_model.ts";
 import type { DriverValuer, Field, GetterFinder, RecordInterceptor, SetterFinder } from "./field.ts";
 import type { FileField } from "./field_file.ts";
@@ -1057,34 +1057,56 @@ function valuesEqual(left: unknown, right: unknown): boolean {
   }
 }
 
+export function canFastExportRecord(value: unknown): value is Record {
+  return value instanceof Record && hasDefaultToJSON(value, Record.prototype);
+}
+
+function hasDefaultToJSON(value: object, proto: object): boolean {
+  return (
+    !Object.prototype.hasOwnProperty.call(value, "toJSON") &&
+    (value as { toJSON?: unknown }).toJSON === (proto as { toJSON?: unknown }).toJSON
+  );
+}
+
 function normalizeJSONExportValue(value: unknown): unknown {
   if (value === null || typeof value !== "object") {
     return value;
   }
-  if (value instanceof Record) {
+  if (canFastExportRecord(value)) {
     return value.exportJSONPayload();
   }
-  if (Array.isArray(value)) {
-    let hasObjectItem = false;
-    for (let i = 0; i < value.length; i += 1) {
-      const item = value[i];
-      if (item !== null && typeof item === "object") {
-        hasObjectItem = true;
-        break;
-      }
-    }
-    if (!hasObjectItem) {
-      return value;
-    }
-    const normalized = new Array<unknown>(value.length);
-    for (let i = 0; i < value.length; i += 1) {
-      normalized[i] = normalizeJSONExportValue(value[i]);
-    }
-    return normalized;
+  if (value instanceof DateTime && hasDefaultToJSON(value, DateTime.prototype)) {
+    return value.toJSON();
   }
-  const jsonable = value as { toJSON?: () => unknown };
-  if (typeof jsonable.toJSON === "function") {
-    return jsonable.toJSON();
+  if (value instanceof GeoPoint && hasDefaultToJSON(value, GeoPoint.prototype)) {
+    return value.toJSON();
+  }
+  if (value instanceof JSONRaw && hasDefaultToJSON(value, JSONRaw.prototype)) {
+    return value.toJSON();
+  }
+  if (value instanceof JSONArray && hasDefaultToJSON(value, JSONArray.prototype)) {
+    return normalizeJSONExportArray(value);
+  }
+  if (value instanceof JSONMap && hasDefaultToJSON(value, JSONMap.prototype)) {
+    return value.toJSON();
+  }
+  if (Array.isArray(value)) {
+    return normalizeJSONExportArray(value);
   }
   return value;
+}
+
+function normalizeJSONExportArray(values: unknown[]): unknown[] {
+  let normalized: unknown[] | null = null;
+  for (let i = 0; i < values.length; i += 1) {
+    const item = values[i];
+    const next = normalizeJSONExportValue(item);
+    if (next !== item && !normalized) {
+      normalized = values.slice(0, i);
+    }
+    if (normalized) {
+      normalized.push(next);
+    }
+  }
+  return normalized ?? (values instanceof JSONArray ? Array.from(values) : values);
 }
