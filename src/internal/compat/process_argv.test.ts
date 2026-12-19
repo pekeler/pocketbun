@@ -1,6 +1,7 @@
 // PocketBun-only: unit tests for restart argv resolution across JIT and AOT modes.
 
 import { describe, expect, it } from "bun:test";
+import { resolve } from "node:path";
 import { parseNullDelimitedArgv, readNativeProcessArgv, resolveRestartArgv } from "./process_argv.ts";
 
 describe("process_argv restart resolution", () => {
@@ -52,6 +53,7 @@ describe("process_argv restart resolution", () => {
   });
 
   it("preserves and resolves --aot-program-file in shared-runtime AOT mode while stripping consumed Bun --cwd", () => {
+    const expectedAot = resolve("/srv/app", "./server.aot");
     const twoArg = resolveRestartArgv("/usr/local/bin/bun", {
       argv: ["bun", "/$bunfs/root/server.ts", "serve"],
       execArgv: [],
@@ -59,7 +61,7 @@ describe("process_argv restart resolution", () => {
       nativeArgv: ["bun", "--cwd", "app", "--aot-program-file", "./server.aot", "serve", "--cwd", "user-arg"],
       cwd: "/srv/app",
     });
-    expect(twoArg).toEqual(["/usr/local/bin/bun", "--aot-program-file", "/srv/app/server.aot", "serve", "--cwd", "user-arg"]);
+    expect(twoArg).toEqual(["/usr/local/bin/bun", "--aot-program-file", expectedAot, "serve", "--cwd", "user-arg"]);
 
     const eqArg = resolveRestartArgv("/usr/local/bin/bun", {
       argv: ["bun", "/$bunfs/root/server.ts", "serve"],
@@ -68,7 +70,7 @@ describe("process_argv restart resolution", () => {
       nativeArgv: ["bun", "--cwd=app", "--aot-program-file=./server.aot", "serve"],
       cwd: "/srv/app",
     });
-    expect(eqArg).toEqual(["/usr/local/bin/bun", "--aot-program-file=/srv/app/server.aot", "serve"]);
+    expect(eqArg).toEqual(["/usr/local/bin/bun", `--aot-program-file=${expectedAot}`, "serve"]);
 
     const envFallback = resolveRestartArgv("/usr/local/bin/bun", {
       argv: ["bun", "/$bunfs/root/server.ts", "serve"],
@@ -78,7 +80,7 @@ describe("process_argv restart resolution", () => {
       env: { POCKETBUN_AOT_PROGRAM_FILE: "./server.aot" },
       cwd: "/srv/app",
     });
-    expect(envFallback).toEqual(["/usr/local/bin/bun", "--aot-program-file", "/srv/app/server.aot", "serve"]);
+    expect(envFallback).toEqual(["/usr/local/bin/bun", "--aot-program-file", expectedAot, "serve"]);
 
     const errorFallback = resolveRestartArgv("/usr/local/bin/bun", {
       argv: ["bun", "/$bunfs/root/server.ts", "serve"],

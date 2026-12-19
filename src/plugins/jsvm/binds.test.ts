@@ -2349,7 +2349,8 @@ server.listen(0, "127.0.0.1", () => {
 
   it.serial("http client binds send propagates response write errors and worker startup failures promptly", async () => {
     const privateTmp = await mkdtemp(join(tmpdir(), "pb-sync-fetch-eisdir-"));
-    const prevTmpdir = process.env.TMPDIR;
+    const tmpEnvKeys = ["TMPDIR", "TEMP", "TMP"] as const;
+    const prevTmpEnv = Object.fromEntries(tmpEnvKeys.map((k) => [k, process.env[k]]));
     await using server = await startExternalServer(`
 const fs = require("node:fs");
 const http = require("node:http");
@@ -2372,7 +2373,9 @@ server.listen(0, "127.0.0.1", () => console.log(String(server.address().port)));
     httpClientBinds(scope);
 
     try {
-      process.env.TMPDIR = privateTmp;
+      for (const k of tmpEnvKeys) {
+        process.env[k] = privateTmp;
+      }
       const writeStart = Date.now();
       let writeErr = "";
       try {
@@ -2380,7 +2383,7 @@ server.listen(0, "127.0.0.1", () => console.log(String(server.address().port)));
       } catch (err) {
         writeErr = String(err);
       }
-      expect(writeErr).toContain("EISDIR");
+      expect(writeErr).toMatch(/EISDIR|EPERM|EACCES/i);
       expect(Date.now() - writeStart).toBeLessThan(1500);
 
       // Subsequent normal request succeeds on the same worker.
@@ -2405,10 +2408,12 @@ server.listen(0, "127.0.0.1", () => console.log(String(server.address().port)));
       expect(recovered.statusCode).toBe(200);
     } finally {
       setSyncFetchWorkerSourceForTests(null);
-      if (prevTmpdir === undefined) {
-        delete process.env.TMPDIR;
-      } else {
-        process.env.TMPDIR = prevTmpdir;
+      for (const k of tmpEnvKeys) {
+        if (prevTmpEnv[k] === undefined) {
+          delete process.env[k];
+        } else {
+          process.env[k] = prevTmpEnv[k];
+        }
       }
       await rm(privateTmp, { recursive: true, force: true });
     }

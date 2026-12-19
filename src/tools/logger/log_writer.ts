@@ -21,7 +21,7 @@ type WorkerRequest =
       [key: `values${number}`]: LogValue | undefined;
     };
 
-const WorkerCloseTimeoutMs = 1000;
+const WorkerCloseTimeoutMs = 5000;
 
 export class LogWriter {
   #worker: Worker | null = null;

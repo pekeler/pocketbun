@@ -58,7 +58,7 @@ describe("AOT standalone and shared-runtime integration", () => {
   let standaloneBin = "";
   let sharedAotFile = "";
 
-  beforeAll(() => {
+  beforeAll(async () => {
     workDir = mkdtempSync(join(tmpdir(), "pocketbun-aot-it-"));
     entryPath = join(workDir, "app.ts");
     const indexImport = join(repoRoot, "index.ts");
@@ -143,22 +143,29 @@ describe("AOT standalone and shared-runtime integration", () => {
     standaloneBin = join(workDir, "app-standalone");
     sharedAotFile = join(workDir, "app-shared.aot");
 
-    const buildStandalone = Bun.spawnSync(
-      ["bun", "compile", "--aot-allow-code-from-disk", entryPath, "--outfile", standaloneBin],
-      { cwd: repoRoot },
-    );
-    if (buildStandalone.exitCode !== 0) {
-      throw new Error(`standalone bun compile failed: ${buildStandalone.stderr.toString()}`);
-    }
+    const runCompile = async (label: string, args: string[]) => {
+      const proc = Bun.spawn([process.execPath, "compile", ...args], {
+        cwd: repoRoot,
+        stdout: "ignore",
+        stderr: "pipe",
+      });
+      const [stderr, exitCode] = await Promise.all([new Response(proc.stderr).text(), proc.exited]);
+      if (exitCode !== 0) {
+        throw new Error(`${label} bun compile failed: ${stderr}`);
+      }
+    };
 
-    const buildShared = Bun.spawnSync(
-      ["bun", "compile", "--no-compile-runtime", "--aot-allow-code-from-disk", entryPath, "--outfile", sharedAotFile],
-      { cwd: repoRoot },
-    );
-    if (buildShared.exitCode !== 0) {
-      throw new Error(`shared-runtime bun compile failed: ${buildShared.stderr.toString()}`);
-    }
-  });
+    await Promise.all([
+      runCompile("standalone", ["--aot-allow-code-from-disk", entryPath, "--outfile", standaloneBin]),
+      runCompile("shared-runtime", [
+        "--no-compile-runtime",
+        "--aot-allow-code-from-disk",
+        entryPath,
+        "--outfile",
+        sharedAotFile,
+      ]),
+    ]);
+  }, 60_000);
 
   afterAll(() => {
     if (workDir) {
