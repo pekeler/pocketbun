@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.43.3-pocketbun.0 - 2026-12-19
 
 - Now compatible with PocketBase `v0.43.3` [release notes](https://ganigeorgiev.com/pocketbase/pocketbase/releases?filter=tag%3D%27v0.43.3%27) (upstream commit `4149fda`).
   - Fixed a regression that prevented new records from accepting uploads in multiple file fields.
