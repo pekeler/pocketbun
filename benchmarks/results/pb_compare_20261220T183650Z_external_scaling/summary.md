@@ -13,6 +13,8 @@ Two external-load runs were accepted for every PocketBase, PocketBun JIT, and Po
 
 ## Complete-suite aggregate
 
+[![Aggregate benchmark time and high-concurrency read throughput.](scaling.svg)](scaling.svg)
+
 | Workers / GOMAXPROCS | PocketBase v0.43.3 | PocketBun 1.0.0 (JIT) | PocketBun 1.0.0 (AOT) | JIT vs PB | AOT vs PB |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 1,052.1 s | 226.0 s | 231.0 s | 4.66× | 4.55× |
@@ -22,7 +24,7 @@ Two external-load runs were accepted for every PocketBase, PocketBun JIT, and Po
 | 6 | 999.5 s | 88.5 s | 85.3 s | 11.30× | 11.72× |
 | 8 | 1,000.5 s | 83.3 s | 83.6 s | 12.01× | 11.96× |
 
-> **Note on PocketBase `v0.43.3` at `GOMAXPROCS >= 5`:** Compared to PocketBase `v0.40.0` (August 2026), PocketBase `v0.43.3` improved on 1–4 lanes (`1,204.2 s → 1,052.1 s` at 1 lane, `624.1 s → 608.6 s` at 4 lanes) and continued to scale cleanly on `Create`, `Authentication`, `Custom`, and `Delete` through 8 lanes. However, at `GOMAXPROCS=6` and `8`, its `Read` phase regressed sharply (`~370 s → ~910 s`) due to concurrent SQLite contention in `modernc.org/sqlite`. Even compared against PocketBase `v0.43.3`'s best point at 4 lanes (`608.6 s`), PocketBun `1.0.0` at 8 lanes (`83.3 s` JIT / `83.6 s` AOT) is **7.3× faster**, and compared against PocketBun `0.40.0` (August 2026, `528.6 s` at 1 lane and `189.0 s` at 8 lanes), PocketBun `1.0.0` is **2.2×–2.4× faster** across all lane counts.
+> **Note on PocketBase `v0.43.3` at `GOMAXPROCS >= 5`:** Compared to PocketBase `v0.40.0` (August 2026), PocketBase `v0.43.3` improved on 1–4 lanes (`1,204.2 s → 1,052.1 s` at 1 lane, `624.1 s → 608.6 s` at 4 lanes) and continued to scale cleanly on `Create`, `Authentication`, `Custom`, and `Delete` through 8 lanes. However, at `GOMAXPROCS=6` and `8`, its `Read` phase regressed sharply (`~370 s → ~910 s`) due to concurrent SQLite contention in `modernc.org/sqlite`. Even compared against PocketBase `v0.43.3`'s best point at 4 lanes (`608.6 s`), PocketBun `1.0.0` at 8 lanes (`83.3 s` JIT / `83.6 s` AOT) is **7.3× faster**, and compared against PocketBun `0.40.0` (August 2026, `528.6 s` at 1 lane and `189.0 s` at 8 lanes), PocketBun `1.0.0` is **2.2×–2.4× faster** across all lane counts. Note that the upstream benchmark suite has [known fluctuations](https://github.com/pocketbase/benchmarks/issues/8), so treat these numbers as directional rather than absolute.
 
 ## High-concurrency subset
 
@@ -63,7 +65,9 @@ Each cell is `PocketBase / PocketBun JIT / PocketBun AOT` seconds.
 
 ## Memory usage: full-suite multi-worker scaling
 
-Process `VmRSS` was sampled directly from `/proc` every 1 second across the full 150-scenario scaling runs (summing the primary process and all cluster workers for PocketBun). Values below show `peak MiB (mean MiB)`; see [`memory-scaling.csv`](memory-scaling.csv) and [`memory.svg`](memory.svg).
+Process `VmRSS` was sampled directly from `/proc` every 1 second across the full 150-scenario scaling runs (summing the primary process and all cluster workers for PocketBun). Values below show `peak MiB (mean MiB)`; see [`memory-scaling.csv`](memory-scaling.csv).
+
+[![Memory usage across multi-worker scaling and single-process probes.](memory.svg)](memory.svg)
 
 | Lanes | Processes (PB / PBU) | PocketBase v0.43.3 | PocketBun 1.0.0 (JIT) | PocketBun 1.0.0 (AOT) | AOT vs JIT |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -80,8 +84,10 @@ _*PocketBase lane 3 RSS was captured in a dedicated full-suite no-warmup run on 
 
 Measured on `Hetzner CCX23` (Linux x64) with [`memory-single-process.json`](memory-single-process.json), [`download-single-process.json`](download-single-process.json), [`startup-health.json`](startup-health.json), and [`fresh-process-route-latency.csv`](fresh-process-route-latency.csv):
 
+[![Cold-start response latency for PocketBase, PocketBun JIT, and PocketBun AOT.](fresh-process-route-latency.svg)](fresh-process-route-latency.svg)
+
 - **Process startup to `/api/health` (30 interleaved cold launches):** PocketBase `24.9 ms`, PocketBun AOT **`27.0 ms`** (**4.3× faster** than JIT), PocketBun JIT `115.6 ms`.
-- **Fresh-process `GET /go` latency (50 sequential new-TCP requests, 4 lanes, representative Round 1):** PocketBase spiked to `55.3 ms` on request 1 then settled at `20.1 ms` median; PocketBun JIT showed brief cold-worker spikes on requests 1–4 (`52.2`, `34.3`, `36.7`, `37.2 ms`) before dropping to **`9.5 ms` median** (`9.2 ms` steady-state); PocketBun AOT was faster than PocketBase even on request 1 (**`39.0 ms`**, `32.1–40.4 ms` across 3 rounds) with smaller sibling-worker spikes (`23.4–23.8 ms`) and settled at **`8.8 ms` median** (`8.7 ms` steady-state, **2.3× faster** than PocketBase). See [`fresh-process-route-latency.svg`](fresh-process-route-latency.svg).
+- **Fresh-process `GET /go` latency (50 sequential new-TCP requests, 4 lanes, representative Round 1):** PocketBase spiked to `55.3 ms` on request 1 then settled at `20.1 ms` median; PocketBun JIT showed brief cold-worker spikes on requests 1–4 (`52.2`, `34.3`, `36.7`, `37.2 ms`) before dropping to **`9.5 ms` median** (`9.2 ms` steady-state); PocketBun AOT was faster than PocketBase even on request 1 (**`39.0 ms`**, `32.1–40.4 ms` across 3 rounds) with smaller sibling-worker spikes (`23.4–23.8 ms`) and settled at **`8.8 ms` median** (`8.7 ms` steady-state, **2.3× faster** than PocketBase).
 - **Idle RSS after warmup:** PocketBase `33.6 MiB`, PocketBun AOT **`59.0 MiB`** (`-25%` vs JIT), PocketBun JIT `78.4 MiB`.
 - **32-client record-list probe (10 s):** PocketBase peaked at `85.4 MiB` (`+51.8 MiB`, `35,432` reqs), PocketBun AOT peaked at **`103.8 MiB`** (`+48.6 MiB`, `-31%` vs JIT, `50,136` reqs), PocketBun JIT peaked at `149.8 MiB` (`+73.3 MiB`, `57,994` reqs).
 - **Streaming uploads (64 / 256 / 512 MiB):** Peak RSS delta was `85.9 / 88.2 / 88.3 MiB` for PocketBase (`30.8 / 84.2 / 120.3 MiB/s`), `12.2 / 19.7 / 23.8 MiB` for PocketBun JIT (`28.7 / 89.2 / 122.0 MiB/s`), and **`9.8 / 12.0 / 19.4 MiB`** for PocketBun AOT (`33.5 / 81.3 / 102.6 MiB/s`).
