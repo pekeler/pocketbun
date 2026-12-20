@@ -94,6 +94,7 @@ if (customGoRouteIterations !== null) {
   await applyCustomGoRouteIterationsPatch(sourceDir, customGoRouteIterations);
 }
 await applyFullSuiteWarmupPatch(sourceDir);
+await applyPublicCascadeDeleteAuthPatch(sourceDir);
 
 await mkdir(dataDir, { recursive: true });
 await copyDirIfExists(join(sourceDir, "pb_hooks"), join(runRootDir, "pb_hooks"));
@@ -600,6 +601,36 @@ async function applyBenchErrorCollectionPatch(rootDir: string, debugErrors: bool
   }
 
   await writeFile(benchPath, patched);
+}
+
+async function applyPublicCascadeDeleteAuthPatch(rootDir: string): Promise<void> {
+  // PocketBase v0.42.0+ rejects requests with an Authorization header whose auth
+  // record was deleted (`pbRejectUnknownToken`), even when deleteRule is "".
+  // Omit the random user token on the public users/organizations cascade-delete
+  // scenarios so deleting that user or its organization does not return HTTP 401.
+  const deletePath = join(rootDir, "benchmarks", "test_delete.go");
+  const original = await readFile(deletePath, "utf8");
+  const target = `\t\t\treq := Request{
+\t\t\t\tUrl:    r.baseUrl + "/api/collections/" + s.collection + "/records/" + id,
+\t\t\t\tMethod: "DELETE",
+\t\t\t\tHeaders: map[string]string{
+\t\t\t\t\t"Authorization": userToken,
+\t\t\t\t},
+\t\t\t}`;
+  const replacement = `\t\t\theaders := map[string]string{}
+\t\t\tif s.rule != "" || (s.collection != colUsers && s.collection != colOrganizations) {
+\t\t\t\theaders["Authorization"] = userToken
+\t\t\t}
+
+\t\t\treq := Request{
+\t\t\t\tUrl:     r.baseUrl + "/api/collections/" + s.collection + "/records/" + id,
+\t\t\t\tMethod:  "DELETE",
+\t\t\t\tHeaders: headers,
+\t\t\t}`;
+  if (!original.includes(target)) {
+    throw new Error(`failed to patch ${deletePath} for public cascade-delete auth handling`);
+  }
+  await writeFile(deletePath, original.replace(target, replacement));
 }
 
 async function applyFullSuiteWarmupPatch(rootDir: string): Promise<void> {

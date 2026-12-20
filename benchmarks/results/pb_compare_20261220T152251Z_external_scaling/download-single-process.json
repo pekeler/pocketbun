@@ -1,0 +1,328 @@
+{
+  "generatedAt": "2026-12-20T14:17:01.974Z",
+  "host": {
+    "platform": "linux",
+    "arch": "x64",
+    "cpus": 4,
+    "bunVersion": "1.5.0"
+  },
+  "versions": {
+    "pocketbaseTag": "v0.43.3",
+    "pocketbunVersion": "1.0.0"
+  },
+  "settings": {
+    "fileSizesBytes": [
+      65536,
+      67108864,
+      268435456
+    ],
+    "burstConcurrency": 4,
+    "sampleIntervalMs": 50,
+    "idleDurationMs": 1000,
+    "postDownloadDurationMs": 1500
+  },
+  "results": [
+    {
+      "engine": "pocketbase",
+      "downloads": [
+        {
+          "fileSizeBytes": 65536,
+          "fileSizeLabel": "64.0 KiB",
+          "sourceSha256": "653f5cec98c039706a34d4a6d36ac73eedd26cf31dd0daac69656ab776b3ed33",
+          "single": {
+            "beforeBytes": 32227328,
+            "idleBytes": 32227328,
+            "peakBytes": 32239616,
+            "afterBytes": 32239616,
+            "peakDeltaBytes": 12288,
+            "durationMs": 79,
+            "bytesDownloaded": 65536,
+            "throughputMiBsPerSec": 0.7911392405063291,
+            "statusCode": 200,
+            "sha256": "653f5cec98c039706a34d4a6d36ac73eedd26cf31dd0daac69656ab776b3ed33",
+            "integrityOk": true
+          },
+          "burst": {
+            "beforeBytes": 32239616,
+            "idleBytes": 32239616,
+            "peakBytes": 32854016,
+            "afterBytes": 32854016,
+            "peakDeltaBytes": 614400,
+            "durationMs": 89,
+            "bytesDownloaded": 262144,
+            "throughputMiBsPerSec": 2.808988764044944,
+            "concurrency": 4,
+            "completedRequests": 4,
+            "failedRequests": 0
+          }
+        },
+        {
+          "fileSizeBytes": 67108864,
+          "fileSizeLabel": "64.0 MiB",
+          "sourceSha256": "8bb7390b79b48ca24354ca16de9a869c75ded3bb9a24a01befdd53481d4309fe",
+          "single": {
+            "beforeBytes": 127897600,
+            "idleBytes": 127897600,
+            "peakBytes": 127901696,
+            "afterBytes": 127901696,
+            "peakDeltaBytes": 4096,
+            "durationMs": 146,
+            "bytesDownloaded": 67108864,
+            "throughputMiBsPerSec": 438.3561643835617,
+            "statusCode": 200,
+            "sha256": "8bb7390b79b48ca24354ca16de9a869c75ded3bb9a24a01befdd53481d4309fe",
+            "integrityOk": true
+          },
+          "burst": {
+            "beforeBytes": 127901696,
+            "idleBytes": 127901696,
+            "peakBytes": 128413696,
+            "afterBytes": 128413696,
+            "peakDeltaBytes": 512000,
+            "durationMs": 103,
+            "bytesDownloaded": 268435456,
+            "throughputMiBsPerSec": 2485.4368932038838,
+            "concurrency": 4,
+            "completedRequests": 4,
+            "failedRequests": 0
+          }
+        },
+        {
+          "fileSizeBytes": 268435456,
+          "fileSizeLabel": "256.0 MiB",
+          "sourceSha256": "f1b4ca343d945e56c5aa290c99ea7835a62eb80a4ae14bd636d00487698a9b05",
+          "single": {
+            "beforeBytes": 132395008,
+            "idleBytes": 132395008,
+            "peakBytes": 132399104,
+            "afterBytes": 132399104,
+            "peakDeltaBytes": 4096,
+            "durationMs": 269,
+            "bytesDownloaded": 268435456,
+            "throughputMiBsPerSec": 951.6728624535316,
+            "statusCode": 200,
+            "sha256": "f1b4ca343d945e56c5aa290c99ea7835a62eb80a4ae14bd636d00487698a9b05",
+            "integrityOk": true
+          },
+          "burst": {
+            "beforeBytes": 132399104,
+            "idleBytes": 132399104,
+            "peakBytes": 133111808,
+            "afterBytes": 133111808,
+            "peakDeltaBytes": 712704,
+            "durationMs": 258,
+            "bytesDownloaded": 1073741824,
+            "throughputMiBsPerSec": 3968.9922480620153,
+            "concurrency": 4,
+            "completedRequests": 4,
+            "failedRequests": 0
+          }
+        }
+      ]
+    },
+    {
+      "engine": "pocketbun",
+      "downloads": [
+        {
+          "fileSizeBytes": 65536,
+          "fileSizeLabel": "64.0 KiB",
+          "sourceSha256": "653f5cec98c039706a34d4a6d36ac73eedd26cf31dd0daac69656ab776b3ed33",
+          "single": {
+            "beforeBytes": 66655488,
+            "idleBytes": 66655488,
+            "peakBytes": 66068480,
+            "afterBytes": 65912832,
+            "peakDeltaBytes": -587008,
+            "durationMs": 83,
+            "bytesDownloaded": 65536,
+            "throughputMiBsPerSec": 0.753012048192771,
+            "statusCode": 200,
+            "sha256": "653f5cec98c039706a34d4a6d36ac73eedd26cf31dd0daac69656ab776b3ed33",
+            "integrityOk": true
+          },
+          "burst": {
+            "beforeBytes": 65912832,
+            "idleBytes": 65912832,
+            "peakBytes": 67014656,
+            "afterBytes": 66572288,
+            "peakDeltaBytes": 1101824,
+            "durationMs": 89,
+            "bytesDownloaded": 262144,
+            "throughputMiBsPerSec": 2.808988764044944,
+            "concurrency": 4,
+            "completedRequests": 4,
+            "failedRequests": 0
+          }
+        },
+        {
+          "fileSizeBytes": 67108864,
+          "fileSizeLabel": "64.0 MiB",
+          "sourceSha256": "8bb7390b79b48ca24354ca16de9a869c75ded3bb9a24a01befdd53481d4309fe",
+          "single": {
+            "beforeBytes": 71975680,
+            "idleBytes": 71975680,
+            "peakBytes": 70512640,
+            "afterBytes": 70299648,
+            "peakDeltaBytes": -1463040,
+            "durationMs": 145,
+            "bytesDownloaded": 67108864,
+            "throughputMiBsPerSec": 441.3793103448276,
+            "statusCode": 200,
+            "sha256": "8bb7390b79b48ca24354ca16de9a869c75ded3bb9a24a01befdd53481d4309fe",
+            "integrityOk": true
+          },
+          "burst": {
+            "beforeBytes": 70299648,
+            "idleBytes": 70299648,
+            "peakBytes": 70754304,
+            "afterBytes": 70500352,
+            "peakDeltaBytes": 454656,
+            "durationMs": 162,
+            "bytesDownloaded": 268435456,
+            "throughputMiBsPerSec": 1580.2469135802469,
+            "concurrency": 4,
+            "completedRequests": 4,
+            "failedRequests": 0
+          }
+        },
+        {
+          "fileSizeBytes": 268435456,
+          "fileSizeLabel": "256.0 MiB",
+          "sourceSha256": "f1b4ca343d945e56c5aa290c99ea7835a62eb80a4ae14bd636d00487698a9b05",
+          "single": {
+            "beforeBytes": 73651712,
+            "idleBytes": 73651712,
+            "peakBytes": 71532544,
+            "afterBytes": 71417856,
+            "peakDeltaBytes": -2119168,
+            "durationMs": 277,
+            "bytesDownloaded": 268435456,
+            "throughputMiBsPerSec": 924.1877256317689,
+            "statusCode": 200,
+            "sha256": "f1b4ca343d945e56c5aa290c99ea7835a62eb80a4ae14bd636d00487698a9b05",
+            "integrityOk": true
+          },
+          "burst": {
+            "beforeBytes": 72044800,
+            "idleBytes": 72044800,
+            "peakBytes": 75124736,
+            "afterBytes": 74780672,
+            "peakDeltaBytes": 3079936,
+            "durationMs": 165,
+            "bytesDownloaded": 1073741824,
+            "throughputMiBsPerSec": 6206.060606060606,
+            "concurrency": 4,
+            "completedRequests": 4,
+            "failedRequests": 0
+          }
+        }
+      ]
+    },
+    {
+      "engine": "pocketbun-aot",
+      "downloads": [
+        {
+          "fileSizeBytes": 65536,
+          "fileSizeLabel": "64.0 KiB",
+          "sourceSha256": "653f5cec98c039706a34d4a6d36ac73eedd26cf31dd0daac69656ab776b3ed33",
+          "single": {
+            "beforeBytes": 52237312,
+            "idleBytes": 52237312,
+            "peakBytes": 51621888,
+            "afterBytes": 51453952,
+            "peakDeltaBytes": -615424,
+            "durationMs": 79,
+            "bytesDownloaded": 65536,
+            "throughputMiBsPerSec": 0.7911392405063291,
+            "statusCode": 200,
+            "sha256": "653f5cec98c039706a34d4a6d36ac73eedd26cf31dd0daac69656ab776b3ed33",
+            "integrityOk": true
+          },
+          "burst": {
+            "beforeBytes": 51403776,
+            "idleBytes": 51403776,
+            "peakBytes": 51736576,
+            "afterBytes": 51523584,
+            "peakDeltaBytes": 332800,
+            "durationMs": 87,
+            "bytesDownloaded": 262144,
+            "throughputMiBsPerSec": 2.873563218390805,
+            "concurrency": 4,
+            "completedRequests": 4,
+            "failedRequests": 0
+          }
+        },
+        {
+          "fileSizeBytes": 67108864,
+          "fileSizeLabel": "64.0 MiB",
+          "sourceSha256": "8bb7390b79b48ca24354ca16de9a869c75ded3bb9a24a01befdd53481d4309fe",
+          "single": {
+            "beforeBytes": 54907648,
+            "idleBytes": 54907648,
+            "peakBytes": 54198272,
+            "afterBytes": 54075392,
+            "peakDeltaBytes": -709376,
+            "durationMs": 138,
+            "bytesDownloaded": 67108864,
+            "throughputMiBsPerSec": 463.76811594202894,
+            "statusCode": 200,
+            "sha256": "8bb7390b79b48ca24354ca16de9a869c75ded3bb9a24a01befdd53481d4309fe",
+            "integrityOk": true
+          },
+          "burst": {
+            "beforeBytes": 54074880,
+            "idleBytes": 54074880,
+            "peakBytes": 54272000,
+            "afterBytes": 54132736,
+            "peakDeltaBytes": 197120,
+            "durationMs": 93,
+            "bytesDownloaded": 268435456,
+            "throughputMiBsPerSec": 2752.6881720430106,
+            "concurrency": 4,
+            "completedRequests": 4,
+            "failedRequests": 0
+          }
+        },
+        {
+          "fileSizeBytes": 268435456,
+          "fileSizeLabel": "256.0 MiB",
+          "sourceSha256": "f1b4ca343d945e56c5aa290c99ea7835a62eb80a4ae14bd636d00487698a9b05",
+          "single": {
+            "beforeBytes": 58537728,
+            "idleBytes": 58537728,
+            "peakBytes": 58236928,
+            "afterBytes": 51654656,
+            "peakDeltaBytes": -300800,
+            "durationMs": 275,
+            "bytesDownloaded": 268435456,
+            "throughputMiBsPerSec": 930.9090909090909,
+            "statusCode": 200,
+            "sha256": "f1b4ca343d945e56c5aa290c99ea7835a62eb80a4ae14bd636d00487698a9b05",
+            "integrityOk": true
+          },
+          "burst": {
+            "beforeBytes": 51968512,
+            "idleBytes": 51968512,
+            "peakBytes": 54489088,
+            "afterBytes": 54370304,
+            "peakDeltaBytes": 2520576,
+            "durationMs": 170,
+            "bytesDownloaded": 1073741824,
+            "throughputMiBsPerSec": 6023.529411764705,
+            "concurrency": 4,
+            "completedRequests": 4,
+            "failedRequests": 0
+          }
+        }
+      ]
+    }
+  ],
+  "findings": [
+    "64.0 KiB single download peak delta: PocketBase 0.0 MiB, PocketBun -0.6 MiB, PocketBun AOT -0.6 MiB; throughput: PocketBase 0.8 MiB/s, PocketBun 0.8 MiB/s, PocketBun AOT 0.8 MiB/s.",
+    "64.0 KiB burst x4 peak delta: PocketBase 0.6 MiB, PocketBun 1.1 MiB, PocketBun AOT 0.3 MiB; aggregate throughput: PocketBase 2.8 MiB/s, PocketBun 2.8 MiB/s, PocketBun AOT 2.9 MiB/s.",
+    "64.0 MiB single download peak delta: PocketBase 0.0 MiB, PocketBun -1.4 MiB, PocketBun AOT -0.7 MiB; throughput: PocketBase 438.4 MiB/s, PocketBun 441.4 MiB/s, PocketBun AOT 463.8 MiB/s.",
+    "64.0 MiB burst x4 peak delta: PocketBase 0.5 MiB, PocketBun 0.4 MiB, PocketBun AOT 0.2 MiB; aggregate throughput: PocketBase 2485.4 MiB/s, PocketBun 1580.2 MiB/s, PocketBun AOT 2752.7 MiB/s.",
+    "256.0 MiB single download peak delta: PocketBase 0.0 MiB, PocketBun -2.0 MiB, PocketBun AOT -0.3 MiB; throughput: PocketBase 951.7 MiB/s, PocketBun 924.2 MiB/s, PocketBun AOT 930.9 MiB/s.",
+    "256.0 MiB burst x4 peak delta: PocketBase 0.7 MiB, PocketBun 2.9 MiB, PocketBun AOT 2.4 MiB; aggregate throughput: PocketBase 3969.0 MiB/s, PocketBun 6206.1 MiB/s, PocketBun AOT 6023.5 MiB/s."
+  ]
+}

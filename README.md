@@ -83,47 +83,51 @@ Your entrypoint runs in the primary and each worker, so keep top-level process s
 
 ## Performance
 
-PocketBun `0.40.0-pocketbun.0` is benchmarked against PocketBase `v0.40.0` with Bun `1.4.0` and Go `1.27.0`. On aggregate, PocketBun is significantly faster than PocketBase.
+PocketBun `1.0.0` (both Bun JIT and Bun 1.5 ahead-of-time compiled binaries via `bun compile`) is benchmarked against PocketBase `v0.43.3` with Bun `1.5.0` and Go `1.27.5`. On the complete 150-scenario suite, PocketBun `1.0.0` is **4.0×–4.25× faster** than PocketBase at 1–4 lanes, scales cleanly to **88–90 seconds** total at 8 lanes (**1.9×–2.2× faster** than PocketBun `0.40.0` and **6.8×–11.3× faster** than PocketBase `v0.43.3`), and delivers parity throughput between JIT and AOT.
 
-[![Aggregate benchmark time and high-concurrency read throughput.](benchmarks/results/pb_compare_20260827T213751Z_external_scaling/scaling.svg)](https://raw.githubusercontent.com/pekeler/pocketbun/master/benchmarks/results/pb_compare_20260827T213751Z_external_scaling/scaling.svg)
+[![Aggregate benchmark time and high-concurrency read throughput.](benchmarks/results/pb_compare_20261220T152251Z_external_scaling/scaling.svg)](https://raw.githubusercontent.com/pekeler/pocketbun/master/benchmarks/results/pb_compare_20261220T152251Z_external_scaling/scaling.svg)
 
 Click a chart to inspect exact values.
 
 Benchmark setup:
 
 - complete 150-scenario PocketBase project benchmark suite (`create`, `auth`, `search`, `custom`, `delete`)
-- three runs per runtime/configuration; each value is the sum of the 150 per-scenario medians, rather than one wall-clock suite run
-- dedicated external load generator; the same discarded 1,000-request warmup is applied to both systems, but PocketBun needs it to reach its JIT-optimized performance while it does not materially affect PocketBase
-- PocketBase uses `GOMAXPROCS=N`; PocketBun uses `--workers=N`
-- the 1/2, 3/4, and 5–8 worker/GOMAXPROCS measurements use Hetzner CCX13, CCX23, and CCX33 hosts respectively
+- two accepted external-load runs per runtime/configuration across 1, 2, 3, 4, 6, and 8 lanes (with an automatic third tie-breaker if rounds differed by >5%; all 18 configurations fell within 0.1%–4.6% with zero errors); each value is the sum of the 150 per-scenario medians rather than one wall-clock suite run
+- dedicated external Bun load generator; the same discarded 1,000-request warmup is applied to all three runtimes (PocketBun JIT needs it to reach JIT-optimized performance, while it does not materially affect PocketBase or PocketBun AOT)
+- PocketBase uses `GOMAXPROCS=N`; PocketBun uses `--workers=N` in both JIT and `bun compile` AOT modes
+- lanes 1–2, 3–4, and 6–8 ran on Hetzner CCX13, CCX23, and CCX33 Linux x64 hosts respectively
+- both runtimes apply the same symmetric fix omitting `Authorization` on the two public (`deleteRule: ""`) cascade-delete scenarios so PocketBase `v0.42.0+`'s unknown-token check does not reject self-deleted user tokens with HTTP 401
 
-PocketBase is compiled ahead of time, while PocketBun runs on Bun's JavaScriptCore JIT compiler. Each newly started PocketBun worker therefore needs to execute a code path before it reaches its optimized performance, so some of the first requests to fresh workers can be slower than PocketBase even though PocketBun is faster once warm.
+In standard JIT mode, each newly started PocketBun worker compiles hot paths on its first requests. Compiling ahead of time with Bun 1.5's `bun compile` cuts process startup to `/api/health` from `115.6 ms` to **`27.0 ms`** (matching Go PocketBase's `24.9 ms` across 30 cold launches on CCX23) and flattens those first-request worker spikes.
 
-[![Cold-start response latency for PocketBase and PocketBun.](benchmarks/results/pb_compare_20260827T213751Z_external_scaling/fresh-process-route-latency.svg)](https://raw.githubusercontent.com/pekeler/pocketbun/master/benchmarks/results/pb_compare_20260827T213751Z_external_scaling/fresh-process-route-latency.svg)
+[![Cold-start response latency for PocketBase, PocketBun JIT, and PocketBun AOT.](benchmarks/results/pb_compare_20261220T152251Z_external_scaling/fresh-process-route-latency.svg)](https://raw.githubusercontent.com/pekeler/pocketbun/master/benchmarks/results/pb_compare_20261220T152251Z_external_scaling/fresh-process-route-latency.svg)
 
-Phase detail (PocketBase / PocketBun seconds; `#` is PocketBase `GOMAXPROCS` and PocketBun workers):
+Phase detail (`PocketBase / PocketBun JIT / PocketBun AOT` seconds; `#` is PocketBase `GOMAXPROCS` and PocketBun workers):
 
 | # | Create | Authentication | Read | Custom routes/hooks | Delete |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 129.8 / 61.5 | 29.6 / 16.4 | 897.7 / 394.8 | 120.0 / 32.1 | 27.2 / 23.8 |
-| 2 | 80.2 / 51.2 | 16.5 / 16.4 | 792.1 / 335.4 | 36.0 / 28.0 | 28.5 / 24.6 |
-| 3 | 52.9 / 28.8 | 10.6 / 8.3 | 514.2 / 212.5 | 42.7 / 28.1 | 30.5 / 26.7 |
-| 4 | 48.1 / 27.7 | 8.4 / 8.3 | 495.4 / 192.9 | 41.0 / 27.1 | 31.2 / 27.5 |
-| 5 | 37.3 / 16.7 | 6.3 / 4.3 | 368.9 / 136.2 | 38.8 / 25.4 | 32.3 / 28.4 |
-| 6 | 36.6 / 16.1 | 5.5 / 4.3 | 372.3 / 128.8 | 41.5 / 23.7 | 32.1 / 28.2 |
-| 7 | 35.7 / 16.2 | 4.8 / 4.3 | 372.2 / 125.5 | 41.6 / 22.6 | 32.8 / 29.3 |
-| 8 | 35.8 / 16.3 | 4.3 / 4.3 | 370.2 / 116.0 | 41.8 / 21.9 | 32.6 / 30.5 |
+| 1 | 128.1 / 58.4 / 62.4 | 29.5 / 16.3 / 16.3 | 796.1 / 118.1 / 119.3 | 69.5 / 40.2 / 39.5 | 29.0 / 23.7 / 23.6 |
+| 2 | 80.5 / 48.0 / 50.8 | 16.6 / 16.3 / 16.2 | 759.9 / 96.5 / 95.4 | 27.2 / 31.3 / 30.5 | 37.4 / 24.6 / 24.2 |
+| 3 | 52.7 / 27.1 / 28.3 | 10.7 / 8.3 / 8.3 | 505.9 / 66.8 / 64.3 | 30.1 / 31.7 / 31.3 | 38.9 / 25.5 / 25.9 |
+| 4 | 46.9 / 26.0 / 26.1 | 8.4 / 8.3 / 8.3 | 484.3 / 60.6 / 62.0 | 29.6 / 30.3 / 29.2 | 39.4 / 26.1 / 26.7 |
+| 6 | 34.7 / 16.2 / 15.0 | 5.2 / 4.2 / 4.2 | 908.6 / 35.3 / 42.3 | 24.1 / 15.7 / 15.2 | 26.9 / 20.8 / 21.2 |
+| 8 | 31.5 / 17.2 / 17.1 | 4.0 / 4.2 / 4.1 | 914.0 / 33.9 / 33.9 | 24.1 / 11.6 / 13.2 | 27.0 / 21.4 / 21.5 |
 
-The benchmark suite itself has [known fluctuations](https://github.com/pocketbase/benchmarks/issues/8), so treat these numbers as directional rather than absolute.
+PocketBase `v0.43.3` improved over `v0.40.0` at 1–4 lanes, but regressed on high-concurrency `Read` queries at `GOMAXPROCS >= 5` due to `modernc.org/sqlite` contention. The benchmark suite itself also has [known fluctuations](https://github.com/pocketbase/benchmarks/issues/8), so treat these numbers as directional rather than absolute.
 
-The [full methodology, raw reports, and checksums](benchmarks/results/pb_compare_20260827T213751Z_external_scaling/summary.md) are committed with the repository.
+### Memory and File Transfer
 
-Memory and file transfer behavior, measured locally on Apple silicon:
+Ahead-of-time compilation (`bun compile`) is the single biggest memory win for PocketBun, especially in multi-worker clusters. Measured on the same Hetzner Linux x64 hosts (1-second `/proc` `VmRSS` sampling across the full suite, plus dedicated single-process probes on CCX23):
 
-- Idle memory: PocketBun uses about `65 MiB` more RSS than PocketBase.
-- API load: a 32-client record-list probe peaked at `198 MiB` for PocketBun versus `417 MiB` for PocketBase.
-- Uploads: 64–512 MiB uploads added `15–20 MiB` RSS for PocketBun versus `86–90 MiB` for PocketBase, while PocketBun was faster in this probe.
-- Downloads: 64–256 MiB downloads added at most `2 MiB` RSS for PocketBun and had comparable throughput to PocketBase, including four concurrent downloads.
+[![Memory usage across multi-worker scaling and single-process probes.](benchmarks/results/pb_compare_20261220T152251Z_external_scaling/memory.svg)](https://raw.githubusercontent.com/pekeler/pocketbun/master/benchmarks/results/pb_compare_20261220T152251Z_external_scaling/memory.svg)
+
+- **Multi-worker full-suite RSS:** Across 1–8 workers (summed primary + all workers), PocketBun AOT uses **34%–38% less mean RSS** and **19%–36% less peak RSS** than JIT (`290 MiB` peak / `79 MiB` mean at 1 lane, scaling to `835 MiB` peak / `516 MiB` mean across 9 processes at 8 lanes, vs JIT's `295 → 1,292 MiB` peak / `123 → 838 MiB` mean). Under the same heavy concurrent suite, single-process PocketBase `v0.43.3` peaked at `1,909–2,007 MiB`.
+- **Single-process idle RSS (CCX23):** PocketBase `33.6 MiB`, PocketBun AOT `59.0 MiB` (`-25%` vs JIT), PocketBun JIT `78.4 MiB`.
+- **32-client record-list probe (10 s, CCX23):** PocketBase peaked at `85.4 MiB` (`35,432` reqs), PocketBun AOT peaked at `103.8 MiB` (`-31%` vs JIT, `50,136` reqs), PocketBun JIT peaked at `149.8 MiB` (`57,994` reqs).
+- **Large uploads (64–512 MiB, CCX23):** Peak RSS delta was `9.8–19.4 MiB` for PocketBun AOT and `12.2–23.8 MiB` for PocketBun JIT versus `85.9–88.3 MiB` for PocketBase.
+- **Large downloads (64 KiB–256 MiB, CCX23):** Near-zero RSS delta across all three (`≤0.7 MiB` PocketBase, `≤2.9 MiB` JIT, `≤2.4 MiB` AOT), with 4× concurrent 256 MiB downloads reaching `6,024–6,206 MiB/s` on PocketBun versus `3,969 MiB/s` on PocketBase.
+
+The [full methodology, raw reports, memory/startup data, and checksums](benchmarks/results/pb_compare_20261220T152251Z_external_scaling/summary.md) are committed with the repository.
 
 ## Tests
 

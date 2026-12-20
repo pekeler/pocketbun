@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { readStreamText } from "./readable_stream.ts";
 
-type Engine = "pocketbase" | "pocketbun";
+type Engine = "pocketbase" | "pocketbun" | "pocketbun-aot";
 
 type SampleSummary = {
   minBytes: number;
@@ -87,6 +87,7 @@ type ParsedArgs = {
   sampleIntervalMs: number;
   idleDurationMs: number;
   postUploadDurationMs: number;
+  includeAot: boolean;
   outputPath: string;
 };
 
@@ -121,12 +122,17 @@ const pocketbaseTag = (await Bun.file("pocketbase_tag.txt").text()).trim();
 const pocketbunPackage = (await Bun.file("package.json").json()) as { version?: string };
 const pocketbaseBuildDir = await mkdtemp(join(tmpdir(), "pocketbase-memory-build-"));
 const pocketbaseBinaryPath = join(pocketbaseBuildDir, "pocketbase-memory-compare");
+const pocketbunAotBinaryPath = join(pocketbaseBuildDir, "pocketbun-aot-memory-compare");
 
 try {
   await ensurePocketBaseBinary();
+  if (parsed.includeAot) {
+    await ensurePocketBunAotBinary();
+  }
 
+  const engines: Engine[] = parsed.includeAot ? ["pocketbase", "pocketbun", "pocketbun-aot"] : ["pocketbase", "pocketbun"];
   const results: EngineMeasurement[] = [];
-  for (const engine of ["pocketbase", "pocketbun"] as const) {
+  for (const engine of engines) {
     results.push(await measureEngine(engine));
   }
 
@@ -211,7 +217,9 @@ async function startServer(engine: Engine): Promise<RunningServer> {
   const cmd =
     engine === "pocketbase"
       ? [pocketbaseBinaryPath, `--dir=${dataDir}`, "serve", `--http=127.0.0.1:${port}`]
-      : ["bun", "run", "src/cli.ts", `--dir=${dataDir}`, "--hooksWatch=false", "serve", `--http=127.0.0.1:${port}`];
+      : engine === "pocketbun-aot"
+        ? [pocketbunAotBinaryPath, `--dir=${dataDir}`, "--hooksWatch=false", "serve", `--http=127.0.0.1:${port}`]
+        : ["bun", "run", "src/cli.ts", `--dir=${dataDir}`, "--hooksWatch=false", "serve", `--http=127.0.0.1:${port}`];
 
   const proc = Bun.spawn({
     cmd,
@@ -250,17 +258,27 @@ async function ensureSuperuser(engine: Engine, dataDir: string): Promise<void> {
   const cmd =
     engine === "pocketbase"
       ? [pocketbaseBinaryPath, `--dir=${dataDir}`, "superuser", "upsert", pocketbaseAdminEmail, pocketbaseAdminPassword]
-      : [
-          "bun",
-          "run",
-          "src/cli.ts",
-          `--dir=${dataDir}`,
-          "--hooksWatch=false",
-          "superuser",
-          "upsert",
-          pocketbaseAdminEmail,
-          pocketbaseAdminPassword,
-        ];
+      : engine === "pocketbun-aot"
+        ? [
+            pocketbunAotBinaryPath,
+            `--dir=${dataDir}`,
+            "--hooksWatch=false",
+            "superuser",
+            "upsert",
+            pocketbaseAdminEmail,
+            pocketbaseAdminPassword,
+          ]
+        : [
+            "bun",
+            "run",
+            "src/cli.ts",
+            `--dir=${dataDir}`,
+            "--hooksWatch=false",
+            "superuser",
+            "upsert",
+            pocketbaseAdminEmail,
+            pocketbaseAdminPassword,
+          ];
 
   const proc = Bun.spawn({
     cmd,
@@ -636,26 +654,68 @@ async function ensurePocketBaseBinary(): Promise<void> {
   }
 }
 
+async function ensurePocketBunAotBinary(): Promise<void> {
+  await mkdir(pocketbaseBuildDir, { recursive: true });
+  const proc = Bun.spawn({
+    cmd: [
+      process.execPath,
+      "compile",
+      "--aot-allow-code-from-disk",
+      "--asset",
+      "vendor/pocketbase-admin-ui/dist",
+      "--asset",
+      "src/ui/admin_branding.js",
+      "--asset",
+      "package.json",
+      "--asset",
+      "src/plugins/jsvm/internal/types/generated/types.d.ts",
+      "src/cli.ts",
+      "--outfile",
+      pocketbunAotBinaryPath,
+    ],
+    cwd: process.cwd(),
+    stdout: "pipe",
+    stderr: "pipe",
+    stdin: "ignore",
+  });
+
+  const exitCode = await proc.exited;
+  const [stdoutText, stderrText] = await Promise.all([readStreamText(proc.stdout), readStreamText(proc.stderr)]);
+  if (exitCode !== 0) {
+    throw new Error(
+      `failed to compile PocketBun AOT binary (exit=${exitCode})\nstdout:\n${stdoutText.trim()}\nstderr:\n${stderrText.trim()}`.trim(),
+    );
+  }
+}
+
 function buildFindings(results: EngineMeasurement[]): string[] {
   const pocketbase = results.find((result) => result.engine === "pocketbase");
   const pocketbun = results.find((result) => result.engine === "pocketbun");
+  const pocketbunAot = results.find((result) => result.engine === "pocketbun-aot");
   if (!pocketbase || !pocketbun) {
     return [];
   }
 
+  const idleAot = pocketbunAot ? `, PocketBun AOT ${formatMiB(pocketbunAot.idle.meanBytes)}` : "";
+  const loadAot = pocketbunAot
+    ? `, PocketBun AOT peaked at ${formatMiB(pocketbunAot.load.peakBytes)} (${formatMiB(pocketbunAot.load.peakDeltaBytes)} above idle)`
+    : "";
   const findings = [
-    `Idle RSS after warmup: PocketBase ${formatMiB(pocketbase.idle.meanBytes)}, PocketBun ${formatMiB(pocketbun.idle.meanBytes)}.`,
-    `Under ${parsed.loadDurationMs}ms list load at concurrency ${parsed.loadConcurrency}: PocketBase peaked at ${formatMiB(pocketbase.load.peakBytes)} (${formatMiB(pocketbase.load.peakDeltaBytes)} above idle), PocketBun peaked at ${formatMiB(pocketbun.load.peakBytes)} (${formatMiB(pocketbun.load.peakDeltaBytes)} above idle).`,
+    `Idle RSS after warmup: PocketBase ${formatMiB(pocketbase.idle.meanBytes)}, PocketBun ${formatMiB(pocketbun.idle.meanBytes)}${idleAot}.`,
+    `Under ${parsed.loadDurationMs}ms list load at concurrency ${parsed.loadConcurrency}: PocketBase peaked at ${formatMiB(pocketbase.load.peakBytes)} (${formatMiB(pocketbase.load.peakDeltaBytes)} above idle), PocketBun peaked at ${formatMiB(pocketbun.load.peakBytes)} (${formatMiB(pocketbun.load.peakDeltaBytes)} above idle)${loadAot}.`,
   ];
 
   for (const sizeMiB of parsed.uploadSizesMiB) {
     const baseUpload = pocketbase.uploads.find((upload) => upload.fileSizeMiB === sizeMiB);
     const bunUpload = pocketbun.uploads.find((upload) => upload.fileSizeMiB === sizeMiB);
+    const aotUpload = pocketbunAot?.uploads.find((upload) => upload.fileSizeMiB === sizeMiB);
     if (!baseUpload || !bunUpload) {
       continue;
     }
+    const deltaAot = aotUpload ? `, PocketBun AOT ${formatMiB(aotUpload.peakDeltaBytes)}` : "";
+    const throughputAot = aotUpload ? `, PocketBun AOT ${formatThroughput(aotUpload.throughputMiBsPerSec)}` : "";
     findings.push(
-      `${sizeMiB} MiB upload peak delta: PocketBase ${formatMiB(baseUpload.peakDeltaBytes)}, PocketBun ${formatMiB(bunUpload.peakDeltaBytes)}; throughput: PocketBase ${formatThroughput(baseUpload.throughputMiBsPerSec)}, PocketBun ${formatThroughput(bunUpload.throughputMiBsPerSec)}.`,
+      `${sizeMiB} MiB upload peak delta: PocketBase ${formatMiB(baseUpload.peakDeltaBytes)}, PocketBun ${formatMiB(bunUpload.peakDeltaBytes)}${deltaAot}; throughput: PocketBase ${formatThroughput(baseUpload.throughputMiBsPerSec)}, PocketBun ${formatThroughput(bunUpload.throughputMiBsPerSec)}${throughputAot}.`,
     );
   }
 
@@ -674,6 +734,7 @@ function parseArgs(args: string[]): ParsedArgs {
   let sampleIntervalMs = defaultSampleIntervalMs;
   let idleDurationMs = defaultIdleDurationMs;
   let postUploadDurationMs = defaultPostUploadDurationMs;
+  let includeAot = false;
   let outputPath = defaultOutputPath;
 
   for (const arg of args) {
@@ -705,6 +766,10 @@ function parseArgs(args: string[]): ParsedArgs {
       postUploadDurationMs = Number.parseInt(arg.slice("--post-upload-ms=".length), 10);
       continue;
     }
+    if (arg === "--include-aot") {
+      includeAot = true;
+      continue;
+    }
     if (arg.startsWith("--output=")) {
       outputPath = arg.slice("--output=".length);
     }
@@ -722,6 +787,7 @@ function parseArgs(args: string[]): ParsedArgs {
     sampleIntervalMs,
     idleDurationMs,
     postUploadDurationMs,
+    includeAot,
     outputPath,
   };
 }

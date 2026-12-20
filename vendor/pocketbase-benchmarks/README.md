@@ -13,12 +13,12 @@ without extra performance tuning or deployment on expensive server.
 ## Results
 
 - **Hetzner CAX11 (2vCPU ARM64, 4GB RAM, €6.49)**
-    - [Pure Go results (default)](results/hetzner_cax11.md)
-    - [CGO results](results/hetzner_cax11_cgo.md)
+    - [Pure Go results (default)](https://ganigeorgiev.com/pocketbase/benchmarks/files/results/hetzner_cax11.md)
+    - [CGO results](https://ganigeorgiev.com/pocketbase/benchmarks/files/results/hetzner_cax11_cgo.md)
 
 - **Hetzner CX53 (16vCPU x86, 32GB RAM, €29.99)**
-    - [Pure Go results (default)](results/hetzner_cx53.md)
-    - [CGO results](results/hetzner_cx53_cgo.md)
+    - [Pure Go results (default)](https://ganigeorgiev.com/pocketbase/benchmarks/files/results/hetzner_cx53.md)
+    - [CGO results](https://ganigeorgiev.com/pocketbase/benchmarks/files/results/hetzner_cx53_cgo.md)
 
 _Keep in mind that the benchmark runs together with the PocketBase instance on a single VPS with shared vCPU so the app performance can be slightly affected by the tests execution itself._
 
@@ -42,7 +42,7 @@ _There are several optimizations that can be done and the benchmarks will change
     executed by default with the request (for first page results this could drastically drop the query execution from ~3.5s to ~9ms).
     Creating appropriate indexes can also help speeding up the execution.
 
-- ~To prevent unnecessary `JOIN` statements we can implement internally a special condition that will treat single `relation` field statements like `rel.id = @request.auth.id` the same as `rel = @request.auth.id`.~
+- ~~To prevent unnecessary `JOIN` statements we can implement internally a special condition that will treat single `relation` field statements like `rel.id = @request.auth.id` the same as `rel = @request.auth.id`.~~
     _Done._
 
 - The existing json column normalizations (eg. `CASE WHEN json_valid ...`) have some impact on the performance (~10%) and can be further optimized by removing them entirely and ensuring that the field values are always stored in the correct format before create/update persistence (either on app level or triggers).

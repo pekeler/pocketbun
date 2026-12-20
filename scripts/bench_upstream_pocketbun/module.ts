@@ -1213,12 +1213,19 @@ export class Runner {
               throw new Error(`missing delete id at index ${i}`);
             }
 
+            // PocketBase v0.42.0+ rejects requests with an Authorization header whose auth
+            // record was deleted (`pbRejectUnknownToken`), even when deleteRule is "".
+            // Omit the random user token on the public users/organizations cascade-delete
+            // scenarios so deleting that user or its organization does not return HTTP 401.
+            const headers: Record<string, string> = {};
+            if (scenario.rule !== "" || (scenario.collection !== colUsers && scenario.collection !== colOrganizations)) {
+              headers.Authorization = userToken;
+            }
+
             const request = new BenchRequest({
               Url: `${this.baseUrl}/api/collections/${scenario.collection}/records/${id}`,
               Method: "DELETE",
-              Headers: {
-                Authorization: userToken,
-              },
+              Headers: headers,
             });
 
             await request.Send(null);

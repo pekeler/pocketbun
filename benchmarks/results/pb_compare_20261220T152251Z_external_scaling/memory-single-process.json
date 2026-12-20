@@ -1,0 +1,213 @@
+{
+  "generatedAt": "2026-12-20T14:15:47.601Z",
+  "host": {
+    "platform": "linux",
+    "arch": "x64",
+    "cpus": 4,
+    "bunVersion": "1.5.0"
+  },
+  "versions": {
+    "pocketbaseTag": "v0.43.3",
+    "pocketbunVersion": "1.0.0"
+  },
+  "loadScenario": {
+    "endpoint": "/api/collections/{load_probe}/records?page=1&perPage=30",
+    "durationMs": 10000,
+    "concurrency": 32,
+    "seededRecords": 250
+  },
+  "uploadSizesMiB": [
+    64,
+    256,
+    512
+  ],
+  "results": [
+    {
+      "engine": "pocketbase",
+      "idle": {
+        "minBytes": 35266560,
+        "maxBytes": 35266560,
+        "meanBytes": 35266560,
+        "lastBytes": 35266560,
+        "samples": 16
+      },
+      "load": {
+        "beforeBytes": 35266560,
+        "peakBytes": 89542656,
+        "meanBytes": 68772464,
+        "afterBytes": 89354240,
+        "peakDeltaBytes": 54276096,
+        "completedRequests": 35432,
+        "failedRequests": 0,
+        "durationMs": 10067,
+        "concurrency": 32,
+        "url": "http://127.0.0.1:45011/api/collections/memory_load_probe_335b48b2c4/records?page=1&perPage=30"
+      },
+      "uploads": [
+        {
+          "fileSizeMiB": 64,
+          "fileSizeBytes": 67108864,
+          "beforeBytes": 37613568,
+          "idleBytes": 37613568,
+          "peakBytes": 127655936,
+          "afterBytes": 127655936,
+          "peakDeltaBytes": 90042368,
+          "durationMs": 2078,
+          "throughputMiBsPerSec": 30.798845043310877,
+          "statusCode": 200
+        },
+        {
+          "fileSizeMiB": 256,
+          "fileSizeBytes": 268435456,
+          "beforeBytes": 37564416,
+          "idleBytes": 37564416,
+          "peakBytes": 130019328,
+          "afterBytes": 130019328,
+          "peakDeltaBytes": 92454912,
+          "durationMs": 3039,
+          "throughputMiBsPerSec": 84.23823626192826,
+          "statusCode": 200
+        },
+        {
+          "fileSizeMiB": 512,
+          "fileSizeBytes": 536870912,
+          "beforeBytes": 37388288,
+          "idleBytes": 37388288,
+          "peakBytes": 130027520,
+          "afterBytes": 130027520,
+          "peakDeltaBytes": 92639232,
+          "durationMs": 4255,
+          "throughputMiBsPerSec": 120.32902467685076,
+          "statusCode": 200
+        }
+      ]
+    },
+    {
+      "engine": "pocketbun",
+      "idle": {
+        "minBytes": 80195584,
+        "maxBytes": 89239552,
+        "meanBytes": 82162432,
+        "lastBytes": 80199680,
+        "samples": 16
+      },
+      "load": {
+        "beforeBytes": 80199680,
+        "peakBytes": 157024256,
+        "meanBytes": 136091394,
+        "afterBytes": 157024256,
+        "peakDeltaBytes": 76824576,
+        "completedRequests": 57994,
+        "failedRequests": 0,
+        "durationMs": 10069,
+        "concurrency": 32,
+        "url": "http://127.0.0.1:36965/api/collections/memory_load_probe_52ef5f0887/records?page=1&perPage=30"
+      },
+      "uploads": [
+        {
+          "fileSizeMiB": 64,
+          "fileSizeBytes": 67108864,
+          "beforeBytes": 67261440,
+          "idleBytes": 67261440,
+          "peakBytes": 80011264,
+          "afterBytes": 70057984,
+          "peakDeltaBytes": 12749824,
+          "durationMs": 2227,
+          "throughputMiBsPerSec": 28.738212842388865,
+          "statusCode": 200
+        },
+        {
+          "fileSizeMiB": 256,
+          "fileSizeBytes": 268435456,
+          "beforeBytes": 67926784,
+          "idleBytes": 67926784,
+          "peakBytes": 88588288,
+          "afterBytes": 69955584,
+          "peakDeltaBytes": 20661504,
+          "durationMs": 2869,
+          "throughputMiBsPerSec": 89.22969675845242,
+          "statusCode": 200
+        },
+        {
+          "fileSizeMiB": 512,
+          "fileSizeBytes": 536870912,
+          "beforeBytes": 67972096,
+          "idleBytes": 67972096,
+          "peakBytes": 92909568,
+          "afterBytes": 79294464,
+          "peakDeltaBytes": 24937472,
+          "durationMs": 4196,
+          "throughputMiBsPerSec": 122.02097235462345,
+          "statusCode": 200
+        }
+      ]
+    },
+    {
+      "engine": "pocketbun-aot",
+      "idle": {
+        "minBytes": 60280832,
+        "maxBytes": 62296064,
+        "meanBytes": 61911552,
+        "lastBytes": 60280832,
+        "samples": 16
+      },
+      "load": {
+        "beforeBytes": 57847808,
+        "peakBytes": 108859392,
+        "meanBytes": 92115123,
+        "afterBytes": 108851200,
+        "peakDeltaBytes": 51011584,
+        "completedRequests": 50136,
+        "failedRequests": 0,
+        "durationMs": 10042,
+        "concurrency": 32,
+        "url": "http://127.0.0.1:46077/api/collections/memory_load_probe_d9fbfebea8/records?page=1&perPage=30"
+      },
+      "uploads": [
+        {
+          "fileSizeMiB": 64,
+          "fileSizeBytes": 67108864,
+          "beforeBytes": 53324288,
+          "idleBytes": 53324288,
+          "peakBytes": 63602688,
+          "afterBytes": 53514240,
+          "peakDeltaBytes": 10278400,
+          "durationMs": 1910,
+          "throughputMiBsPerSec": 33.50785340314136,
+          "statusCode": 200
+        },
+        {
+          "fileSizeMiB": 256,
+          "fileSizeBytes": 268435456,
+          "beforeBytes": 53871616,
+          "idleBytes": 53871616,
+          "peakBytes": 66465792,
+          "afterBytes": 56582144,
+          "peakDeltaBytes": 12594176,
+          "durationMs": 3147,
+          "throughputMiBsPerSec": 81.3473149030823,
+          "statusCode": 200
+        },
+        {
+          "fileSizeMiB": 512,
+          "fileSizeBytes": 536870912,
+          "beforeBytes": 53327104,
+          "idleBytes": 53327104,
+          "peakBytes": 73641984,
+          "afterBytes": 57065472,
+          "peakDeltaBytes": 20314880,
+          "durationMs": 4991,
+          "throughputMiBsPerSec": 102.5846523742737,
+          "statusCode": 200
+        }
+      ]
+    }
+  ],
+  "findings": [
+    "Idle RSS after warmup: PocketBase 33.6 MiB, PocketBun 78.4 MiB, PocketBun AOT 59.0 MiB.",
+    "Under 10000ms list load at concurrency 32: PocketBase peaked at 85.4 MiB (51.8 MiB above idle), PocketBun peaked at 149.8 MiB (73.3 MiB above idle), PocketBun AOT peaked at 103.8 MiB (48.6 MiB above idle).",
+    "64 MiB upload peak delta: PocketBase 85.9 MiB, PocketBun 12.2 MiB, PocketBun AOT 9.8 MiB; throughput: PocketBase 30.8 MiB/s, PocketBun 28.7 MiB/s, PocketBun AOT 33.5 MiB/s.",
+    "256 MiB upload peak delta: PocketBase 88.2 MiB, PocketBun 19.7 MiB, PocketBun AOT 12.0 MiB; throughput: PocketBase 84.2 MiB/s, PocketBun 89.2 MiB/s, PocketBun AOT 81.3 MiB/s.",
+    "512 MiB upload peak delta: PocketBase 88.3 MiB, PocketBun 23.8 MiB, PocketBun AOT 19.4 MiB; throughput: PocketBase 120.3 MiB/s, PocketBun 122.0 MiB/s, PocketBun AOT 102.6 MiB/s."
+  ]
+}

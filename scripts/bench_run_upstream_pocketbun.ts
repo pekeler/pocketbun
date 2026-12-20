@@ -33,6 +33,8 @@ const benchmarkServerWorkers = parsedBenchmarkServerWorkers;
 if (benchmarkServerWorkers > 1 && process.platform !== "linux") {
   throw new Error("multi-worker upstream benchmarks require Linux shared-port workers");
 }
+const benchmarkServerMode = resolveServerMode(process.env.POCKETBUN_BENCH_SERVER_MODE);
+const configuredServerBin = process.env.POCKETBUN_BENCH_SERVER_BIN?.trim() ?? "";
 const machineTag = sanitizeTag(process.env.POCKETBUN_BENCH_MACHINE_TAG ?? "m2-max");
 const timestampTag = createTimestampTag(new Date());
 const resultsDir = process.env.POCKETBUN_BENCH_RESULTS_DIR ?? "benchmarks/results";
@@ -58,6 +60,13 @@ if (externalLoadUrl && !targetHost) {
 }
 const benchmarkBaseUrl = targetHost ? `http://${targetHost}:${port}` : baseUrl;
 const dataDir = await mkdtemp(join(tmpdir(), "pocketbun-benchmarks-"));
+const aotBuildDir =
+  benchmarkServerMode === "aot" && !configuredServerBin ? await mkdtemp(join(tmpdir(), "pocketbun-aot-build-")) : "";
+const aotBinaryPath =
+  benchmarkServerMode === "aot" ? configuredServerBin || join(aotBuildDir, "pocketbun-bench-server-aot") : "";
+if (benchmarkServerMode === "aot" && !configuredServerBin) {
+  await compileAotBenchmarkServer(aotBinaryPath);
+}
 let serverProc = startServer();
 
 try {
@@ -98,6 +107,7 @@ try {
       `- timestamp: ${new Date().toISOString()}`,
       `- mode: ${benchmarkRun}`,
       `- benchmark source: ${benchmarkSourceRevision}`,
+      `- server mode: ${benchmarkServerMode}`,
       `- server workers: ${benchmarkServerWorkers}`,
       `- load generator: ${externalLoadUrl || "co-located"}`,
       `- benchmark target host: ${targetHost || "loopback"}`,
@@ -154,6 +164,7 @@ try {
       `- timestamp: ${new Date().toISOString()}`,
       `- tests: ${benchmarkRun}`,
       `- benchmark source: ${benchmarkSourceRevision}`,
+      `- server mode: ${benchmarkServerMode}`,
       `- server workers: ${benchmarkServerWorkers}`,
       `- load generator: ${externalLoadUrl || "co-located"}`,
       `- benchmark target host: ${targetHost || "loopback"}`,
@@ -174,6 +185,9 @@ try {
   serverProc.kill();
   await serverProc.exited;
   await rm(dataDir, { recursive: true, force: true });
+  if (aotBuildDir) {
+    await rm(aotBuildDir, { recursive: true, force: true });
+  }
 }
 
 function createTimestampTag(date: Date): string {
@@ -258,9 +272,49 @@ function parsePositiveInt(value: string | null | undefined): number | null {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
+function resolveServerMode(raw: string | undefined): "jit" | "aot" {
+  const normalized = raw?.trim().toLowerCase() ?? "jit";
+  if (normalized === "" || normalized === "jit") {
+    return "jit";
+  }
+  if (normalized === "aot") {
+    return "aot";
+  }
+  throw new Error(`POCKETBUN_BENCH_SERVER_MODE must be "jit" or "aot", got: ${raw}`);
+}
+
+async function compileAotBenchmarkServer(outputPath: string): Promise<void> {
+  const proc = Bun.spawn({
+    cmd: [
+      process.execPath,
+      "compile",
+      "--aot-allow-code-from-disk",
+      "--asset",
+      "vendor/pocketbase-admin-ui/dist",
+      "--asset",
+      "src/ui/admin_branding.js",
+      "--asset",
+      "package.json",
+      "--asset",
+      "src/plugins/jsvm/internal/types/generated/types.d.ts",
+      "--asset",
+      "vendor/pocketbase-benchmarks/benchmarks/schema.go",
+      serverScriptPath,
+      "--outfile",
+      outputPath,
+    ],
+    cwd: process.cwd(),
+    stdio: ["ignore", "inherit", "inherit"],
+  });
+  const exitCode = await proc.exited;
+  if (exitCode !== 0) {
+    throw new Error(`bun compile failed for benchmark server (exit=${exitCode})`);
+  }
+}
+
 function startServer() {
   return Bun.spawn({
-    cmd: ["bun", "run", serverScriptPath],
+    cmd: benchmarkServerMode === "aot" ? [aotBinaryPath] : ["bun", "run", serverScriptPath],
     cwd: process.cwd(),
     env: {
       ...process.env,
