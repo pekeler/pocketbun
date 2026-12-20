@@ -5,6 +5,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { NewAuthOrigin } from "../core/auth_origin_model.ts";
 import { NewBaseCollection } from "../core/collection_model.ts";
+import type { Field } from "../core/field.ts";
 import { BoolField } from "../core/field_bool.ts";
 import { FileField } from "../core/field_file.ts";
 import { JSONField } from "../core/field_json.ts";
@@ -3456,7 +3457,7 @@ describe("record CRUD list hook result serialization", () => {
 });
 
 describe("record CRUD exact totals COUNT(*) parity", () => {
-  async function setupSharedPosts(app: TestApp) {
+  async function setupSharedPosts(app: TestApp, ...extraFields: Field[]) {
     const db = app.db() as DbxDatabase;
     const authors = app.FindCollectionByNameOrId("demo4");
     authors.listRule = "title = 'test1'";
@@ -3473,7 +3474,7 @@ describe("record CRUD exact totals COUNT(*) parity", () => {
     author.Name = "author";
     author.CollectionId = authors.Id;
     author.MaxSelect = 1;
-    posts.Fields.Add(author);
+    posts.Fields.Add(author, ...extraFields);
     expect(await app.Save(posts)).toBeNull();
     posts = app.FindCollectionByNameOrId(posts.Id);
     const path = "author.rel_many_no_cascade_required";
@@ -3581,12 +3582,10 @@ describe("record CRUD exact totals COUNT(*) parity", () => {
 
   it("preserves distinct counts for a shadowed _rowid_ with a shared relation", async () => {
     await using managed = await newTestApp();
-    const { app } = managed;
-    const { db, posts, list, usedSharedCount } = await setupSharedPosts(app);
+    // Some SQLite builds reject renaming a column to a rowid alias, so declare it at creation.
     const shadow = new TextField();
     shadow.Name = "_ROWID_";
-    posts.Fields.Add(shadow);
-    expect(await app.Save(posts)).toBeNull();
+    const { db, list, usedSharedCount } = await setupSharedPosts(managed.app, shadow);
     db.run("UPDATE shared_posts SET _ROWID_ = 'same'");
     const shadowed = await list();
     expect(shadowed.items).toHaveLength(3);
