@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 - 2026-12-20
 
 - PocketBun now uses SemVer independently of PocketBase. The starter template uses `^1.0.0`. Compatible with PocketBase `v0.43.3` (upstream commit `4149fda`).
 - `pocketbun --version` now shows both versions. Applications can import `version` and `pocketbaseVersion` from `pocketbun`.
