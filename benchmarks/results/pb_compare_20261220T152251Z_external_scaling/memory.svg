@@ -18,12 +18,10 @@
     <g font-size="11.5" text-anchor="end">
       <text x="72" y="444.0">0 MiB</text><text x="72" y="366.7">500 MiB</text><text x="72" y="289.5">1,000 MiB</text><text x="72" y="212.2">1,500 MiB</text><text x="72" y="134.9">2,000 MiB</text>
     </g>
-    <path d="M100.0 144.9 L190.0 136.3" fill="none" stroke="#54aeff" stroke-width="3"/>
-    <path d="M190.0 136.3 L370.0 136.6" fill="none" stroke="#54aeff" stroke-width="2" stroke-dasharray="4 4"/>
-    <path d="M370.0 136.6 L550.0 132.8 L730.0 129.9" fill="none" stroke="#54aeff" stroke-width="3"/>
+    <path d="M100.0 144.9 L190.0 136.3 L280.0 134.9 L370.0 136.6 L550.0 132.8 L730.0 129.9" fill="none" stroke="#54aeff" stroke-width="3"/>
     <path d="M100.0 394.4 L190.0 365.3 L280.0 350.6 L370.0 334.0 L550.0 285.7 L730.0 240.4" fill="none" stroke="#1a7f37" stroke-width="3"/>
     <path d="M100.0 395.2 L190.0 379.1 L280.0 374.7 L370.0 361.3 L550.0 341.1 L730.0 311.0" fill="none" stroke="#8250df" stroke-width="3"/>
-    <g fill="#54aeff"><circle cx="100.0" cy="144.9" r="5.5"/><circle cx="190.0" cy="136.3" r="5.5"/><circle cx="370.0" cy="136.6" r="5.5"/><circle cx="550.0" cy="132.8" r="5.5"/><circle cx="730.0" cy="129.9" r="5.5"/></g>
+    <g fill="#54aeff"><circle cx="100.0" cy="144.9" r="5.5"/><circle cx="190.0" cy="136.3" r="5.5"/><circle cx="280.0" cy="134.9" r="5.5"/><circle cx="370.0" cy="136.6" r="5.5"/><circle cx="550.0" cy="132.8" r="5.5"/><circle cx="730.0" cy="129.9" r="5.5"/></g>
     <g fill="#1a7f37"><circle cx="100.0" cy="394.4" r="5.5"/><circle cx="190.0" cy="365.3" r="5.5"/><circle cx="280.0" cy="350.6" r="5.5"/><circle cx="370.0" cy="334.0" r="5.5"/><circle cx="550.0" cy="285.7" r="5.5"/><circle cx="730.0" cy="240.4" r="5.5"/></g>
     <g fill="#8250df"><circle cx="100.0" cy="395.2" r="5.5"/><circle cx="190.0" cy="379.1" r="5.5"/><circle cx="280.0" cy="374.7" r="5.5"/><circle cx="370.0" cy="361.3" r="5.5"/><circle cx="550.0" cy="341.1" r="5.5"/><circle cx="730.0" cy="311.0" r="5.5"/></g>
     <g font-size="12" font-weight="600">
@@ -47,6 +45,7 @@
       <circle cx="190" cy="136.3" r="9"><title>PocketBase v0.43.3 — GOMAXPROCS=2 (1 process) — peak: 1965.4 MiB · p95: 1117.5 MiB · mean 439.6 MiB</title></circle>
       <circle cx="190" cy="365.3" r="9"><title>PocketBun 1.0.0 (JIT) — 2 workers (3 procs) — peak: 483.4 MiB · p95: 347.5 MiB · mean: 269.6 MiB</title></circle>
       <circle cx="190" cy="379.1" r="9"><title>PocketBun 1.0.0 (AOT) — 2 workers (3 procs) — peak: 393.9 MiB (-19% vs JIT) · p95: 241.4 MiB · mean: 177.8 MiB (-34% vs JIT)</title></circle>
+      <circle cx="280" cy="134.9" r="9"><title>PocketBase v0.43.3 — GOMAXPROCS=3 (1 process) — peak: 1974 MiB · p95: 1395.6 MiB · no-warmup full-suite capture (mean 708.5 MiB)</title></circle>
       <circle cx="280" cy="350.6" r="9"><title>PocketBun 1.0.0 (JIT) — 3 workers (4 procs) — peak: 578.7 MiB · p95: 464 MiB · mean: 360.9 MiB</title></circle>
       <circle cx="280" cy="374.7" r="9"><title>PocketBun 1.0.0 (AOT) — 3 workers (4 procs) — peak: 422.7 MiB (-27% vs JIT) · p95: 328.1 MiB · mean: 233.1 MiB (-35% vs JIT)</title></circle>
       <circle cx="370" cy="136.6" r="9"><title>PocketBase v0.43.3 — GOMAXPROCS=4 (1 process) — peak: 1963.5 MiB · p95: 1408.7 MiB · partial-run capture (tail peak)</title></circle>
@@ -110,6 +109,6 @@
       <text x="710.0" y="891" text-anchor="middle" font-size="10.5" fill="#57606a">peak RSS delta</text>
     </g>
     <path d="M80 855H780" stroke="#8c959f" stroke-width="1"/>
-    <text x="410" y="925" text-anchor="middle" font-size="11" fill="#57606a">Hetzner CCX13/CCX23/CCX33 (Linux x64) · PocketBase lane 3 not RSS-sampled (dashed span) · 1-second /proc VmRSS sampling</text>
+    <text x="410" y="925" text-anchor="middle" font-size="11" fill="#57606a">Hetzner CCX13/CCX23/CCX33 (Linux x64) · PocketBase v0.43.3 (Go 1.27.5) · PocketBun 1.0.0 (Bun 1.5.0) · 1-second /proc VmRSS sampling</text>
   </g>
 </svg>

@@ -69,12 +69,12 @@ Process `VmRSS` was sampled directly from `/proc` every 1 second across the full
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 1 / 1 | 1,909.3 MiB* | 295.3 MiB (123.3) | 289.9 MiB (79.3) | -2% peak / -36% mean |
 | 2 | 1 / 3 | 1,965.4 MiB (439.6) | 483.4 MiB (269.6) | 393.9 MiB (177.8) | -19% peak / -34% mean |
-| 3 | 1 / 4 | —* | 578.7 MiB (360.9) | 422.7 MiB (233.1) | -27% peak / -35% mean |
+| 3 | 1 / 4 | 1,974.0 MiB* | 578.7 MiB (360.9) | 422.7 MiB (233.1) | -27% peak / -35% mean |
 | 4 | 1 / 5 | 1,963.5 MiB* | 685.6 MiB (459.4) | 509.0 MiB (294.4) | -26% peak / -36% mean |
 | 6 | 1 / 7 | 1,987.8 MiB (523.5) | 998.1 MiB (655.6) | 640.2 MiB (404.1) | -36% peak / -38% mean |
 | 8 | 1 / 9 | 2,006.8 MiB (480.7) | 1,291.7 MiB (838.2) | 834.8 MiB (515.5) | -35% peak / -38% mean |
 
-_*PocketBase RSS sampling started after lane 3 completed and partway through Round 2 of lanes 1 and 4; lanes 1 and 4 still captured the late-suite Read/Custom peak (`~1.9–2.0 GiB`, consistent with full-run captures at lanes 2, 6, and 8), so only full-run PocketBase means (`439.6–523.5 MiB`) are shown in parentheses. All PocketBun JIT and AOT cells span both full rounds._
+_*PocketBase lane 3 RSS was captured in a dedicated full-suite no-warmup run on CCX23 (`150/150` scenarios, `0` errors, peak `1,974.0 MiB`, no-warmup mean `708.5 MiB`); lanes 1 and 4 began RSS sampling partway through Round 2 and captured the late-suite Read/Custom peak (`~1.9–2.0 GiB`, matching lanes 2, 3, 6, and 8), so only full warmed-run PocketBase means (`439.6–523.5 MiB`) are shown in parentheses. All PocketBun JIT and AOT cells span both full rounds._
 
 ## Single-process memory, file transfer, and cold start (`Hetzner CCX23`)
 

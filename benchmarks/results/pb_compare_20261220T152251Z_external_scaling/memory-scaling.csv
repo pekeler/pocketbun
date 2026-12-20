@@ -5,6 +5,7 @@ lanes,host,engine,processes,rounds_sampled,full_run_mean,samples,mean_mib,p50_mi
 2,2vcpu,pocketbase,1,"2",true,2478,439.6,195.7,1117.5,1965.4
 2,2vcpu,pocketbun-jit,3,"1,2",true,1803,269.6,258.9,347.5,483.4
 2,2vcpu,pocketbun-aot,3,"1,2",true,1802,177.8,164.9,241.4,393.9
+3,4vcpu,pocketbase,1,"nowarmup",false,1043,708.5,650.8,1395.6,1974.0
 3,4vcpu,pocketbun-jit,4,"1,2",true,1645,360.9,349.2,464.0,578.7
 3,4vcpu,pocketbun-aot,4,"1,2",true,1638,233.1,218.1,328.1,422.7
 4,4vcpu,pocketbase,1,"2",false,668,845.3,932.9,1408.7,1963.5
