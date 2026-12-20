@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="515" viewBox="0 0 820 515" role="img" aria-labelledby="title desc">
+  <title id="title">Cold-start response latency</title>
+  <desc id="desc">Complete response latency for 50 sequential GET /go requests, each over a new TCP connection, after PocketBase and four-worker PocketBun JIT and AOT clusters listened idle for one second on Hetzner CCX23 (representative first run, lower is better). Lines show five-request rolling medians; dots show individual requests.</desc>
+  <rect width="820" height="515" fill="#fff"/>
+  <g font-family="system-ui, sans-serif" fill="#24292f">
+    <text x="410" y="28" text-anchor="middle" font-size="18" font-weight="700">Cold-start response latency</text>
+    <text x="410" y="50" text-anchor="middle" font-size="12" fill="#57606a">50 sequential fresh-connection GET /go requests after 1s idle (milliseconds — lower is better)</text>
+        <path d="M80 398.0H780" stroke="#d8dee4" stroke-width="1"/><text x="72" y="402.0" text-anchor="end" font-size="12">0 ms</text>
+    <path d="M80 344.0H780" stroke="#d8dee4" stroke-width="1"/><text x="72" y="348.0" text-anchor="end" font-size="12">10 ms</text>
+    <path d="M80 290.0H780" stroke="#d8dee4" stroke-width="1"/><text x="72" y="294.0" text-anchor="end" font-size="12">20 ms</text>
+    <path d="M80 236.0H780" stroke="#d8dee4" stroke-width="1"/><text x="72" y="240.0" text-anchor="end" font-size="12">30 ms</text>
+    <path d="M80 182.0H780" stroke="#d8dee4" stroke-width="1"/><text x="72" y="186.0" text-anchor="end" font-size="12">40 ms</text>
+    <path d="M80 128.0H780" stroke="#d8dee4" stroke-width="1"/><text x="72" y="132.0" text-anchor="end" font-size="12">50 ms</text>
+    <path d="M80 74.0H780" stroke="#d8dee4" stroke-width="1"/><text x="72" y="78.0" text-anchor="end" font-size="12">60 ms</text>
+
+    <path d="M80.0 289.2 L94.3 283.6 L108.6 284.0 L122.9 287.5 L137.1 286.4 L151.4 286.4 L165.7 286.4 L180.0 287.0 L194.3 287.0 L208.6 287.0 L222.9 290.3 L237.1 290.3 L251.4 290.5 L265.7 288.1 L280.0 288.1 L294.3 288.1 L308.6 287.9 L322.9 287.9 L337.1 287.9 L351.4 287.3 L365.7 287.2 L380.0 287.2 L394.3 287.3 L408.6 288.2 L422.9 289.5 L437.1 289.5 L451.4 289.8 L465.7 290.4 L480.0 290.4 L494.3 289.4 L508.6 289.4 L522.9 289.3 L537.1 289.3 L551.4 289.3 L565.7 289.3 L580.0 291.4 L594.3 306.1 L608.6 293.9 L622.9 306.8 L637.1 293.9 L651.4 293.9 L665.7 293.8 L680.0 293.8 L694.3 293.8 L708.6 296.2 L722.9 296.2 L737.1 310.3 L751.4 296.2 L765.7 301.2 L780.0 291.8" fill="none" stroke="#54aeff" stroke-width="2.5" stroke-dasharray="6 4"/>
+    <path d="M80.0 199.7 L94.3 198.3 L108.6 199.7 L122.9 212.8 L137.1 325.1 L151.4 326.5 L165.7 330.5 L180.0 334.7 L194.3 341.9 L208.6 341.9 L222.9 344.4 L237.1 344.8 L251.4 344.8 L265.7 344.8 L280.0 345.6 L294.3 348.0 L308.6 348.0 L322.9 353.3 L337.1 354.4 L351.4 356.2 L365.7 356.2 L380.0 356.2 L394.3 357.2 L408.6 357.2 L422.9 357.2 L437.1 357.2 L451.4 357.2 L465.7 347.9 L480.0 347.9 L494.3 347.5 L508.6 347.9 L522.9 347.9 L537.1 344.9 L551.4 342.9 L565.7 342.9 L580.0 342.9 L594.3 348.6 L608.6 348.6 L622.9 348.6 L637.1 348.6 L651.4 347.4 L665.7 345.4 L680.0 347.4 L694.3 347.4 L708.6 347.4 L722.9 355.0 L737.1 357.3 L751.4 357.3 L765.7 358.1 L780.0 357.3" fill="none" stroke="#1a7f37" stroke-width="2.5"/>
+    <path d="M80.0 271.5 L94.3 270.4 L108.6 271.5 L122.9 347.8 L137.1 348.7 L151.4 348.7 L165.7 349.2 L180.0 349.2 L194.3 348.7 L208.6 346.7 L222.9 349.2 L237.1 346.5 L251.4 346.5 L265.7 346.5 L280.0 346.5 L294.3 346.5 L308.6 349.7 L322.9 348.9 L337.1 349.7 L351.4 349.9 L365.7 349.9 L380.0 351.6 L394.3 353.9 L408.6 354.4 L422.9 354.4 L437.1 351.6 L451.4 350.3 L465.7 350.3 L480.0 350.3 L494.3 350.4 L508.6 351.7 L522.9 351.7 L537.1 350.4 L551.4 347.6 L565.7 347.6 L580.0 347.6 L594.3 352.1 L608.6 352.1 L622.9 352.1 L637.1 352.3 L651.4 352.3 L665.7 351.2 L680.0 352.3 L694.3 352.8 L708.6 355.7 L722.9 352.8 L737.1 353.6 L751.4 354.0 L765.7 353.8 L780.0 353.6" fill="none" stroke="#8250df" stroke-width="2.5"/>
+    <circle cx="80.0" cy="99.4" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 1: 55.293 ms</title></circle>
+    <circle cx="80.0" cy="115.9" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 1: 52.243 ms (worker 1)</title></circle>
+    <circle cx="80.0" cy="187.5" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 1: 38.980 ms (worker 0)</title></circle>
+    <circle cx="94.3" cy="306.9" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 2: 16.879 ms</title></circle>
+    <circle cx="94.3" cy="212.8" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 2: 34.300 ms (worker 2)</title></circle>
+    <circle cx="94.3" cy="347.8" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 2: 9.302 ms (worker 0)</title></circle>
+    <circle cx="108.6" cy="289.2" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 3: 20.145 ms</title></circle>
+    <circle cx="108.6" cy="199.7" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 3: 36.722 ms (worker 0)</title></circle>
+    <circle cx="108.6" cy="271.5" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 3: 23.427 ms (worker 1)</title></circle>
+    <circle cx="122.9" cy="277.9" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 4: 22.234 ms</title></circle>
+    <circle cx="122.9" cy="197.0" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 4: 37.227 ms (worker 3)</title></circle>
+    <circle cx="122.9" cy="269.4" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 4: 23.821 ms (worker 2)</title></circle>
+    <circle cx="137.1" cy="284.0" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 5: 21.120 ms</title></circle>
+    <circle cx="137.1" cy="325.1" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 5: 13.501 ms (worker 1)</title></circle>
+    <circle cx="137.1" cy="349.3" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 5: 9.026 ms (worker 2)</title></circle>
+    <circle cx="151.4" cy="287.5" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 6: 20.471 ms</title></circle>
+    <circle cx="151.4" cy="334.7" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 6: 11.731 ms (worker 0)</title></circle>
+    <circle cx="151.4" cy="349.2" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 6: 9.046 ms (worker 1)</title></circle>
+    <circle cx="165.7" cy="286.4" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 7: 20.675 ms</title></circle>
+    <circle cx="165.7" cy="343.2" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 7: 10.153 ms (worker 1)</title></circle>
+    <circle cx="165.7" cy="348.7" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 7: 9.122 ms (worker 2)</title></circle>
+    <circle cx="180.0" cy="287.0" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 8: 20.563 ms</title></circle>
+    <circle cx="180.0" cy="326.5" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 8: 13.237 ms (worker 3)</title></circle>
+    <circle cx="180.0" cy="346.7" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 8: 9.501 ms (worker 0)</title></circle>
+    <circle cx="194.3" cy="283.9" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 9: 21.132 ms</title></circle>
+    <circle cx="194.3" cy="330.5" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 9: 12.508 ms (worker 2)</title></circle>
+    <circle cx="194.3" cy="349.2" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 9: 9.043 ms (worker 2)</title></circle>
+    <circle cx="208.6" cy="290.3" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 10: 19.948 ms</title></circle>
+    <circle cx="208.6" cy="344.4" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 10: 9.921 ms (worker 2)</title></circle>
+    <circle cx="208.6" cy="350.0" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 10: 8.883 ms (worker 1)</title></circle>
+    <circle cx="222.9" cy="290.5" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 11: 19.913 ms</title></circle>
+    <circle cx="222.9" cy="341.9" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 11: 10.387 ms (worker 0)</title></circle>
+    <circle cx="222.9" cy="272.2" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 11: 23.297 ms (worker 3)</title></circle>
+    <circle cx="237.1" cy="283.7" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 12: 21.169 ms</title></circle>
+    <circle cx="237.1" cy="344.8" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 12: 9.854 ms (worker 1)</title></circle>
+    <circle cx="237.1" cy="343.4" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 12: 10.103 ms (worker 2)</title></circle>
+    <circle cx="251.4" cy="307.6" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 13: 16.743 ms</title></circle>
+    <circle cx="251.4" cy="345.6" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 13: 9.710 ms (worker 0)</title></circle>
+    <circle cx="251.4" cy="353.2" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 13: 8.295 ms (worker 2)</title></circle>
+    <circle cx="265.7" cy="288.1" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 14: 20.356 ms</title></circle>
+    <circle cx="265.7" cy="351.0" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 14: 8.709 ms (worker 0)</title></circle>
+    <circle cx="265.7" cy="346.5" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 14: 9.528 ms (worker 1)</title></circle>
+    <circle cx="280.0" cy="305.6" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 15: 17.107 ms</title></circle>
+    <circle cx="280.0" cy="339.2" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 15: 10.888 ms (worker 1)</title></circle>
+    <circle cx="280.0" cy="356.2" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 15: 7.749 ms (worker 1)</title></circle>
+    <circle cx="294.3" cy="282.8" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 16: 21.329 ms</title></circle>
+    <circle cx="294.3" cy="343.3" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 16: 10.130 ms (worker 0)</title></circle>
+    <circle cx="294.3" cy="345.7" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 16: 9.680 ms (worker 0)</title></circle>
+    <circle cx="308.6" cy="287.9" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 17: 20.398 ms</title></circle>
+    <circle cx="308.6" cy="348.0" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 17: 9.259 ms (worker 2)</title></circle>
+    <circle cx="308.6" cy="343.0" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 17: 10.182 ms (worker 3)</title></circle>
+    <circle cx="322.9" cy="309.9" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 18: 16.306 ms</title></circle>
+    <circle cx="322.9" cy="353.3" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 18: 8.277 ms (worker 2)</title></circle>
+    <circle cx="322.9" cy="351.2" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 18: 8.673 ms (worker 1)</title></circle>
+    <circle cx="337.1" cy="287.9" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 19: 20.396 ms</title></circle>
+    <circle cx="337.1" cy="354.4" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 19: 8.066 ms (worker 2)</title></circle>
+    <circle cx="337.1" cy="349.7" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 19: 8.938 ms (worker 0)</title></circle>
+    <circle cx="351.4" cy="281.2" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 20: 21.633 ms</title></circle>
+    <circle cx="351.4" cy="356.2" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 20: 7.747 ms (worker 2)</title></circle>
+    <circle cx="351.4" cy="348.9" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 20: 9.096 ms (worker 0)</title></circle>
+    <circle cx="365.7" cy="287.2" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 21: 20.510 ms</title></circle>
+    <circle cx="365.7" cy="374.5" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 21: 4.357 ms (worker 2)</title></circle>
+    <circle cx="365.7" cy="349.9" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 21: 8.906 ms (worker 2)</title></circle>
+    <circle cx="380.0" cy="287.3" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 22: 20.499 ms</title></circle>
+    <circle cx="380.0" cy="374.4" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 22: 4.369 ms (worker 2)</title></circle>
+    <circle cx="380.0" cy="353.9" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 22: 8.173 ms (worker 1)</title></circle>
+    <circle cx="394.3" cy="283.2" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 23: 21.253 ms</title></circle>
+    <circle cx="394.3" cy="341.9" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 23: 10.381 ms (worker 3)</title></circle>
+    <circle cx="394.3" cy="355.1" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 23: 7.939 ms (worker 1)</title></circle>
+    <circle cx="408.6" cy="288.2" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 24: 20.339 ms</title></circle>
+    <circle cx="408.6" cy="351.3" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 24: 8.640 ms (worker 1)</title></circle>
+    <circle cx="408.6" cy="351.6" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 24: 8.599 ms (worker 0)</title></circle>
+    <circle cx="422.9" cy="289.8" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 25: 20.030 ms</title></circle>
+    <circle cx="422.9" cy="357.2" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 25: 7.549 ms (worker 1)</title></circle>
+    <circle cx="422.9" cy="355.4" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 25: 7.887 ms (worker 0)</title></circle>
+    <circle cx="437.1" cy="289.5" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 26: 20.089 ms</title></circle>
+    <circle cx="437.1" cy="371.5" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 26: 4.908 ms (worker 2)</title></circle>
+    <circle cx="437.1" cy="354.4" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 26: 8.083 ms (worker 1)</title></circle>
+    <circle cx="451.4" cy="290.7" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 27: 19.874 ms</title></circle>
+    <circle cx="451.4" cy="373.7" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 27: 4.498 ms (worker 2)</title></circle>
+    <circle cx="451.4" cy="349.5" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 27: 8.980 ms (worker 2)</title></circle>
+    <circle cx="465.7" cy="289.3" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 28: 20.121 ms</title></circle>
+    <circle cx="465.7" cy="345.3" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 28: 9.760 ms (worker 0)</title></circle>
+    <circle cx="465.7" cy="350.3" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 28: 8.826 ms (worker 0)</title></circle>
+    <circle cx="480.0" cy="290.4" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 29: 19.934 ms</title></circle>
+    <circle cx="480.0" cy="347.5" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 29: 9.343 ms (worker 0)</title></circle>
+    <circle cx="480.0" cy="348.3" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 29: 9.206 ms (worker 3)</title></circle>
+    <circle cx="494.3" cy="291.4" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 30: 19.738 ms</title></circle>
+    <circle cx="494.3" cy="347.9" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 30: 9.273 ms (worker 0)</title></circle>
+    <circle cx="494.3" cy="351.7" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 30: 8.582 ms (worker 3)</title></circle>
+    <circle cx="508.6" cy="289.1" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 31: 20.168 ms</title></circle>
+    <circle cx="508.6" cy="351.9" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 31: 8.543 ms (worker 1)</title></circle>
+    <circle cx="508.6" cy="350.4" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 31: 8.820 ms (worker 0)</title></circle>
+    <circle cx="522.9" cy="289.4" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 32: 20.105 ms</title></circle>
+    <circle cx="522.9" cy="344.9" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 32: 9.827 ms (worker 0)</title></circle>
+    <circle cx="522.9" cy="355.4" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 32: 7.889 ms (worker 0)</title></circle>
+    <circle cx="537.1" cy="289.3" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 33: 20.138 ms</title></circle>
+    <circle cx="537.1" cy="348.4" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 33: 9.178 ms (worker 2)</title></circle>
+    <circle cx="537.1" cy="352.3" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 33: 8.460 ms (worker 3)</title></circle>
+    <circle cx="551.4" cy="284.3" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 34: 21.057 ms</title></circle>
+    <circle cx="551.4" cy="342.9" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 34: 10.200 ms (worker 1)</title></circle>
+    <circle cx="551.4" cy="342.7" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 34: 10.247 ms (worker 1)</title></circle>
+    <circle cx="565.7" cy="306.1" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 35: 17.020 ms</title></circle>
+    <circle cx="565.7" cy="340.4" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 35: 10.661 ms (worker 0)</title></circle>
+    <circle cx="565.7" cy="347.6" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 35: 9.332 ms (worker 2)</title></circle>
+    <circle cx="580.0" cy="287.2" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 36: 20.512 ms</title></circle>
+    <circle cx="580.0" cy="335.6" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 36: 11.563 ms (worker 3)</title></circle>
+    <circle cx="580.0" cy="345.4" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 36: 9.741 ms (worker 1)</title></circle>
+    <circle cx="594.3" cy="307.3" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 37: 16.791 ms</title></circle>
+    <circle cx="594.3" cy="352.5" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 37: 8.419 ms (worker 1)</title></circle>
+    <circle cx="594.3" cy="352.1" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 37: 8.497 ms (worker 0)</title></circle>
+    <circle cx="608.6" cy="291.4" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 38: 19.741 ms</title></circle>
+    <circle cx="608.6" cy="351.8" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 38: 8.558 ms (worker 0)</title></circle>
+    <circle cx="608.6" cy="354.3" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 38: 8.085 ms (worker 2)</title></circle>
+    <circle cx="622.9" cy="306.8" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 39: 16.884 ms</title></circle>
+    <circle cx="622.9" cy="348.6" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 39: 9.155 ms (worker 3)</title></circle>
+    <circle cx="622.9" cy="355.9" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 39: 7.797 ms (worker 2)</title></circle>
+    <circle cx="637.1" cy="293.9" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 40: 19.287 ms</title></circle>
+    <circle cx="637.1" cy="345.0" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 40: 9.810 ms (worker 0)</title></circle>
+    <circle cx="637.1" cy="351.2" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 40: 8.660 ms (worker 3)</title></circle>
+    <circle cx="651.4" cy="311.8" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 41: 15.958 ms</title></circle>
+    <circle cx="651.4" cy="345.4" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 41: 9.750 ms (worker 1)</title></circle>
+    <circle cx="651.4" cy="350.9" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 41: 8.713 ms (worker 0)</title></circle>
+    <circle cx="665.7" cy="291.9" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 42: 19.642 ms</title></circle>
+    <circle cx="665.7" cy="349.8" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 42: 8.917 ms (worker 1)</title></circle>
+    <circle cx="665.7" cy="352.3" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 42: 8.472 ms (worker 1)</title></circle>
+    <circle cx="680.0" cy="293.8" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 43: 19.295 ms</title></circle>
+    <circle cx="680.0" cy="347.4" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 43: 9.367 ms (worker 1)</title></circle>
+    <circle cx="680.0" cy="356.4" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 43: 7.709 ms (worker 0)</title></circle>
+    <circle cx="694.3" cy="292.2" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 44: 19.589 ms</title></circle>
+    <circle cx="694.3" cy="341.7" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 44: 10.434 ms (worker 1)</title></circle>
+    <circle cx="694.3" cy="350.8" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 44: 8.739 ms (worker 3)</title></circle>
+    <circle cx="708.6" cy="310.3" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 45: 16.242 ms</title></circle>
+    <circle cx="708.6" cy="355.0" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 45: 7.964 ms (worker 0)</title></circle>
+    <circle cx="708.6" cy="352.8" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 45: 8.372 ms (worker 3)</title></circle>
+    <circle cx="722.9" cy="296.2" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 46: 18.860 ms</title></circle>
+    <circle cx="722.9" cy="344.4" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 46: 9.934 ms (worker 3)</title></circle>
+    <circle cx="722.9" cy="356.1" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 46: 7.758 ms (worker 3)</title></circle>
+    <circle cx="737.1" cy="310.7" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 47: 16.165 ms</title></circle>
+    <circle cx="737.1" cy="359.8" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 47: 7.065 ms (worker 0)</title></circle>
+    <circle cx="737.1" cy="355.7" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 47: 7.825 ms (worker 3)</title></circle>
+    <circle cx="751.4" cy="291.8" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 48: 19.658 ms</title></circle>
+    <circle cx="751.4" cy="357.3" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 48: 7.534 ms (worker 0)</title></circle>
+    <circle cx="751.4" cy="350.3" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 48: 8.836 ms (worker 2)</title></circle>
+    <circle cx="765.7" cy="310.6" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 49: 16.186 ms</title></circle>
+    <circle cx="765.7" cy="358.8" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 49: 7.256 ms (worker 1)</title></circle>
+    <circle cx="765.7" cy="353.6" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 49: 8.222 ms (worker 3)</title></circle>
+    <circle cx="780.0" cy="287.9" r="2.6" fill="#fff" stroke="#54aeff" stroke-width="1.2"><title>PocketBase request 50: 20.387 ms</title></circle>
+    <circle cx="780.0" cy="348.6" r="2.6" fill="#1a7f37" stroke="#1a7f37" stroke-width="1"><title>PocketBun JIT request 50: 9.151 ms (worker 3)</title></circle>
+    <circle cx="780.0" cy="354.0" r="2.6" fill="#8250df" stroke="#8250df" stroke-width="1"><title>PocketBun AOT request 50: 8.154 ms (worker 3)</title></circle>
+
+    <g font-size="12" font-weight="600">
+      <rect x="394" y="86" width="378" height="82" rx="6" fill="#fff" fill-opacity="0.94" stroke="#d0d7de"/>
+      <line x1="410" y1="108" x2="438" y2="108" stroke="#54aeff" stroke-width="2.5" stroke-dasharray="6 4"/><text x="446" y="112" fill="#54aeff">PocketBase v0.43.3 (req 1: 55.3 ms · med 20.1 ms)</text>
+      <line x1="410" y1="130" x2="438" y2="130" stroke="#1a7f37" stroke-width="2.5"/><text x="446" y="134" fill="#1a7f37">PocketBun JIT (req 1: 52.2 ms · med 9.5 ms)</text>
+      <line x1="410" y1="152" x2="438" y2="152" stroke="#8250df" stroke-width="2.5"/><text x="446" y="156" fill="#8250df">PocketBun AOT (req 1: 39.0 ms · med 8.8 ms)</text>
+    </g>
+
+    <path d="M80 398H780" stroke="#8c959f"/>
+    <text x="80.0" y="420" text-anchor="middle" font-size="12">1</text><text x="208.6" y="420" text-anchor="middle" font-size="12">10</text><text x="351.4" y="420" text-anchor="middle" font-size="12">20</text><text x="494.3" y="420" text-anchor="middle" font-size="12">30</text><text x="637.1" y="420" text-anchor="middle" font-size="12">40</text><text x="780.0" y="420" text-anchor="middle" font-size="12">50</text>
+    <text x="430" y="446" text-anchor="middle" font-size="12.5">request number</text>
+    <text x="410" y="476" text-anchor="middle" font-size="11" fill="#57606a">Hetzner CCX23 · 4 vCPU · PocketBase v0.43.3 (GOMAXPROCS=4) · PocketBun 1.0.0 JIT &amp; AOT (4 workers) · 5-req rolling medians</text>
+    <text x="410" y="494" text-anchor="middle" font-size="11" fill="#57606a">Process startup to /api/health (30 rounds, CCX23): PocketBase 24.9 ms · PocketBun AOT 27.0 ms · PocketBun JIT 115.6 ms</text>
+  </g>
+</svg>

@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="945" viewBox="0 0 820 945" role="img" aria-labelledby="title desc">
+  <title id="title">PocketBase v0.43.3 and PocketBun 1.0.0 (JIT and AOT) memory usage</title>
+  <desc id="desc">Two charts comparing resident set size (RSS) memory usage, where lower is better. The upper chart compares peak RSS across 1 to 8 workers or GOMAXPROCS during the full 150-scenario benchmark suite (summed across primary and all workers for PocketBun). The lower chart compares single-process idle RSS, 32-client list load peak RSS, and 64, 256, and 512 MiB upload peak RSS deltas on Hetzner CCX23.</desc>
+  <rect width="820" height="945" fill="#fff"/>
+  <g font-family="system-ui, sans-serif" fill="#24292f">
+    <text x="410" y="28" text-anchor="middle" font-size="18" font-weight="700">Memory usage: multi-worker scaling &amp; single-process probes</text>
+    <g font-size="12">
+      <rect x="165" y="43" width="12" height="12" rx="2" fill="#54aeff"/><text x="183" y="53">PocketBase v0.43.3</text>
+      <rect x="330" y="43" width="12" height="12" rx="2" fill="#1a7f37"/><text x="348" y="53">PocketBun 1.0.0 (JIT)</text>
+      <rect x="505" y="43" width="12" height="12" rx="2" fill="#8250df"/><text x="523" y="53">PocketBun 1.0.0 (AOT)</text>
+    </g>
+
+    <text x="52" y="84" font-size="12">full-suite peak RSS across workers (summed primary + all workers, MiB — lower is better)</text>
+    <g><rect x="80" y="100" width="155" height="340" fill="#fffdf2"/><rect x="235" y="100" width="180" height="340" fill="#fff9df"/><rect x="415" y="100" width="365" height="340" fill="#fff5cc"/></g>
+    <g stroke="#d0d7de" stroke-width="1">
+      <path d="M80 440.0H780"/><path d="M80 362.7H780"/><path d="M80 285.5H780"/><path d="M80 208.2H780"/><path d="M80 130.9H780"/>
+    </g>
+    <g font-size="11.5" text-anchor="end">
+      <text x="72" y="444.0">0 MiB</text><text x="72" y="366.7">500 MiB</text><text x="72" y="289.5">1,000 MiB</text><text x="72" y="212.2">1,500 MiB</text><text x="72" y="134.9">2,000 MiB</text>
+    </g>
+    <path d="M100.0 144.9 L190.0 136.3 L280.0 134.9 L370.0 136.6 L550.0 132.8 L730.0 129.9" fill="none" stroke="#54aeff" stroke-width="3"/>
+    <path d="M100.0 385.9 L190.0 372.1 L280.0 350.1 L370.0 332.8 L550.0 283.7 L730.0 232.2" fill="none" stroke="#1a7f37" stroke-width="3"/>
+    <path d="M100.0 395.2 L190.0 380.9 L280.0 371.6 L370.0 362.7 L550.0 340.5 L730.0 314.3" fill="none" stroke="#8250df" stroke-width="3"/>
+    <g fill="#54aeff"><circle cx="100.0" cy="144.9" r="5.5"/><circle cx="190.0" cy="136.3" r="5.5"/><circle cx="280.0" cy="134.9" r="5.5"/><circle cx="370.0" cy="136.6" r="5.5"/><circle cx="550.0" cy="132.8" r="5.5"/><circle cx="730.0" cy="129.9" r="5.5"/></g>
+    <g fill="#1a7f37"><circle cx="100.0" cy="385.9" r="5.5"/><circle cx="190.0" cy="372.1" r="5.5"/><circle cx="280.0" cy="350.1" r="5.5"/><circle cx="370.0" cy="332.8" r="5.5"/><circle cx="550.0" cy="283.7" r="5.5"/><circle cx="730.0" cy="232.2" r="5.5"/></g>
+    <g fill="#8250df"><circle cx="100.0" cy="395.2" r="5.5"/><circle cx="190.0" cy="380.9" r="5.5"/><circle cx="280.0" cy="371.6" r="5.5"/><circle cx="370.0" cy="362.7" r="5.5"/><circle cx="550.0" cy="340.5" r="5.5"/><circle cx="730.0" cy="314.3" r="5.5"/></g>
+    <g font-size="12" font-weight="600">
+      <text x="774" y="152" text-anchor="end" fill="#54aeff">PocketBase (1 proc · 2,007 MiB peak)</text>
+      <text x="774" y="220" text-anchor="end" fill="#1a7f37">PocketBun JIT (9 procs · 1,345 MiB)</text>
+      <text x="774" y="357" text-anchor="end" fill="#8250df">PocketBun AOT (9 procs · 813 MiB, -40%)</text>
+    </g>
+    <g font-size="12" text-anchor="middle">
+      <text x="100" y="458">1</text><text x="190" y="458">2</text><text x="280" y="458">3</text><text x="370" y="458">4</text><text x="550" y="458">6</text><text x="730" y="458">8</text>
+      <text x="430" y="481" font-size="12.5"><tspan fill="#1a7f37">workers</tspan><tspan fill="#24292f"> / </tspan><tspan fill="#54aeff">GOMAXPROCS</tspan></text>
+    </g>
+    <g font-size="11" fill="#57606a">
+      <rect x="96" y="494" width="12" height="12" fill="#fffdf2" stroke="#d0d7de"/><text x="157.5" y="504" text-anchor="middle">Hetzner CCX13</text>
+      <rect x="264" y="494" width="12" height="12" fill="#fff9df" stroke="#d0d7de"/><text x="325" y="504" text-anchor="middle">Hetzner CCX23</text>
+      <rect x="537" y="494" width="12" height="12" fill="#fff5cc" stroke="#d0d7de"/><text x="597.5" y="504" text-anchor="middle">Hetzner CCX33</text>
+    </g>
+    <g fill="#fff" fill-opacity="0" pointer-events="all">
+      <circle cx="100" cy="144.9" r="9"><title>PocketBase v0.43.3 — GOMAXPROCS=1 (1 process) — peak: 1909.3 MiB · p95: 1085.2 MiB · partial-run capture (tail peak)</title></circle>
+      <circle cx="100" cy="385.9" r="9"><title>PocketBun 1.0.0 (JIT) — 1 worker (1 proc) — peak: 350.2 MiB · p95: 185.4 MiB · mean: 123.6 MiB</title></circle>
+      <circle cx="100" cy="395.2" r="9"><title>PocketBun 1.0.0 (AOT) — 1 worker (1 proc) — peak: 289.7 MiB (-17% vs JIT) · p95: 150.8 MiB · mean: 78.8 MiB (-36% vs JIT)</title></circle>
+      <circle cx="190" cy="136.3" r="9"><title>PocketBase v0.43.3 — GOMAXPROCS=2 (1 process) — peak: 1965.4 MiB · p95: 1117.5 MiB · mean 439.6 MiB</title></circle>
+      <circle cx="190" cy="372.1" r="9"><title>PocketBun 1.0.0 (JIT) — 2 workers (3 procs) — peak: 439.3 MiB · p95: 348.1 MiB · mean: 267.5 MiB</title></circle>
+      <circle cx="190" cy="380.9" r="9"><title>PocketBun 1.0.0 (AOT) — 2 workers (3 procs) — peak: 382.4 MiB (-13% vs JIT) · p95: 241 MiB · mean: 178.5 MiB (-33% vs JIT)</title></circle>
+      <circle cx="280" cy="134.9" r="9"><title>PocketBase v0.43.3 — GOMAXPROCS=3 (1 process) — peak: 1974 MiB · p95: 1395.6 MiB · no-warmup full-suite capture (mean 708.5 MiB)</title></circle>
+      <circle cx="280" cy="350.1" r="9"><title>PocketBun 1.0.0 (JIT) — 3 workers (4 procs) — peak: 582 MiB · p95: 466.5 MiB · mean: 364.1 MiB</title></circle>
+      <circle cx="280" cy="371.6" r="9"><title>PocketBun 1.0.0 (AOT) — 3 workers (4 procs) — peak: 442.8 MiB (-24% vs JIT) · p95: 325.4 MiB · mean: 234 MiB (-36% vs JIT)</title></circle>
+      <circle cx="370" cy="136.6" r="9"><title>PocketBase v0.43.3 — GOMAXPROCS=4 (1 process) — peak: 1963.5 MiB · p95: 1408.7 MiB · partial-run capture (tail peak)</title></circle>
+      <circle cx="370" cy="332.8" r="9"><title>PocketBun 1.0.0 (JIT) — 4 workers (5 procs) — peak: 693.9 MiB · p95: 598.3 MiB · mean: 460.4 MiB</title></circle>
+      <circle cx="370" cy="362.7" r="9"><title>PocketBun 1.0.0 (AOT) — 4 workers (5 procs) — peak: 500 MiB (-28% vs JIT) · p95: 417.1 MiB · mean: 292.1 MiB (-37% vs JIT)</title></circle>
+      <circle cx="550" cy="132.8" r="9"><title>PocketBase v0.43.3 — GOMAXPROCS=6 (1 process) — peak: 1987.8 MiB · p95: 1283.1 MiB · mean 523.5 MiB</title></circle>
+      <circle cx="550" cy="283.7" r="9"><title>PocketBun 1.0.0 (JIT) — 6 workers (7 procs) — peak: 1011.3 MiB · p95: 861.9 MiB · mean: 657.8 MiB</title></circle>
+      <circle cx="550" cy="340.5" r="9"><title>PocketBun 1.0.0 (AOT) — 6 workers (7 procs) — peak: 643.6 MiB (-36% vs JIT) · p95: 551.8 MiB · mean: 401 MiB (-39% vs JIT)</title></circle>
+      <circle cx="730" cy="129.9" r="9"><title>PocketBase v0.43.3 — GOMAXPROCS=8 (1 process) — peak: 2006.8 MiB · p95: 1234.9 MiB · mean 480.7 MiB</title></circle>
+      <circle cx="730" cy="232.2" r="9"><title>PocketBun 1.0.0 (JIT) — 8 workers (9 procs) — peak: 1344.9 MiB · p95: 1114.1 MiB · mean: 842.7 MiB</title></circle>
+      <circle cx="730" cy="314.3" r="9"><title>PocketBun 1.0.0 (AOT) — 8 workers (9 procs) — peak: 813.2 MiB (-40% vs JIT) · p95: 701.3 MiB · mean: 515.7 MiB (-39% vs JIT)</title></circle>
+    </g>
+
+    <text x="52" y="556" font-size="12">single-process memory probes on Hetzner CCX23 (MiB — lower is better)</text>
+    <g stroke="#d0d7de" stroke-width="1">
+      <path d="M80 855.0H780"/><path d="M80 785.0H780"/><path d="M80 715.0H780"/><path d="M80 645.0H780"/><path d="M80 575.0H780"/>
+    </g>
+    <g font-size="11.5" text-anchor="end">
+      <text x="72" y="859.0">0 MiB</text><text x="72" y="789.0">40 MiB</text><text x="72" y="719.0">80 MiB</text><text x="72" y="649.0">120 MiB</text><text x="72" y="579.0">160 MiB</text>
+    </g>
+    <g>
+      <rect x="103.0" y="796.2" width="28" height="58.8" rx="2" fill="#54aeff"><title>PocketBase idle RSS (mean after warmup): 33.6 MiB</title></rect>
+      <text x="117.0" y="791.2" text-anchor="middle" font-size="10" fill="#24292f">33.6</text>
+      <rect x="136.0" y="717.8" width="28" height="137.2" rx="2" fill="#1a7f37"><title>PocketBun JIT idle RSS (mean after warmup): 78.4 MiB</title></rect>
+      <text x="150.0" y="712.8" text-anchor="middle" font-size="10" fill="#24292f">78.4</text>
+      <rect x="169.0" y="751.8" width="28" height="103.3" rx="2" fill="#8250df"><title>PocketBun AOT idle RSS (mean after warmup): 59.0 MiB</title></rect>
+      <text x="183.0" y="746.8" text-anchor="middle" font-size="10" fill="#24292f">59.0</text>
+      <text x="150.0" y="875" text-anchor="middle" font-size="12" font-weight="600">Idle RSS</text>
+      <text x="150.0" y="891" text-anchor="middle" font-size="10.5" fill="#57606a">after warmup</text>
+      <rect x="243.0" y="705.5" width="28" height="149.5" rx="2" fill="#54aeff"><title>PocketBase 32-client load peak: 85.4 MiB (35,432 reqs in 10s)</title></rect>
+      <text x="257.0" y="700.5" text-anchor="middle" font-size="10" fill="#24292f">85.4</text>
+      <rect x="276.0" y="592.8" width="28" height="262.2" rx="2" fill="#1a7f37"><title>PocketBun JIT 32-client load peak: 149.8 MiB (57,994 reqs in 10s)</title></rect>
+      <text x="290.0" y="587.8" text-anchor="middle" font-size="10" fill="#24292f">149.8</text>
+      <rect x="309.0" y="673.4" width="28" height="181.6" rx="2" fill="#8250df"><title>PocketBun AOT 32-client load peak: 103.8 MiB (50,136 reqs in 10s)</title></rect>
+      <text x="323.0" y="668.4" text-anchor="middle" font-size="10" fill="#24292f">103.8</text>
+      <text x="290.0" y="875" text-anchor="middle" font-size="12" font-weight="600">32-client Load</text>
+      <text x="290.0" y="891" text-anchor="middle" font-size="10.5" fill="#57606a">10s list peak</text>
+      <rect x="383.0" y="704.7" width="28" height="150.3" rx="2" fill="#54aeff"><title>PocketBase 64 MiB upload peak delta: +85.9 MiB (30.8 MiB/s)</title></rect>
+      <text x="397.0" y="699.7" text-anchor="middle" font-size="10" fill="#24292f">85.9</text>
+      <rect x="416.0" y="833.6" width="28" height="21.4" rx="2" fill="#1a7f37"><title>PocketBun JIT 64 MiB upload peak delta: +12.2 MiB (28.7 MiB/s)</title></rect>
+      <text x="430.0" y="828.6" text-anchor="middle" font-size="10" fill="#24292f">12.2</text>
+      <rect x="449.0" y="837.9" width="28" height="17.1" rx="2" fill="#8250df"><title>PocketBun AOT 64 MiB upload peak delta: +9.8 MiB (33.5 MiB/s)</title></rect>
+      <text x="463.0" y="832.9" text-anchor="middle" font-size="10" fill="#24292f">9.8</text>
+      <text x="430.0" y="875" text-anchor="middle" font-size="12" font-weight="600">64 MiB Upload</text>
+      <text x="430.0" y="891" text-anchor="middle" font-size="10.5" fill="#57606a">peak RSS delta</text>
+      <rect x="523.0" y="700.6" width="28" height="154.4" rx="2" fill="#54aeff"><title>PocketBase 256 MiB upload peak delta: +88.2 MiB (84.2 MiB/s)</title></rect>
+      <text x="537.0" y="695.6" text-anchor="middle" font-size="10" fill="#24292f">88.2</text>
+      <rect x="556.0" y="820.5" width="28" height="34.5" rx="2" fill="#1a7f37"><title>PocketBun JIT 256 MiB upload peak delta: +19.7 MiB (89.2 MiB/s)</title></rect>
+      <text x="570.0" y="815.5" text-anchor="middle" font-size="10" fill="#24292f">19.7</text>
+      <rect x="589.0" y="834.0" width="28" height="21.0" rx="2" fill="#8250df"><title>PocketBun AOT 256 MiB upload peak delta: +12.0 MiB (81.3 MiB/s)</title></rect>
+      <text x="603.0" y="829.0" text-anchor="middle" font-size="10" fill="#24292f">12.0</text>
+      <text x="570.0" y="875" text-anchor="middle" font-size="12" font-weight="600">256 MiB Upload</text>
+      <text x="570.0" y="891" text-anchor="middle" font-size="10.5" fill="#57606a">peak RSS delta</text>
+      <rect x="663.0" y="700.5" width="28" height="154.5" rx="2" fill="#54aeff"><title>PocketBase 512 MiB upload peak delta: +88.3 MiB (120.3 MiB/s)</title></rect>
+      <text x="677.0" y="695.5" text-anchor="middle" font-size="10" fill="#24292f">88.3</text>
+      <rect x="696.0" y="813.4" width="28" height="41.6" rx="2" fill="#1a7f37"><title>PocketBun JIT 512 MiB upload peak delta: +23.8 MiB (122.0 MiB/s)</title></rect>
+      <text x="710.0" y="808.4" text-anchor="middle" font-size="10" fill="#24292f">23.8</text>
+      <rect x="729.0" y="821.0" width="28" height="34.0" rx="2" fill="#8250df"><title>PocketBun AOT 512 MiB upload peak delta: +19.4 MiB (102.6 MiB/s)</title></rect>
+      <text x="743.0" y="816.0" text-anchor="middle" font-size="10" fill="#24292f">19.4</text>
+      <text x="710.0" y="875" text-anchor="middle" font-size="12" font-weight="600">512 MiB Upload</text>
+      <text x="710.0" y="891" text-anchor="middle" font-size="10.5" fill="#57606a">peak RSS delta</text>
+    </g>
+    <path d="M80 855H780" stroke="#8c959f" stroke-width="1"/>
+    <text x="410" y="925" text-anchor="middle" font-size="11" fill="#57606a">Hetzner CCX13/CCX23/CCX33 (Linux x64) · PocketBase v0.43.3 (Go 1.27.5) · PocketBun 1.0.0 (Bun 1.5.0) · 1-second /proc VmRSS sampling</text>
+  </g>
+</svg>

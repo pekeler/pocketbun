@@ -1,6 +1,6 @@
 #### Compiling ahead of time with `bun compile`
 
-Bun 1.5 includes an experimental ahead-of-time compiler (`bun compile`) that compiles a TypeScript/JavaScript PocketBun server into a native executable. In Linux x64 benchmarks on Bun 1.5.0 (Hetzner CCX13/CCX23/CCX33), AOT-compiled PocketBun servers cut cold-start time to first `/api/health` response by ~4.3x (`27.0 ms` vs `115.6 ms`, matching Go PocketBase's `24.9 ms`), lowered idle RSS by ~25% (`59.0` vs `78.4 MiB`), reduced peak and mean RSS under load and across 2–8 workers by ~19%–38%, and stayed within ~0.2%–2% of warmed-up JIT on the full 150-scenario suite.
+Bun 1.5 includes an experimental ahead-of-time compiler (`bun compile`) that compiles a TypeScript/JavaScript PocketBun server into a native executable. In Linux x64 benchmarks on Bun 1.5.0 (Hetzner CCX13/CCX23/CCX33), AOT-compiled PocketBun servers cut cold-start time to first `/api/health` response by ~4.3x (`27.0 ms` vs `115.6 ms`, matching Go PocketBase's `24.9 ms`), lowered idle RSS by ~25% (`59.0` vs `78.4 MiB`), reduced peak and mean RSS under load and across 1–8 workers by ~13%–40% (`-40%` peak / `-39%` mean at 8 workers), and matched or edged out warmed-up JIT on the full 150-scenario suite.
 
 To compile a custom entrypoint (for example `server.ts`) with the vendored Admin UI and branding assets embedded:
 
