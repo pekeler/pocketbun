@@ -54,6 +54,16 @@ export function buildFilterExpr(
   replacements: Array<Record<string, unknown>> = [],
 ): SqlExpr {
   const raw = replacePlaceholders(filter, replacements);
+  const ast = parseFilter(raw, maxExpressions);
+  const builder = new Builder(resolver, maxExpressions);
+  const expr = builder.build(ast);
+  if (ast.type === "compare" && /\b(and|or)\b/i.test(expr.sql)) {
+    return { sql: `(${expr.sql})`, params: expr.params };
+  }
+  return expr;
+}
+
+function parseFilter(raw: string, maxExpressions: number): AstNode {
   const cacheKey = `${raw}/${maxExpressions}`;
   const [cached, ok] = parsedFilterData.getOk(cacheKey);
   let ast = cached;
@@ -65,12 +75,44 @@ export function buildFilterExpr(
     parser.expectEnd();
     parsedFilterData.setIfLessThanLimit(cacheKey, ast, 500);
   }
-  const builder = new Builder(resolver, maxExpressions);
-  const expr = builder.build(ast);
-  if (ast.type === "compare" && /\b(and|or)\b/i.test(expr.sql)) {
-    return { sql: `(${expr.sql})`, params: expr.params };
+  return ast;
+}
+
+// PocketBun-only: a nonempty literal equality cannot match the NULL row
+// supplied by a missing LEFT JOIN. Keep the cached parse tree immutable.
+export function nestedEquality(
+  filter: FilterData,
+  maxExpressions: number,
+): {
+  first: string;
+  second: string;
+  last: string;
+  build: (resolver: FieldResolver) => SqlExpr;
+} | null {
+  const ast = parseFilter(filter, maxExpressions);
+  if (
+    ast.type !== "compare" ||
+    (ast.op !== "=" && ast.op !== "?=") ||
+    ast.left.kind !== "identifier" ||
+    ast.right.kind !== "literal" ||
+    ast.right.token.type === "null" ||
+    ast.right.token.value === ""
+  ) {
+    return null;
   }
-  return expr;
+
+  const [first, second, last, extra] = ast.left.token.value.split(".");
+  if (!first || !second || !last || extra !== undefined || !/^\w+$/.test(last)) {
+    return null;
+  }
+
+  const left: TokenNode = { kind: "identifier", token: { type: "identifier", value: second + "." + last } };
+  return {
+    first,
+    second,
+    last,
+    build: (resolver: FieldResolver) => new Builder(resolver, maxExpressions).build({ ...ast, left }),
+  };
 }
 
 class Builder {

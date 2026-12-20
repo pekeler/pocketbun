@@ -5,8 +5,10 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { NewAuthOrigin } from "../core/auth_origin_model.ts";
 import { NewBaseCollection } from "../core/collection_model.ts";
+import { BoolField } from "../core/field_bool.ts";
 import { FileField } from "../core/field_file.ts";
 import { JSONField } from "../core/field_json.ts";
+import { RelationField } from "../core/field_relation.ts";
 import { TextField } from "../core/field_text.ts";
 import { NewRecord, Record as RecordModel } from "../core/record_model.ts";
 import { type ApiScenario, runApiScenario } from "../tests/api.ts";
@@ -3454,6 +3456,144 @@ describe("record CRUD list hook result serialization", () => {
 });
 
 describe("record CRUD exact totals COUNT(*) parity", () => {
+  async function setupSharedPosts(app: TestApp) {
+    const db = app.db() as DbxDatabase;
+    const authors = app.FindCollectionByNameOrId("demo4");
+    authors.listRule = "title = 'test1'";
+    expect(await app.Save(authors)).toBeNull();
+    const permissions = app.FindCollectionByNameOrId("demo3");
+    const active = new BoolField();
+    active.Name = "active";
+    active.Hidden = true;
+    permissions.Fields.Add(active);
+    expect(await app.Save(permissions)).toBeNull();
+
+    let posts = NewBaseCollection("shared_posts");
+    const author = new RelationField();
+    author.Name = "author";
+    author.CollectionId = authors.Id;
+    author.MaxSelect = 1;
+    posts.Fields.Add(author);
+    expect(await app.Save(posts)).toBeNull();
+    posts = app.FindCollectionByNameOrId(posts.Id);
+    const path = "author.rel_many_no_cascade_required";
+    posts.listRule = `${path}.active ?= true`;
+    expect(await app.Save(posts)).toBeNull();
+
+    // Two qualifying permissions for one author, mixed permissions for
+    // another, and records with empty and dangling relations.
+    db.run("UPDATE demo3 SET active = 1, title = 'allowed' WHERE title IN ('test1', 'test2')");
+    db.run("UPDATE demo4 SET rel_many_no_cascade_required = ? WHERE title = ?", [
+      JSON.stringify(["7nwo8tuiatetxdm", "lcl9d87w22ml6jy"]),
+      "test2",
+    ]);
+    db.run(`INSERT INTO shared_posts (id, author) VALUES
+      ('post1', 'qzaqccwrmva4o1n'), ('post2', 'qzaqccwrmva4o1n'), ('post3', 'i9naidtvr6qsgb4'),
+      ('post4', ''), ('post5', 'missing')`);
+
+    const queries: string[] = [];
+    db.QueryLogFunc = (sql) => queries.push(sql);
+    const handler = buildServeHandler(app);
+    async function list(query = "", superuser = false) {
+      queries.length = 0;
+      const response = await handler(
+        new Request(`http://localhost/api/collections/shared_posts/records?${query}`, {
+          headers: superuser ? { Authorization: superuserToken } : {},
+        }),
+      );
+      expect(response.status).toBe(200);
+      return (await response.json()) as { items: { id: string }[]; totalItems: number; totalPages: number };
+    }
+    function usedSharedCount() {
+      return queries.some((sql) => sql.startsWith("SELECT COUNT(*) FROM `shared_posts` JOIN"));
+    }
+    return { db, posts, path, queries, list, usedSharedCount };
+  }
+
+  it("counts shared relations once per source row for any and all list rules", async () => {
+    await using managed = await newTestApp();
+    const { app } = managed;
+    const { posts, path, queries, list, usedSharedCount } = await setupSharedPosts(app);
+    const any = await list();
+    expect(any.totalItems).toBe(3);
+    expect(any.items.map((item) => item.id).sort()).toEqual(["post1", "post2", "post3"]);
+    expect(usedSharedCount()).toBe(true);
+    for (const sort of ["id", "-@rowid", "author,-id"]) {
+      expect((await list("sort=" + sort)).totalItems, sort).toBe(3);
+      expect(usedSharedCount(), sort).toBe(true);
+    }
+    // A sort through the author collection also enforces its list rule.
+    const sorted = await list("sort=author.title");
+    expect(sorted.totalItems).toBe(2);
+    expect(sorted.items.map((item) => item.id).sort()).toEqual(["post1", "post2"]);
+    expect(usedSharedCount()).toBe(false);
+    expect(await list("perPage=1&page=4")).toMatchObject({ totalItems: 3, totalPages: 3, items: [] });
+    expect(await list("skipTotal=1")).toMatchObject({ totalItems: -1, totalPages: -1 });
+    expect(queries.some((sql) => sql.includes("COUNT("))).toBe(false);
+    expect((await list("filter=" + queryEscape("id = 'post1'"))).totalItems).toBe(1);
+    expect(usedSharedCount()).toBe(false);
+    expect((await list("", true)).totalItems).toBe(5);
+
+    for (const [rule, total, optimized] of [
+      [`${path}.active = true`, 2, true],
+      [`${path}.active ?= false`, 1, true],
+      [`${path}.title = 'allowed'`, 2, true],
+      [`${path}.title ?= 'allowed'`, 3, true],
+      [`${path}.title = 'absent'`, 0, true],
+      [`${path}.title ?= ''`, 2, false],
+      [`${path}.title ?= null`, 2, false],
+      [`${path}.active = true || id = 'post4'`, 3, false],
+    ] as const) {
+      posts.listRule = rule;
+      expect(await app.Save(posts)).toBeNull();
+      const result = await list("perPage=1");
+      expect(result.totalItems, rule).toBe(total);
+      expect(result.totalPages, rule).toBe(total);
+      expect(usedSharedCount(), rule).toBe(optimized);
+      // An always-true client filter forces the regular COUNT(DISTINCT ...) query.
+      expect((await list("filter=1%3D1")).totalItems, rule).toBe(total);
+      expect(usedSharedCount()).toBe(false);
+    }
+  });
+
+  it("keeps the original joins when no relation IDs are shared", async () => {
+    await using managed = await newTestApp();
+    const { db, list, usedSharedCount } = await setupSharedPosts(managed.app);
+    db.run("UPDATE shared_posts SET author = id WHERE id = 'post2'");
+    expect((await list()).totalItems).toBe(2);
+    expect(usedSharedCount()).toBe(false);
+  });
+
+  it("uses the related ID's collation when counting shared relations", async () => {
+    await using managed = await newTestApp();
+    const { db, list, usedSharedCount } = await setupSharedPosts(managed.app);
+    // A migration can give the related primary key a different collation
+    // from the source column. The original LEFT JOIN compares id on the left.
+    db.run("ALTER TABLE demo4 RENAME TO old_authors");
+    db.run("CREATE TABLE demo4 (id TEXT COLLATE NOCASE PRIMARY KEY, rel_many_no_cascade_required JSON)");
+    db.run("INSERT INTO demo4 SELECT id, rel_many_no_cascade_required FROM old_authors");
+    db.run("UPDATE shared_posts SET author = 'QZAQCCWRMVA4O1N' WHERE id IN ('post1', 'post2')");
+    const mixedCase = await list();
+    expect(mixedCase.items).toHaveLength(3);
+    expect(mixedCase.totalItems).toBe(3);
+    expect(usedSharedCount()).toBe(true);
+  });
+
+  it("preserves distinct counts for a shadowed _rowid_ with a shared relation", async () => {
+    await using managed = await newTestApp();
+    const { app } = managed;
+    const { db, posts, list, usedSharedCount } = await setupSharedPosts(app);
+    const shadow = new TextField();
+    shadow.Name = "_ROWID_";
+    posts.Fields.Add(shadow);
+    expect(await app.Save(posts)).toBeNull();
+    db.run("UPDATE shared_posts SET _ROWID_ = 'same'");
+    const shadowed = await list();
+    expect(shadowed.items).toHaveLength(3);
+    expect(shadowed.totalItems).toBe(1);
+    expect(usedSharedCount()).toBe(false);
+  });
+
   it("uses COUNT(*) for non-join non-view lists and keeps COUNT(DISTINCT) for joins and views", async () => {
     const { app, cleanup } = await newTestApp();
     try {

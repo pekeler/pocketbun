@@ -9,6 +9,7 @@ import { RequestEventKeyInfoContext, RequestInfoContextDefault, RequestInfoConte
 import { RecordRequestEvent, RecordsListRequestEvent } from "../core/events.ts";
 import { FieldTypeFile } from "../core/field_file.ts";
 import { PasswordFieldValue } from "../core/field_password.ts";
+import { RelationField } from "../core/field_relation.ts";
 import { RecordFieldResolver } from "../core/record_field_resolver.ts";
 import {
   canFastExportRecord,
@@ -28,7 +29,7 @@ import { parseFlatPickFields } from "../tools/picker/pick.ts";
 import { ApiError, apiErrorResponse, ToApiError } from "../tools/router/api_error.ts";
 import type { RouterGroup } from "../tools/router/group.ts";
 import { JSONPayloadKey, unmarshalRequestData } from "../tools/router/unmarshal_request_data.ts";
-import { buildFilterExpr } from "../tools/search/filter.ts";
+import { buildFilterExpr, nestedEquality } from "../tools/search/filter.ts";
 import { Provider } from "../tools/search/provider.ts";
 import {
   DefaultFilterExprLimit,
@@ -277,6 +278,7 @@ async function recordsList(app: App, event: RequestEvent): Promise<Response> {
     return forbidden(event, "Only superusers can perform this action.");
   }
 
+  // forbid users and guests to query special filter/sort fields
   const superuserFieldError = checkForSuperuserOnlyRuleFields(requestInfo);
   if (superuserFieldError) {
     return forbidden(event, superuserFieldError);
@@ -300,12 +302,16 @@ async function recordsList(app: App, event: RequestEvent): Promise<Response> {
     }
   }
 
+  // hidden fields are searchable only by superusers
   resolver.setAllowHiddenFields(Boolean(requestInfo.auth?.isSuperuser()));
 
   const provider = new Provider(resolver).query({
     select: selectSql,
     params,
+    // One single relation plus a multi-relation (json_each and its target).
+    baseCount: resolver.joins.length === 3 ? () => nestedListRuleCount(resolver) : undefined,
   });
+  // use rowid when available to minimize the need of a covering index with the "id" field
   if (collection.type !== "view") {
     provider.countCol("_rowid_");
   }
@@ -372,6 +378,64 @@ async function recordsList(app: App, event: RequestEvent): Promise<Response> {
   }
 
   return badRequest(event, "");
+}
+
+// PocketBun optimization: when many records share a single relation, evaluate
+// the nested multi-relation rule once per related record. Keep the page query
+// unchanged so ordering, pagination and record visibility stay identical.
+function nestedListRuleCount(resolver: RecordFieldResolver) {
+  const base = resolver.baseCollection;
+  // Sorting through a relation can add joins or enforce its list rule.
+  if (resolver.joins.length !== 3 || resolver.listRuleJoins?.size) {
+    return null;
+  }
+  if (!base.listRule || base.isView() || resolver.hasRowidFieldCollision()) {
+    return null;
+  }
+  const rule = nestedEquality(base.listRule, DefaultFilterExprLimit);
+  if (!rule) {
+    return null;
+  }
+  const first = base.Fields.GetByName(rule.first);
+  if (!(first instanceof RelationField) || first.IsMultiple()) {
+    return null;
+  }
+  const related = resolver.loadCollection(first.CollectionId);
+  const second = related?.Fields.GetByName(rule.second);
+  if (!related || related.isView() || !(second instanceof RelationField) || !second.IsMultiple()) {
+    return null;
+  }
+  const target = resolver.loadCollection(second.CollectionId);
+  if (!target || target.isView() || !target.Fields.GetByName(rule.last)) {
+    return null;
+  }
+
+  // With mostly unique keys, building a set of matching IDs can cost more
+  // than the original joins. Sample only to choose a plan, never for totals.
+  const key = `[[${base.name}.${first.Name}]]`;
+  const sample = `SELECT 1 FROM (SELECT ${key} AS ref FROM {{${base.name}}} LIMIT 128)
+    WHERE ref != '' GROUP BY ref HAVING COUNT(*) > 1 LIMIT 1`;
+  if (!resolver.app.db().query(sample).get()) {
+    return null;
+  }
+
+  // The list rule has already been resolved with hidden fields allowed.
+  // Build its suffix through the same resolver for both = and ?= semantics.
+  const nested = new RecordFieldResolver(resolver.app, related, resolver.requestInfo, true);
+  const expr = rule.build(nested);
+  // Don't scan unrelated records when the source table is much smaller.
+  const id = `[[${related.name}.id]]`;
+  const ids = nested.updateQuery({
+    select: `select ${id} from {{${related.name}}} WHERE ${id} IN (SELECT ${key} FROM {{${base.name}}}) AND (${expr.sql})`,
+    params: expr.params,
+  });
+  // updateQuery adds DISTINCT for the multi-relation join. Each source row
+  // matches at most one ID. Keep id on the left as in the original join so
+  // SQLite uses its collation even when the relation column has a different one.
+  return {
+    sql: `SELECT COUNT(*) FROM {{${base.name}}} JOIN (${ids.select}) AS {{matched-ids}} ON [[matched-ids.id]] = ${key}`,
+    params: ids.params,
+  };
 }
 
 async function recordView(app: App, event: RequestEvent): Promise<Response> {

@@ -257,6 +257,15 @@ export class Provider {
       };
     }
 
+    let countParams = params;
+    if (!countSql && this.#query.baseCount && !this.#filter.length) {
+      const baseCount = this.#query.baseCount();
+      if (baseCount) {
+        countSql = baseCount.sql;
+        countParams = baseCount.params as SQLQueryBindings[];
+      }
+    }
+
     if (!countSql) {
       // PocketBun perf deviation (behavior-compatible): on non-view rowid tables
       // with no joins/grouping, every row has a unique _rowid_, so COUNT(*) matches
@@ -265,7 +274,7 @@ export class Provider {
       countSql = buildCountQuery(selectSql, effectiveCountCol);
     }
 
-    const countRow = db.query(countSql).get(...params) as Record<string, unknown> | undefined;
+    const countRow = db.query(countSql).get(...countParams) as Record<string, unknown> | undefined;
     let totalItems = 0;
     if (countRow) {
       if ("total" in countRow) {

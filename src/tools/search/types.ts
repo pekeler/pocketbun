@@ -24,6 +24,8 @@ export type SearchResult<T> = {
 export type SearchQuery = {
   select: string;
   count?: string;
+  // Optional count for unfiltered requests, evaluated after resolving sorts.
+  baseCount?: () => SqlExpr | null;
   params?: unknown[];
 };
 
