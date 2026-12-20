@@ -199,6 +199,55 @@ commit_release_files() {
   fi
 }
 
+remind_create_pocketbun() {
+  local mode="$1"
+  local staging="${2:-}"
+  local latest_tag create_version create_tag next_version changed=0
+
+  latest_tag="$(git tag -l 'create-pocketbun-v*' --sort=-v:refname | awk 'NR==1{print}')"
+  if [[ -z "$latest_tag" ]]; then
+    changed=1
+  elif ! git diff --quiet "$latest_tag"..HEAD -- create-pocketbun/; then
+    changed=1
+  elif [[ -n "$staging" && -f "$staging/create-pocketbun/template/simple/package.json" ]] && ! cmp -s "$staging/create-pocketbun/template/simple/package.json" create-pocketbun/template/simple/package.json; then
+    changed=1
+  fi
+
+  if [[ "$changed" -eq 0 ]]; then
+    return 0
+  fi
+
+  create_version="$(bun --eval 'console.log((await Bun.file("create-pocketbun/package.json").json()).version)')"
+  create_tag="create-pocketbun-v${create_version}"
+
+  echo ""
+  if ! git rev-parse -q --verify "refs/tags/$create_tag" >/dev/null; then
+    echo "==> Reminder: create-pocketbun/ changed since ${latest_tag:-initial commit} (create-pocketbun@${create_version} is unpublished)"
+    if [[ "$mode" == "dry" ]]; then
+      echo "After publishing pocketbun, publish create-pocketbun@${create_version}:"
+    else
+      echo "Next, publish create-pocketbun@${create_version}:"
+    fi
+    echo "  bun run release:create:dry"
+    echo "  bun run release:create"
+  else
+    next_version="$(bun --eval '
+const [major, minor, patch] = process.argv[1].split("-")[0].split(".").map(Number);
+console.log(`${major}.${minor}.${patch + 1}`);
+' "$create_version")"
+    echo "==> Reminder: create-pocketbun/ changed since ${latest_tag} (create-pocketbun/package.json is still ${create_version})"
+    if [[ "$mode" == "dry" ]]; then
+      echo "After publishing pocketbun, bump and publish create-pocketbun@${next_version}:"
+    else
+      echo "Next, bump and publish create-pocketbun@${next_version}:"
+    fi
+    echo "  npm --prefix create-pocketbun version ${next_version} --no-git-tag-version"
+    echo "  git add create-pocketbun/package.json && git commit -m \"chore(create-pocketbun): ${next_version}\""
+    echo "  bun run release:create:dry"
+    echo "  bun run release:create"
+  fi
+}
+
 release() (
   local mode="$1" name="$2" version="${3:-}"
   local tag package_dir staging
@@ -228,9 +277,11 @@ release() (
   ensure_unpublished "$name" "$version"
   ensure_tag_missing "$tag"
   if [[ "$mode" == "dry" ]]; then
-    cd "$package_dir"
-    npm publish --access public --tag latest --dry-run
+    (cd "$package_dir" && npm publish --access public --tag latest --dry-run)
     echo "Dry-run complete."
+    if [[ "$name" == "pocketbun" ]]; then
+      remind_create_pocketbun "$mode" "$staging"
+    fi
     return 0
   fi
 
@@ -248,6 +299,9 @@ release() (
   (cd "$package_dir" && npm publish --access public --tag latest)
   git tag -m "Release ${name}@${version}" "$tag"
   git push origin "$tag"
+  if [[ "$name" == "pocketbun" ]]; then
+    remind_create_pocketbun "$mode" "$staging"
+  fi
 )
 
 if [[ "${3:-}" == "--help" ]]; then
