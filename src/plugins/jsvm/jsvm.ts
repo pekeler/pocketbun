@@ -32,7 +32,7 @@ import {
 import { bundledHooksDirName, bundleServerHooksAsync, defaultHooksFilesPattern } from "./bundler.ts";
 
 const typesFileName = "types.d.ts";
-const generatedTypesSourcePath = resolveGeneratedTypesSourcePath(dirname(fileURLToPath(import.meta.url)));
+const generatedTypesSourcePath = resolveGeneratedTypesSourcePath();
 
 export type Config = {
   OnInit?: (globals: Record<string, unknown>) => void;
@@ -478,19 +478,21 @@ async function refreshTypesFileAsync(typesDir: string): Promise<void> {
   await writeFile(destination, data);
 }
 
-function resolveGeneratedTypesSourcePath(baseDir: string): string {
+function resolveGeneratedTypesSourcePath(): string {
+  // Resolve static URL candidates directly instead of passing `dirname(import.meta.url)`
+  // into a helper so `bun compile` does not emit a misleading TS100175 warning asking
+  // users to embed all of `node_modules/pocketbun/dist`.
   const candidates = [
-    "./internal/types/generated/types.d.ts",
-    "../src/plugins/jsvm/internal/types/generated/types.d.ts",
-    "../../src/plugins/jsvm/internal/types/generated/types.d.ts",
+    fileURLToPath(new URL("./internal/types/generated/types.d.ts", import.meta.url)),
+    fileURLToPath(new URL("../src/plugins/jsvm/internal/types/generated/types.d.ts", import.meta.url)),
+    fileURLToPath(new URL("../../src/plugins/jsvm/internal/types/generated/types.d.ts", import.meta.url)),
   ];
 
-  for (const relativePath of candidates) {
-    const candidate = resolve(baseDir, relativePath);
+  for (const candidate of candidates) {
     if (existsSync(candidate)) {
       return candidate;
     }
   }
 
-  return resolve(baseDir, candidates[0] ?? ".");
+  return candidates[0] ?? "";
 }

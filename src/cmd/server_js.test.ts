@@ -5,7 +5,13 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Command } from "../tools/cli/command.ts";
-import { isHooksBuildCommand, isServerJSSourceUpgradeCommand, NewHooksCommand, NewServerJSCommand } from "./server_js.ts";
+import {
+  formatUpgradeSourceLoadError,
+  isHooksBuildCommand,
+  isServerJSSourceUpgradeCommand,
+  NewHooksCommand,
+  NewServerJSCommand,
+} from "./server_js.ts";
 
 describe("server-side JavaScript command", () => {
   it("detects source upgrade commands before hook loading", () => {
@@ -124,5 +130,20 @@ describe("server-side JavaScript command", () => {
       console.log = previousLog;
       await rm(rootDir, { recursive: true, force: true });
     }
+  });
+
+  it("formats missing optional typescript dependency errors clearly", () => {
+    const missingTsErr = formatUpgradeSourceLoadError(
+      new Error("Cannot find package 'typescript' from '/app/dist/case_codemod.js'"),
+    );
+    expect(missingTsErr.message).toBe(
+      'pocketbun server-js upgrade-source requires the optional "typescript" package (install with: bun add -d typescript)',
+    );
+
+    const otherErr = new Error("unexpected syntax error");
+    expect(formatUpgradeSourceLoadError(otherErr)).toBe(otherErr);
+
+    const unrelatedPathErr = new Error("EACCES: permission denied, open '/srv/typescript-app/pb_hooks/main.pb.ts'");
+    expect(formatUpgradeSourceLoadError(unrelatedPathErr)).toBe(unrelatedPathErr);
   });
 });

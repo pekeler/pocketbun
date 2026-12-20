@@ -8,9 +8,7 @@ export let transientRuntimeDirs = [tmpdir(), cacheDir()];
 // IsProbablyTransientRuntime loosely checks whether the current program was
 // launched from a temporary/cache runtime directory (eg. bundled/transient runs).
 // Upstream PocketBase names this helper IsProbablyGoRun.
-export function IsProbablyTransientRuntime(): boolean {
-  const arg0 = process.argv[0] ?? "";
-
+export function IsProbablyTransientRuntime(arg0: string = process.argv[0] ?? ""): boolean {
   for (const dir of transientRuntimeDirs) {
     if (dir && arg0.startsWith(dir)) {
       return true;

@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "bun:test";
 import { resolve } from "node:path";
-import { parseNullDelimitedArgv, readNativeProcessArgv, resolveRestartArgv } from "./process_argv.ts";
+import { parseNullDelimitedArgv, readNativeProcessArgv, resolveExecutablePath, resolveRestartArgv } from "./process_argv.ts";
 
 describe("process_argv restart resolution", () => {
   it("preserves script path and execArgv in JIT mode while stripping consumed Bun --cwd flags", () => {
@@ -105,5 +105,11 @@ describe("process_argv restart resolution", () => {
       expect(Array.isArray(native)).toBe(true);
       expect(native!.length).toBeGreaterThan(0);
     }
+  });
+
+  it("resolveExecutablePath prefers non-bunfs script paths and standalone execPath", () => {
+    expect(resolveExecutablePath(["bun", "/app/server.ts"], "/usr/local/bin/bun")).toBe("/app/server.ts");
+    expect(resolveExecutablePath(["bun", "/$bunfs/root/start.ts"], "/opt/app/my-pocketbun")).toBe("/opt/app/my-pocketbun");
+    expect(resolveExecutablePath(["bun", "/$bunfs/root/start.ts"], "/usr/local/bin/bun")).toBe("pocketbun");
   });
 });

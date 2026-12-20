@@ -8,8 +8,14 @@ To compile a custom entrypoint (for example `server.ts`) with the vendored Admin
 bun compile \
   --asset node_modules/pocketbun/vendor/pocketbase-admin-ui/dist \
   --asset node_modules/pocketbun/src/ui/admin_branding.js \
-  --asset node_modules/pocketbun/package.json \
   ./server.ts --outfile ./my-pocketbun
 ```
 
-If your compiled server loads external `pb_hooks` or `pb_migrations` from disk at runtime, also pass `--aot-allow-code-from-disk` and embed `--asset node_modules/pocketbun/src/plugins/jsvm/internal/types/generated/types.d.ts`. To share one Bun runtime across multiple compiled servers on the same host (for a ~12 MB `.aot` artifact instead of a ~70 MB standalone binary), pass `--no-compile-runtime` and run with `bun --aot-program-file ./my-pocketbun.aot` using the same Bun version.
+If your compiled server loads external `pb_hooks` or `pb_migrations` from disk at runtime, also pass `--aot-allow-code-from-disk` and embed `--asset node_modules/pocketbun/src/plugins/jsvm/internal/types/generated/types.d.ts`.
+
+Operational notes for production deployments:
+
+- **Prefer standalone executables by default:** A standalone binary (~70 MB) embeds its own Bun runtime, so host Bun upgrades never break an already-deployed server. Passing `--no-compile-runtime` produces a smaller `.aot` artifact (~12 MB) run via `bun --aot-program-file ./my-pocketbun.aot`, but requires the exact same Bun version at runtime — upgrading Bun on the host will break starting or restarting an existing `.aot` release until it is recompiled. Only use `--no-compile-runtime` when Bun is pinned per release or rebuilt in lockstep with every `.aot` artifact.
+- **Compile on the target OS and architecture:** `bun compile` does not cross-compile; build on the target Linux host, in a matching Linux container, or in Linux CI rather than compiling on macOS for Linux servers.
+- **Do not resolve runtime directories from `import.meta.url` or `import.meta.dir`:** Inside a compiled executable, `import.meta.url` and `import.meta.dir` point to Bun's virtual `/$bunfs/root/...` filesystem rather than the directory on disk. Resolve `pb_data`, `pb_hooks`, `pb_migrations`, and `pb_public` from `process.cwd()`, CLI flags, or environment variables instead.
+- **Expected harmless compiler warnings:** `bun compile` may still log `TS100151` for the optional `go-text-template` package (safe to ignore; PocketBun uses its built-in template parser unless you install it), `TS100096` for `jsvm.ts`'s `createRequire` calls when compiling without `--aot-allow-code-from-disk` (harmless if you do not load external hooks/migrations from disk), or `TS100091` for `require.cache` deletion when `--aot-allow-code-from-disk` is enabled (used for JIT hook reloads; external disk hooks still load at runtime).

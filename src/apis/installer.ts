@@ -5,6 +5,7 @@ import { CollectionNameSuperusers } from "../core/collection_model.ts";
 import type { Record as RecordModel } from "../core/record_model.ts";
 import { NewRecord } from "../core/record_model.ts";
 import { DefaultInstallerEmail } from "../core/record_model_superusers.ts";
+import { resolveExecutablePath } from "../internal/compat/process_argv.ts";
 import { HashExp, Not } from "../tools/dbx/expr.ts";
 import { LaunchURL } from "../tools/osutils/cmd.ts";
 import { IsProbablyTransientRuntime } from "../tools/osutils/run.ts";
@@ -148,9 +149,9 @@ export async function findOrCreateInstallerSuperuserAsync(app: App): Promise<Rec
   return record;
 }
 
-function executablePath(): string {
-  if (IsProbablyTransientRuntime()) {
+export function executablePath(argv: string[] = process.argv, execPath: string = process.execPath): string {
+  if (IsProbablyTransientRuntime(argv[0])) {
     return "bun run .";
   }
-  return process.argv[1] ?? process.argv[0] ?? "pocketbun";
+  return resolveExecutablePath(argv, execPath, "pocketbun");
 }

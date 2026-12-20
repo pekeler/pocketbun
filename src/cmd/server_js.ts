@@ -154,13 +154,7 @@ By default it scans ./pb_hooks and ./pb_migrations. Pass explicit files or direc
     try {
       ({ runJSVMCaseCodemod } = await import("../plugins/jsvm/case_codemod.ts"));
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      if (message.includes("typescript")) {
-        return new Error(
-          'pocketbun server-js upgrade-source requires the optional "typescript" package (install with: bun add -d typescript)',
-        );
-      }
-      return err instanceof Error ? err : new Error(message);
+      return formatUpgradeSourceLoadError(err);
     }
     const summary = await runJSVMCaseCodemod(args, {
       check: state.check,
@@ -196,4 +190,17 @@ By default it scans ./pb_hooks and ./pb_migrations. Pass explicit files or direc
   };
 
   return command;
+}
+
+export function formatUpgradeSourceLoadError(err: unknown): Error {
+  const message = err instanceof Error ? err.message : String(err);
+  const rawCode = err && typeof err === "object" && "code" in err ? (err as { code?: unknown }).code : undefined;
+  const code = typeof rawCode === "string" ? rawCode : "";
+  const isMissingModule = code === "ERR_MODULE_NOT_FOUND" || /cannot find (module|package)|could not resolve/i.test(message);
+  if (isMissingModule && message.toLowerCase().includes("typescript")) {
+    return new Error(
+      'pocketbun server-js upgrade-source requires the optional "typescript" package (install with: bun add -d typescript)',
+    );
+  }
+  return err instanceof Error ? err : new Error(message);
 }

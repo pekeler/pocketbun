@@ -127,9 +127,24 @@ function readMacOSProcessArgv(): string[] | null {
   }
 }
 
-function isBunRuntimeBinary(execPath: string): boolean {
+export function isBunRuntimeBinary(execPath: string): boolean {
   const name = basename(execPath).toLowerCase();
   return name === "bun" || name === "bun.exe" || name === "bun-debug" || name === "bun-profile";
+}
+
+export function resolveExecutablePath(
+  argv: string[] = process.argv,
+  execPath: string = process.execPath,
+  fallback = "pocketbun",
+): string {
+  const arg1 = argv[1];
+  if (arg1 && !isBunfsPath(arg1)) {
+    return arg1;
+  }
+  if (execPath && !isBunRuntimeBinary(execPath)) {
+    return execPath;
+  }
+  return fallback;
 }
 
 function normalizeBunRestartArgs(args: string[], startIndex: number, cwd: string | null, stripBunCwd: boolean): string[] {

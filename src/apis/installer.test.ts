@@ -4,7 +4,12 @@ import { describe, expect, it } from "bun:test";
 import { CollectionNameSuperusers } from "../core/collection_model.ts";
 import { DefaultInstallerEmail } from "../core/record_model_superusers.ts";
 import { newTestApp } from "../tests/app.ts";
-import { findOrCreateInstallerSuperuserAsync, loadInstallerAsync, needInstallerSuperuser } from "./installer.ts";
+import {
+  executablePath,
+  findOrCreateInstallerSuperuserAsync,
+  loadInstallerAsync,
+  needInstallerSuperuser,
+} from "./installer.ts";
 
 describe("installer helpers", () => {
   it("findOrCreateInstallerSuperuserAsync creates and then reuses the installer superuser", async () => {
@@ -62,5 +67,12 @@ describe("installer helpers", () => {
     } finally {
       await cleanup();
     }
+  });
+
+  it("executablePath avoids virtual bunfs script paths in AOT executables", () => {
+    expect(executablePath(["bun", "/app/server.ts"], "/usr/local/bin/bun")).toBe("/app/server.ts");
+    expect(executablePath(["bun", "/$bunfs/root/start.js"], "/opt/app/my-pocketbun")).toBe("/opt/app/my-pocketbun");
+    expect(executablePath(["bun", "C:\\~BUN\\root\\start.js"], "C:\\app\\my-pocketbun.exe")).toBe("C:\\app\\my-pocketbun.exe");
+    expect(executablePath(["bun", "/$bunfs/root/start.js"], "/usr/local/bin/bun")).toBe("pocketbun");
   });
 });

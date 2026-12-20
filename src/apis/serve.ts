@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type App, bootstrapIfNeededAsync } from "../core/app.ts";
 import { RequestEvent } from "../core/event_request.ts";
@@ -46,15 +46,17 @@ type BuiltServeHandler = {
   serveEvent: ServeEvent;
 };
 
-const serveModuleDir = dirname(fileURLToPath(import.meta.url));
 const adminDistPath = DistDirFS.root;
 // PocketBun-only: brand the vendored Admin UI at runtime without modifying upstream assets.
 const adminBrandingScriptFileName = "pocketbun-branding.js";
 const adminBrandingScriptRoute = `/_/${adminBrandingScriptFileName}`;
-const adminBrandingScriptPath = resolveServeAssetPath(serveModuleDir, [
-  "../../src/ui/admin_branding.js",
-  "../src/ui/admin_branding.js",
-]);
+// Resolve static URL candidates directly instead of passing `dirname(import.meta.url)`
+// into a helper so `bun compile` does not emit TS100175 for `node_modules/pocketbun/dist`.
+const adminBrandingScriptCandidates = [
+  fileURLToPath(new URL("../../src/ui/admin_branding.js", import.meta.url)),
+  fileURLToPath(new URL("../src/ui/admin_branding.js", import.meta.url)),
+];
+export const adminBrandingScriptPath = adminBrandingScriptCandidates.find(existsSync) ?? adminBrandingScriptCandidates[0]!;
 const defaultCSP =
   "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' http://127.0.0.1:* https://tile.openstreetmap.org data: blob:; connect-src 'self' http://127.0.0.1:* https://nominatim.openstreetmap.org; script-src 'self' http://127.0.0.1:*; frame-ancestors 'none'";
 // Bun currently limits `idleTimeout` to <= 255 seconds.
@@ -65,18 +67,6 @@ const defaultMaxRequestBodySizeBytes = 1024 * 1024 * 1024 * 4;
 
 let brandedAdminIndexHtmlPromise: Promise<string> | null = null;
 let adminBrandingScriptPromise: Promise<string | null> | null = null;
-
-// PocketBun-only: resolve bundled assets in both source and npm package layouts.
-export function resolveServeAssetPath(baseDir: string, relativeCandidates: string[]): string {
-  for (const relativePath of relativeCandidates) {
-    const candidate = resolve(baseDir, relativePath);
-    if (existsSync(candidate)) {
-      return candidate;
-    }
-  }
-
-  return resolve(baseDir, relativeCandidates[0] ?? ".");
-}
 
 async function ensureReady(app: App): Promise<void> {
   await bootstrapIfNeededAsync(app);

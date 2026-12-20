@@ -7,6 +7,7 @@ import { NewServeCommand, newServeCommandState, type ServeCommandState } from ".
 import { NewSuperuserCommand } from "./cmd/superuser.ts";
 import { BaseApp, type BaseAppConfig } from "./core/base.ts";
 import { TerminateEvent } from "./core/events.ts";
+import { resolveExecutablePath } from "./internal/compat/process_argv.ts";
 import { checkModerncDeps, ModerncDepsCheckHookId } from "./modernc_versions_check.ts";
 import { Command } from "./tools/cli/command.ts";
 import { existInSlice } from "./tools/list/list.ts";
@@ -300,7 +301,7 @@ function buildFlagState(config: PocketBaseConfig): FlagState {
 }
 
 function newRootCommand(): Command {
-  const name = basename(process.argv[1] ?? process.argv[0] ?? "pocketbase");
+  const name = basename(resolveExecutablePath(process.argv, process.execPath, "pocketbun"));
   const root = new Command({
     Use: name,
     Short: `${name} CLI`,
