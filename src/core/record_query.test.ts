@@ -3,9 +3,13 @@
 import { describe, expect, it } from "bun:test";
 import { newTestApp } from "../tests/app.ts";
 import { findSingleColumnUniqueIndex } from "../tools/dbutils/index.ts";
+import type { DbxDatabase } from "../tools/dbx/database.ts";
 import { HashExp, Like, Not } from "../tools/dbx/expr.ts";
-import { Collection, CollectionNameSuperusers } from "./collection_model.ts";
+import { Collection, CollectionNameSuperusers, NewBaseCollection } from "./collection_model.ts";
 import type { RequestInfo } from "./event_request.ts";
+import { AutodateField } from "./field_autodate.ts";
+import { RelationField } from "./field_relation.ts";
+import { TextField } from "./field_text.ts";
 import { FieldNameEmail, Record as RecordModel } from "./record_model.ts";
 import { BaseRecordProxy } from "./record_proxy.ts";
 import type { RecordQueryFilter } from "./record_query.ts";
@@ -494,6 +498,89 @@ describe("FindFirstRecordByData", () => {
 });
 
 describe("FindRecordsByFilter", () => {
+  it("keeps tied dates on the same pages after a migration adds an index outside the collection schema", async () => {
+    await using managed = await newTestApp();
+    const { app } = managed;
+    const posts = NewBaseCollection("indexed_posts");
+    posts.Fields.Add(
+      Object.assign(new TextField(), { Name: "body" }),
+      Object.assign(new AutodateField(), { Name: "created", OnCreate: true }),
+    );
+    expect(await app.Save(posts)).toBeNull();
+    const db = app.db() as DbxDatabase;
+    const insert = db.query("INSERT INTO indexed_posts (id, body, created) VALUES (?, ?, '2026-01-01 00:00:00.000Z')");
+    for (let i = 60; i > 0; i--) {
+      insert.run(String(i).padStart(2, "0"), "x".repeat(512));
+    }
+
+    const ids = (limit: number, offset = 0) =>
+      app.findRecordsByFilter(posts.name, "", "-created", limit, offset).map((r) => r.Id);
+    const queries: string[] = [];
+    db.QueryLogFunc = (sql) => queries.push(sql);
+    expect(ids(20)).toEqual(ids(0).slice(0, 20));
+    expect(queries.some((sql) => sql.includes("CROSS JOIN"))).toBe(true);
+
+    // The ID-only scan can use this covering index and encounter ties in a
+    // different order from the full scan used for the larger second page.
+    db.run("CREATE INDEX idx_post_id_date ON indexed_posts (id, created)");
+    queries.length = 0;
+    expect([...ids(20), ...ids(31, 20)]).toEqual(ids(0).slice(0, 51));
+    expect(queries.some((sql) => sql.includes("CROSS JOIN"))).toBe(false);
+
+    db.run("DROP INDEX idx_post_id_date");
+    queries.length = 0;
+    expect([...ids(30), ...ids(31, 30)]).toEqual(ids(0));
+    expect(queries.filter((sql) => sql.includes("CROSS JOIN"))).toHaveLength(1);
+  });
+
+  it("keeps the filtered page and tie order when fetching newest records by ID", async () => {
+    await using managed = await newTestApp();
+    const { app } = managed;
+    const posts = NewBaseCollection("recent_posts");
+    posts.Fields.Add(
+      Object.assign(new TextField(), { Name: "title" }),
+      Object.assign(new AutodateField(), { Name: "created", OnCreate: true }),
+      Object.assign(new RelationField(), {
+        Name: "author",
+        CollectionId: app.FindCollectionByNameOrId("demo2").Id,
+        MaxSelect: 1,
+      }),
+    );
+    expect(await app.Save(posts)).toBeNull();
+    const db = app.db() as DbxDatabase;
+    // Equal dates straddle the page boundary. Their IDs sort in the opposite order.
+    db.run(`INSERT INTO recent_posts (id, title, created, author) VALUES
+      ('old', 'oldest', '2026-01-01 00:00:00.000Z', ''),
+      ('z', 'first', '2026-02-01 00:00:00.000Z', 'achvryl401bhse3'),
+      ('b', 'second', '2026-02-01 00:00:00.000Z', 'achvryl401bhse3'),
+      ('a', 'third', '2026-02-01 00:00:00.000Z', ''),
+      ('new', '', '2026-03-01 00:00:00.000Z', '')`);
+    const queries: string[] = [];
+    db.QueryLogFunc = (sql) => queries.push(sql);
+    const page = app.findRecordsByFilter("recent_posts", "title != '' && title != {:skip}", "-created", 2, 1, {
+      skip: "oldest",
+    });
+    expect(page.map((r) => [r.Id, r.GetString("title")])).toEqual([
+      ["b", "second"],
+      ["a", "third"],
+    ]);
+    expect(queries.filter((sql) => sql.includes("CROSS JOIN"))).toHaveLength(1);
+    expect(app.FindRecordsByFilter("recent_posts", "title = {:value}", "-created", 1, 0, { value: "absent" })).toEqual([]);
+
+    queries.length = 0;
+    expect(app.FindRecordsByFilter("recent_posts", "author.active = true", "-created", 2, 0).map((r) => r.Id)).toEqual([
+      "z",
+      "b",
+    ]);
+    expect(app.FindRecordsByFilter("recent_posts", "", "-created,id", 2, 0).map((r) => r.Id)).toEqual(["new", "a"]);
+    expect(app.FindRecordsByFilter("recent_posts", "", "-created", 0, 0)).toHaveLength(5);
+    expect(app.FindRecordsByFilter("view1", "", "-created", 1, 0)).toHaveLength(1);
+    posts.indexes = ["CREATE INDEX idx_recent_created ON recent_posts (created)"];
+    expect(await app.Save(posts)).toBeNull();
+    expect(app.FindRecordsByFilter("recent_posts", "", "-created", 1, 0)[0]?.Id).toBe("new");
+    expect(queries.some((sql) => sql.includes("CROSS JOIN"))).toBe(false);
+  });
+
   it("returns records based on filter, sort, limit, and offset", async () => {
     const { app, cleanup } = await newTestApp();
     try {

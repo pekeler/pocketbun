@@ -1,4 +1,5 @@
-// Ported from pocketbase/core/base.go and pocketbase/core/base_backup.go (BaseApp remains in one file; backup logic moved to base_backup.ts).
+// Ported from pocketbase/core/base.go, pocketbase/core/base_backup.go and pocketbase/core/record_query.go.
+// BaseApp methods stay together here. Backup logic and record query helpers live in base_backup.ts and record_query.ts.
 import type { Database, SQLQueryBindings } from "bun:sqlite";
 import { AsyncLocalStorage } from "node:async_hooks";
 import "../migrations/index.ts";
@@ -27,9 +28,9 @@ import { LogWriter } from "../tools/logger/log_writer.ts";
 import { Sendmail } from "../tools/mailer/sendmail.ts";
 import { SMTPClient } from "../tools/mailer/smtp.ts";
 import { buildFilterExpr } from "../tools/search/filter.ts";
-import { buildSortExpr, parseSortFromString } from "../tools/search/sort.ts";
+import { buildSortExpr, parseSortFromString, SortDesc } from "../tools/search/sort.ts";
 import type { SqlExpr } from "../tools/search/types.ts";
-import { DefaultFilterExprLimit } from "../tools/search/types.ts";
+import { DefaultFilterExprLimit, DefaultPerPage } from "../tools/search/types.ts";
 import { encrypt } from "../tools/security/encrypt.ts";
 import { parseJWT, parseUnverifiedJWT } from "../tools/security/jwt.ts";
 import { Broker } from "../tools/subscriptions/broker.ts";
@@ -177,6 +178,7 @@ import {
   InterceptorActionUpdateExecute,
   InterceptorActionValidate,
 } from "./field.ts";
+import { FieldTypeAutodate } from "./field_autodate.ts";
 import { FieldTypeFile } from "./field_file.ts";
 import { RelationField } from "./field_relation.ts";
 import { FieldsList, NewFieldsList } from "./fields_list.ts";
@@ -2137,6 +2139,32 @@ export class BaseApp implements App {
     return RecordModel.fromRow(collection, row as RecordData);
   }
 
+  // FindRecordsByFilter returns limit number of records matching the
+  // provided string filter.
+  //
+  // NB! Use the last "params" argument to bind untrusted user variables!
+  //
+  // The filter argument is optional and can be empty string to target
+  // all available records.
+  //
+  // The sort argument is optional and can be empty string OR the same format
+  // used in the web APIs, ex. "-created,title".
+  //
+  // If the limit argument is <= 0, no limit is applied to the query and
+  // all matching records are returned.
+  //
+  // Returns an empty slice if no records are found.
+  //
+  // Example
+  //
+  //  app.findRecordsByFilter(
+  //    "posts",
+  //    "title ~ {:title} && visible = {:visible}",
+  //    "-created",
+  //    10,
+  //    0,
+  //    { title: "lorem ipsum", visible: true }
+  //  )
   FindRecordsByFilter(
     collectionModelOrIdentifier: Collection | string,
     filter: string,
@@ -2155,41 +2183,67 @@ export class BaseApp implements App {
     }
 
     const resolver = new RecordFieldResolver(this, collection, null, true);
-    let sql = `select {{${collection.name}}}.* from {{${collection.name}}}`;
+    const table = `{{${collection.name}}}`;
+    let from = `from ${table}`;
     const bindings: SQLQueryBindings[] = [];
 
     if (filter) {
       const expr = buildFilterExpr(filter, resolver, DefaultFilterExprLimit, params);
       if (expr.sql) {
-        sql = appendWhere(sql, expr.sql);
+        from = appendWhere(from, expr.sql);
         bindings.push(...(expr.params as SQLQueryBindings[]));
       }
     }
 
+    let order = "";
+    let newestFirst = false;
     if (sort) {
+      const fields = parseSortFromString(sort);
       const orderParts: string[] = [];
-      for (const sortField of parseSortFromString(sort)) {
+      for (const sortField of fields) {
         const expr = buildSortExpr(sortField, resolver);
         if (expr) {
           orderParts.push(expr);
         }
       }
-      if (orderParts.length > 0) {
-        sql = appendOrderBy(sql, orderParts.join(", "));
-      }
+      order = orderParts.join(", ");
+      from = appendOrderBy(from, order);
+      newestFirst =
+        fields.length === 1 &&
+        fields[0]?.direction === SortDesc &&
+        collection.Fields.GetByName(fields[0].name)?.Type() === FieldTypeAutodate;
     }
 
-    if (resolver.updateQuery) {
-      const updated = resolver.updateQuery({ select: sql, params: bindings });
-      sql = updated.select;
+    // PocketBun: on newest-first scans SQLite may copy almost every record
+    // into the temporary sort. For small pages, sort just the date and ID,
+    // then fetch the selected records. Keep indexed and joined plans intact.
+    const db = this.db();
+    let sql: string;
+    if (
+      newestFirst &&
+      limit > 0 &&
+      limit <= DefaultPerPage &&
+      !collection.indexes.length &&
+      !collection.isView() &&
+      !resolver.hasJoins() &&
+      // SQL migrations can add indexes outside the collection schema.
+      // A covering index could change which tied records fall on this page.
+      db
+        .query<{ origin: string }, []>(`PRAGMA index_list(${table})`)
+        .all()
+        .every((index) => index.origin === "pk")
+    ) {
+      const page = applyLimitOffset(`SELECT [[${collection.name}.id]] ${from}`, limit, offset);
+      // CROSS JOIN keeps the page as the outer loop, including tied dates.
+      sql = `SELECT ${table}.* FROM (${page}) AS {{sorted-page}}
+        CROSS JOIN ${table} ON [[${collection.name}.id]] = [[sorted-page.id]] ORDER BY ${order}`;
+    } else {
+      const updated = resolver.updateQuery({ select: `select ${table}.* ${from}`, params: bindings });
+      sql = applyLimitOffset(updated.select, limit, offset);
       bindings.splice(0, bindings.length, ...((updated.params ?? []) as SQLQueryBindings[]));
     }
 
-    sql = applyLimitOffset(sql, limit, offset);
-
-    const rows = this.db()
-      .query(sql)
-      .all(...bindings) as RecordData[] | undefined;
+    const rows = db.query(sql).all(...bindings) as RecordData[] | undefined;
     if (!rows || rows.length === 0) {
       return [];
     }
