@@ -32,6 +32,36 @@ export type RequestInfo = {
 };
 
 // RequestEvent defines the PocketBase router handler event.
+const embeddedPrototypes = new WeakSet<object>();
+
+// Go promotes the fields and methods of the embedded *RequestEvent to the hook
+// events (eg. e.auth, e.requestInfo()). JS has no embedding, so this defines
+// forwarding accessors, once per event class. Own members always win.
+export function embedRequestEvent(target: object, requestEvent: RequestEvent): void {
+  const prototype = Object.getPrototypeOf(target) as object;
+  if (embeddedPrototypes.has(prototype)) {
+    return;
+  }
+  embeddedPrototypes.add(prototype);
+  for (let source: object = requestEvent; source !== Object.prototype; source = Object.getPrototypeOf(source) as object) {
+    for (const key of Reflect.ownKeys(source)) {
+      if (key in target) {
+        continue;
+      }
+      Object.defineProperty(prototype, key, {
+        configurable: true,
+        get(this: { RequestEvent: RequestEvent }) {
+          const value: unknown = Reflect.get(this.RequestEvent, key);
+          return typeof value === "function" ? value.bind(this.RequestEvent) : value;
+        },
+        set(this: { RequestEvent: RequestEvent }, value: unknown) {
+          Reflect.set(this.RequestEvent, key, value);
+        },
+      });
+    }
+  }
+}
+
 export class RequestEvent extends Event {
   app: App;
   auth: RecordModel | null;

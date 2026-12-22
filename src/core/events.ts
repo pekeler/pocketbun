@@ -14,7 +14,7 @@ import type { Message as RealtimeMessage } from "../tools/subscriptions/message.
 import type { App } from "./app.ts";
 import { Collection } from "./collection_model.ts";
 import type { Model as DbModel } from "./db_model.ts";
-import type { RequestEvent, RequestInfo } from "./event_request.ts";
+import { embedRequestEvent, type RequestEvent, type RequestInfo } from "./event_request.ts";
 import type { FileField } from "./field_file.ts";
 import type { Record as RecordModel } from "./record_model.ts";
 import type { RecordProxy } from "./record_proxy.ts";
@@ -79,6 +79,7 @@ function syncStopSignal(target: Event, requestEvent: RequestEvent): void {
   if (stopSignal) {
     target.setStopSignal(stopSignal);
   }
+  embedRequestEvent(target, requestEvent);
 }
 
 export class BootstrapEvent extends Event {

@@ -34,6 +34,7 @@ export class Record {
   #collection: Collection;
   #data: Map<string, unknown> | null = null;
   #originalData: Map<string, unknown>;
+  #lastSavedPK = "";
   #isNew: boolean;
   #exportCustomData = false;
   #ignoreEmailVisibility = false;
@@ -53,6 +54,7 @@ export class Record {
       record.#originalData.set(name, prepared);
       if (name === FieldNameId) {
         record.id = toStringValue(prepared);
+        record.markNew(false);
       }
     }
 
@@ -92,6 +94,7 @@ export class Record {
         this.#originalData = new Map(entries);
       }
       this.id = typeof data.id === "string" ? data.id : "";
+      this.#lastSavedPK = this.id;
     }
   }
 
@@ -167,6 +170,7 @@ export class Record {
 
   markNew(value = true): void {
     this.#isNew = value;
+    this.#lastSavedPK = value ? "" : this.id;
   }
 
   PostScan(): Error | null {
@@ -179,7 +183,7 @@ export class Record {
       }
       this.#data = null;
     }
-    this.#isNew = false;
+    this.markNew(false);
     return null;
   }
 
@@ -336,8 +340,7 @@ export class Record {
   }
 
   LastSavedPK(): string {
-    const pk = this.#originalData.get(FieldNameId);
-    return typeof pk === "string" ? pk : "";
+    return this.#lastSavedPK;
   }
 
   PK(): string {
@@ -360,7 +363,7 @@ export class Record {
     const savedId = original.#originalData.get(FieldNameId);
     if (typeof savedId === "string" && savedId) {
       original.id = savedId;
-      original.#isNew = false;
+      original.markNew(false);
     } else {
       original.id = "";
       original.#isNew = true;
