@@ -42,6 +42,7 @@ export async function recordRequestEmailChange(app: App, event: RequestEvent): P
       const parsed = JSON.parse(bound.text) as unknown;
       if (parsed && typeof parsed === "object") {
         const raw = parsed as Record<string, unknown>;
+        event.cacheRequestBody(raw);
         if (typeof raw.newEmail === "string") {
           form.newEmail = raw.newEmail;
         }

@@ -1012,10 +1012,11 @@ async function deliverClusterRealtimeSubscriptionLocally(
   ) {
     throw new Error("Invalid cluster realtime subscription request");
   }
+  const body = { clientId: operation.clientId, subscriptions: data.subscriptions };
   const request = new Request(data.url, {
     method: "POST",
     headers: data.headers,
-    body: JSON.stringify({ clientId: operation.clientId, subscriptions: data.subscriptions }),
+    body: JSON.stringify(body),
   });
   const event = new RequestEvent({
     app,
@@ -1023,6 +1024,8 @@ async function deliverClusterRealtimeSubscriptionLocally(
     remoteAddress: `${data.remoteIP}:0`,
     pattern: "/api/realtime",
   });
+  // Forwarded subscriptions skip the local handler's bindBody call.
+  event.cacheRequestBody(body);
   if (data.authRecordJson) {
     event.auth = decodeClusterRealtimeRecord(app, data.authCollectionId, data.authRecordJson);
   }

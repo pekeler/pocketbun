@@ -180,6 +180,9 @@ onBackupCreate(async (event) => {
 
 onRealtimeSubscribeRequest(async (event) => {
   if (event.subscriptions.includes("cluster_pending") && !fs.existsSync(coordinatorReleaseMarker)) {
+    if (!event.requestInfo().body.subscriptions.includes("cluster_pending")) {
+      throw new Error("Missing forwarded subscription in request info");
+    }
     fs.writeFileSync(coordinatorDeliveryMarker, String(process.pid));
     while (!fs.existsSync(coordinatorReleaseMarker)) {
       await new Promise((resolve) => setTimeout(resolve, 10));

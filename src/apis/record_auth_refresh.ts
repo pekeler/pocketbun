@@ -13,10 +13,14 @@ export async function recordAuthRefresh(app: App, event: RequestEvent): Promise<
     return unauthorized(event, "The request requires valid record authorization token.");
   }
 
+  const hook = app.OnRecordAuthRefreshRequest();
+  if (event.request.body && hook.Length()) {
+    await event.prepareRequestBody();
+  }
   const hookEvent = new RecordAuthRefreshRequestEvent(event, record.collection(), record);
   const currentToken = getAuthTokenFromRequest(event);
 
-  const out = await app.OnRecordAuthRefreshRequest().Trigger(hookEvent, async () => {
+  const out = await hook.Trigger(hookEvent, async () => {
     let tokenToReturn = currentToken;
 
     if (currentToken) {

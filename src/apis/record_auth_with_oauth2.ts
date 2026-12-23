@@ -733,6 +733,7 @@ async function parseOAuth2Form(event: RequestEvent): Promise<{ data: OAuth2Form;
     const parsed = JSON.parse(bound.text) as unknown;
     if (parsed && typeof parsed === "object") {
       const raw = parsed as Record<string, unknown>;
+      event.cacheRequestBody(raw);
       if (typeof raw.provider === "string") {
         data.provider = raw.provider;
       }

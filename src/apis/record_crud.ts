@@ -547,20 +547,7 @@ export async function recordCreate(app: App, event: RequestEvent, createHook = a
     return rateLimitResponse;
   }
 
-  const parseMultipartFiles = hasFileUploadFields(collection);
-  const requestInfo = event.newRequestInfo();
-  let forceMultipartParse = false;
-  let preboundBody: Record<string, unknown> | null = null;
-  if (isMultipartRequest(event)) {
-    // PocketBun perf deviation: for file-upload collections, avoid the eager
-    // multipart body bind inside event.requestInfo(); parseRequestData() will
-    // do the single file-aware multipart parse and then populate requestInfo.body.
-    event.setRequestInfo(requestInfo);
-    forceMultipartParse = true;
-    preboundBody = requestInfo.body;
-  }
-
-  const parsed = await parseRequestData(event.request, preboundBody, parseMultipartFiles, forceMultipartParse);
+  const parsed = await parseRequestData(event.request);
   if (parsed.request) {
     event.request = parsed.request as Request;
   }
@@ -583,7 +570,7 @@ export async function recordCreate(app: App, event: RequestEvent, createHook = a
     return badRequest(event, "Failed to read the submitted data.", parsed.error);
   }
 
-  requestInfo.body = parsed.data;
+  const requestInfo = event.newRequestInfo(parsed.data);
   event.setRequestInfo(requestInfo);
 
   const hasSuperuser = Boolean(requestInfo.auth?.isSuperuser());
@@ -734,20 +721,7 @@ export async function recordUpdate(app: App, event: RequestEvent, updateHook = a
     return notFound(event, "");
   }
 
-  const parseMultipartFiles = hasFileUploadFields(collection);
-  const requestInfo = event.newRequestInfo();
-  let forceMultipartParse = false;
-  let preboundBody: Record<string, unknown> | null = null;
-  if (isMultipartRequest(event)) {
-    // PocketBun perf deviation: for file-upload collections, avoid the eager
-    // multipart body bind inside event.requestInfo(); parseRequestData() will
-    // do the single file-aware multipart parse and then populate requestInfo.body.
-    event.setRequestInfo(requestInfo);
-    forceMultipartParse = true;
-    preboundBody = requestInfo.body;
-  }
-
-  const parsed = await parseRequestData(event.request, preboundBody, parseMultipartFiles, forceMultipartParse);
+  const parsed = await parseRequestData(event.request);
   if (parsed.request) {
     event.request = parsed.request as Request;
   }
@@ -770,7 +744,7 @@ export async function recordUpdate(app: App, event: RequestEvent, updateHook = a
     return badRequest(event, "Failed to read the submitted data.", parsed.error);
   }
 
-  requestInfo.body = parsed.data;
+  const requestInfo = event.newRequestInfo(parsed.data);
   event.setRequestInfo(requestInfo);
 
   const hasSuperuser = Boolean(requestInfo.auth?.isSuperuser());
@@ -928,17 +902,9 @@ export async function recordDelete(app: App, event: RequestEvent, deleteHook = a
   return noContent(event);
 }
 
-async function parseRequestData(
-  request: RequestLike,
-  preboundBody: Record<string, unknown> | null = null,
-  parseMultipartFiles = true,
-  forceMultipartParse = false,
-): Promise<ParsedRequestData> {
+async function parseRequestData(request: RequestLike): Promise<ParsedRequestData> {
   const rawContentType = request.headers.get("content-type") ?? "";
   const contentType = rawContentType.toLowerCase();
-  if (preboundBody && !contentType.includes("multipart/form-data")) {
-    return { data: preboundBody as RecordData, files: emptyUploadedFiles, error: null, request: null };
-  }
 
   if (!request.body) {
     return { data: {}, files: emptyUploadedFiles, error: null, request: null };
@@ -962,13 +928,6 @@ async function parseRequestData(
   }
 
   if (contentType.includes("multipart/form-data")) {
-    const usePreboundMultipartBody = Boolean(preboundBody) && !forceMultipartParse;
-    if (usePreboundMultipartBody && !parseMultipartFiles) {
-      // Deviation: for non-file collections we already have the parsed multipart body from RequestInfo().
-      // Skipping the second multipart parse avoids unnecessary overhead and Bun stream edge cases.
-      return { data: preboundBody as RecordData, files: emptyUploadedFiles, error: null, request: null };
-    }
-
     const files = new Map<string, LocalFile[]>();
     let form: FormDataLike;
     try {
@@ -981,9 +940,7 @@ async function parseRequestData(
     const raw: Record<string, string[]> = {};
     const iterateErr = await forEachFormDataEntry(form, async (key, value) => {
       if (typeof value === "string") {
-        if (!usePreboundMultipartBody) {
-          (raw[key] ??= []).push(value);
-        }
+        (raw[key] ??= []).push(value);
         return;
       }
 
@@ -996,10 +953,6 @@ async function parseRequestData(
     });
     if (iterateErr) {
       return { data: {}, files, error: iterateErr, request: null };
-    }
-
-    if (usePreboundMultipartBody) {
-      return { data: preboundBody as RecordData, files, error: null, request: null };
     }
 
     const data: RecordData = {};
@@ -1084,20 +1037,6 @@ async function forEachFormDataEntry(
   }
 
   return new TypeError("invalid multipart form data object");
-}
-
-function hasFileUploadFields(collection: Collection): boolean {
-  for (const field of collection.Fields) {
-    if (typeof field.Type === "function" && field.Type() === FieldTypeFile) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function isMultipartRequest(event: RequestEvent): boolean {
-  const contentType = (event.request.headers.get("content-type") ?? "").toLowerCase();
-  return contentType.startsWith("multipart/form-data");
 }
 
 export function resolveRecordData(

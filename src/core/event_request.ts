@@ -70,7 +70,7 @@ const embeddedPrototypes = new WeakSet<object>();
 
 // Go promotes the fields and methods of the embedded *RequestEvent to the hook
 // events (eg. e.auth, e.requestInfo()). JS has no embedding, so this defines
-// forwarding accessors, once per event class. Own members always win.
+// forwarding members once per event class. Own members always win.
 export function embedRequestEvent(target: object, requestEvent: RequestEvent): void {
   const prototype = Object.getPrototypeOf(target) as object;
   if (embeddedPrototypes.has(prototype)) {
@@ -82,11 +82,23 @@ export function embedRequestEvent(target: object, requestEvent: RequestEvent): v
       if (key in target) {
         continue;
       }
+      // JSVM uses method descriptors to unwrap arguments and wrap results.
+      // Share the forwarder across instances and use the current request as its receiver.
+      const method = source !== requestEvent ? Object.getOwnPropertyDescriptor(source, key)?.value : undefined;
+      if (typeof method === "function") {
+        Object.defineProperty(prototype, key, {
+          configurable: true,
+          writable: true,
+          value(this: { RequestEvent: RequestEvent }, ...args: unknown[]) {
+            return method.apply(this.RequestEvent, args);
+          },
+        });
+        continue;
+      }
       Object.defineProperty(prototype, key, {
         configurable: true,
         get(this: { RequestEvent: RequestEvent }) {
-          const value: unknown = Reflect.get(this.RequestEvent, key);
-          return typeof value === "function" ? value.bind(this.RequestEvent) : value;
+          return Reflect.get(this.RequestEvent, key);
         },
         set(this: { RequestEvent: RequestEvent }, value: unknown) {
           Reflect.set(this.RequestEvent, key, value);
@@ -102,7 +114,7 @@ export class RequestEvent extends Event {
   auth: RecordModel | null;
   pattern: string;
   #cachedRequestInfo: RequestInfoData | null = null;
-  #cachedBody: Record<string, unknown> | null = null;
+  #cachedBody: Record<string, unknown> | Error | null = null;
   #stopSignal: { stopped: boolean; error?: Error } | null = null;
   #rawHeaders: Record<string, string[]> | null = null;
 
@@ -202,10 +214,13 @@ export class RequestEvent extends Event {
     return this.requestInfoSync();
   }
 
-  // Bun reads bodies asynchronously. CRUD handlers bind the body before hooks
+  // Bun reads bodies asynchronously. API handlers bind the body before hooks
   // run, so JSVM can read the same request info synchronously.
   requestInfoSync(): RequestInfoData {
     if (!this.#cachedRequestInfo) {
+      if (this.#cachedBody instanceof Error) {
+        throw this.#cachedBody;
+      }
       if (!this.#cachedBody && this.request.body) {
         throw new Error("Request body must be parsed with await event.requestInfo() before synchronous access.");
       }
@@ -288,8 +303,23 @@ export class RequestEvent extends Event {
     this.#stopSignal = signal;
   }
 
-  // setRequestInfo pre-populates the cached request info.
-  // This is used by multipart fallback paths to avoid reparsing the request body.
+  // Reuse data parsed by an endpoint's own decoder without eagerly building
+  // request info or replacing data a middleware has already bound.
+  cacheRequestBody(body: Record<string, unknown>): void {
+    this.#cachedBody ??= body;
+  }
+
+  // Some endpoints accept a body but never read it themselves. Only surface
+  // a binding error if a hook actually requests the data, as in PocketBase.
+  async prepareRequestBody(): Promise<void> {
+    try {
+      await this.#resolveBoundBody();
+    } catch (error) {
+      this.#cachedBody = error instanceof Error ? error : new Error(String(error));
+    }
+  }
+
+  // setRequestInfo pre-populates the cached request info after file-aware parsing.
   setRequestInfo(info: RequestInfo): void {
     this.#cachedRequestInfo = info instanceof RequestInfoData ? info : new RequestInfoData(info);
     this.#cachedBody = info.body;
@@ -308,6 +338,9 @@ export class RequestEvent extends Event {
       return this.#cachedRequestInfo.body;
     }
 
+    if (this.#cachedBody instanceof Error) {
+      throw this.#cachedBody;
+    }
     if (this.#cachedBody) {
       return this.#cachedBody;
     }

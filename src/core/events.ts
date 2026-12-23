@@ -74,6 +74,22 @@ class BaseCollectionEventData {
   }
 }
 
+// Go embeds *RequestEvent alongside hook.Event. All request hooks share
+// synchronous access to the body already bound by their API handler.
+export abstract class RequestHookEvent extends Event {
+  abstract RequestEvent: RequestEvent;
+
+  // These members are forwarded by embedRequestEvent.
+  declare auth: RequestEvent["auth"];
+  declare request: Request;
+  declare hasSuperuserAuth: RequestEvent["hasSuperuserAuth"];
+  declare realIP: RequestEvent["realIP"];
+
+  requestInfo(): RequestInfoData {
+    return this.RequestEvent.requestInfoSync();
+  }
+}
+
 function syncStopSignal(target: Event, requestEvent: RequestEvent): void {
   const stopSignal = requestEvent.getStopSignal();
   if (stopSignal) {
@@ -248,7 +264,7 @@ export class SettingsReloadEvent extends Event {
   }
 }
 
-export class SettingsListRequestEvent extends Event {
+export class SettingsListRequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   Settings: Settings;
 
@@ -268,7 +284,7 @@ export class SettingsListRequestEvent extends Event {
   }
 }
 
-export class SettingsUpdateRequestEvent extends Event {
+export class SettingsUpdateRequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   OldSettings: Settings;
   NewSettings: Settings;
@@ -681,7 +697,7 @@ export function syncCollectionErrorEventWithModelErrorEvent(
 // File API events data
 // -------------------------------------------------------------------
 
-export class FileTokenRequestEvent extends Event {
+export class FileTokenRequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   Record: RecordModel | null;
   Token: string;
@@ -707,7 +723,7 @@ export class FileTokenRequestEvent extends Event {
   }
 }
 
-export class FileDownloadRequestEvent extends Event {
+export class FileDownloadRequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   Collection: Collection;
   Record: RecordModel;
@@ -759,7 +775,7 @@ export function newBaseCollectionEventData(collection: Collection | null): {
   };
 }
 
-export class CollectionsListRequestEvent extends Event {
+export class CollectionsListRequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   Collections: Collection[];
   Result: SearchResult<unknown> | null;
@@ -781,7 +797,7 @@ export class CollectionsListRequestEvent extends Event {
   }
 }
 
-export class CollectionsImportRequestEvent extends Event {
+export class CollectionsImportRequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   CollectionsData: Array<Record<string, unknown>>;
   DeleteMissing: boolean;
@@ -803,7 +819,7 @@ export class CollectionsImportRequestEvent extends Event {
   }
 }
 
-export class CollectionRequestEvent extends Event {
+export class CollectionRequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   Collection: Collection;
   Tags: () => string[];
@@ -830,7 +846,7 @@ export class CollectionRequestEvent extends Event {
 // Realtime API events data
 // -------------------------------------------------------------------
 
-export class RealtimeConnectRequestEvent extends Event {
+export class RealtimeConnectRequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   Client: RealtimeClient | null;
   // IdleTimeout specifies the max duration to wait for a new message
@@ -869,7 +885,7 @@ export class RealtimeConnectRequestEvent extends Event {
   }
 }
 
-export class RealtimeMessageEvent extends Event {
+export class RealtimeMessageEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   Client: RealtimeClient | null;
   Message: RealtimeMessage | null;
@@ -891,7 +907,7 @@ export class RealtimeMessageEvent extends Event {
   }
 }
 
-export class RealtimeSubscribeRequestEvent extends Event {
+export class RealtimeSubscribeRequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   Client: RealtimeClient | null;
   Subscriptions: string[];
@@ -917,20 +933,10 @@ export class RealtimeSubscribeRequestEvent extends Event {
 // Record CRUD API events data
 // -------------------------------------------------------------------
 
-class BaseRecordRequestEvent extends Event {
+class BaseRecordRequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   Collection: Collection;
   Tags: () => string[];
-
-  // These members are forwarded by embedRequestEvent.
-  declare auth: RequestEvent["auth"];
-  declare request: Request;
-  declare hasSuperuserAuth: RequestEvent["hasSuperuserAuth"];
-  declare realIP: RequestEvent["realIP"];
-
-  requestInfo(): RequestInfoData {
-    return this.RequestEvent.requestInfoSync();
-  }
 
   get App(): App {
     return this.RequestEvent.app;
@@ -988,7 +994,7 @@ export class RecordEnrichEvent extends Event {
   }
 }
 
-export class RecordCreateOTPRequestEvent extends Event {
+export class RecordCreateOTPRequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   Collection: Collection;
   Record: RecordModel | null;
@@ -1015,7 +1021,7 @@ export class RecordCreateOTPRequestEvent extends Event {
   }
 }
 
-export class RecordAuthWithOTPRequestEvent extends Event {
+export class RecordAuthWithOTPRequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   Collection: Collection;
   Record: RecordModel | null;
@@ -1042,7 +1048,7 @@ export class RecordAuthWithOTPRequestEvent extends Event {
   }
 }
 
-export class RecordAuthRequestEvent extends Event {
+export class RecordAuthRequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   Collection: Collection;
   Record: RecordModel | null;
@@ -1073,7 +1079,7 @@ export class RecordAuthRequestEvent extends Event {
   }
 }
 
-export class RecordAuthWithPasswordRequestEvent extends Event {
+export class RecordAuthWithPasswordRequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   Collection: Collection;
   Record: RecordModel | null;
@@ -1104,7 +1110,7 @@ export class RecordAuthWithPasswordRequestEvent extends Event {
   }
 }
 
-export class RecordAuthWithOAuth2RequestEvent extends Event {
+export class RecordAuthWithOAuth2RequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   Collection: Collection;
   ProviderName: string;
@@ -1139,7 +1145,7 @@ export class RecordAuthWithOAuth2RequestEvent extends Event {
   }
 }
 
-export class RecordAuthRefreshRequestEvent extends Event {
+export class RecordAuthRefreshRequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   Collection: Collection;
   Record: RecordModel | null;
@@ -1164,7 +1170,7 @@ export class RecordAuthRefreshRequestEvent extends Event {
   }
 }
 
-export class RecordRequestPasswordResetRequestEvent extends Event {
+export class RecordRequestPasswordResetRequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   Collection: Collection;
   Record: RecordModel | null;
@@ -1189,7 +1195,7 @@ export class RecordRequestPasswordResetRequestEvent extends Event {
   }
 }
 
-export class RecordConfirmPasswordResetRequestEvent extends Event {
+export class RecordConfirmPasswordResetRequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   Collection: Collection;
   Record: RecordModel | null;
@@ -1214,7 +1220,7 @@ export class RecordConfirmPasswordResetRequestEvent extends Event {
   }
 }
 
-export class RecordRequestVerificationRequestEvent extends Event {
+export class RecordRequestVerificationRequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   Collection: Collection;
   Record: RecordModel | null;
@@ -1239,7 +1245,7 @@ export class RecordRequestVerificationRequestEvent extends Event {
   }
 }
 
-export class RecordConfirmVerificationRequestEvent extends Event {
+export class RecordConfirmVerificationRequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   Collection: Collection;
   Record: RecordModel | null;
@@ -1264,7 +1270,7 @@ export class RecordConfirmVerificationRequestEvent extends Event {
   }
 }
 
-export class RecordRequestEmailChangeRequestEvent extends Event {
+export class RecordRequestEmailChangeRequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   Collection: Collection;
   Record: RecordModel | null;
@@ -1291,7 +1297,7 @@ export class RecordRequestEmailChangeRequestEvent extends Event {
   }
 }
 
-export class RecordConfirmEmailChangeRequestEvent extends Event {
+export class RecordConfirmEmailChangeRequestEvent extends RequestHookEvent {
   RequestEvent: RequestEvent;
   Collection: Collection;
   Record: RecordModel | null;

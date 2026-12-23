@@ -37,6 +37,7 @@ export async function recordAuthWithPassword(app: App, event: RequestEvent): Pro
       const parsed = JSON.parse(bound.text) as unknown;
       if (parsed && typeof parsed === "object") {
         const raw = parsed as Record<string, unknown>;
+        event.cacheRequestBody(raw);
         if (typeof raw.identity === "string") {
           form.identity = raw.identity;
         }

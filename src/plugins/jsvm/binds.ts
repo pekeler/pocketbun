@@ -1036,6 +1036,18 @@ function defineFacadeMethod(
   });
 }
 
+// Goja returns *router.ApiError values from these factories. Other methods
+// such as Redirect can return the same object as a Go error, which throws.
+const routerErrorFactories = new Set([
+  "Error",
+  "BadRequestError",
+  "NotFoundError",
+  "ForbiddenError",
+  "UnauthorizedError",
+  "TooManyRequestsError",
+  "InternalServerError",
+]);
+
 function invokeBoundFunction(
   target: object,
   method: (...args: unknown[]) => unknown,
@@ -1046,6 +1058,15 @@ function invokeBoundFunction(
     target,
     args.map((arg) => unwrapBoundValue(arg)),
   );
+
+  if (
+    result instanceof ApiError &&
+    typeof sourceKey === "string" &&
+    routerErrorFactories.has(sourceKey) &&
+    isRouteRequestContext(target)
+  ) {
+    return result;
+  }
 
   if (Array.isArray(target) && typeof sourceKey === "string" && shouldReturnPlainArray(sourceKey) && Array.isArray(result)) {
     return Array.from(result, (item) => wrapBoundValue(item));

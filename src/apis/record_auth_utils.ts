@@ -48,18 +48,12 @@ export async function readJsonBody(
     return { data: null, error: error as Error };
   }
 
-  if (raw.trim() === "") {
-    return { data: null, error: null };
-  }
-
   try {
-    const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      return { data: parsed as Record<string, unknown>, error: null };
-    }
+    const parsed: unknown = raw.trim() ? JSON.parse(raw) : null;
+    const data = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
+    event.cacheRequestBody(data ?? {});
+    return { data, error: null };
   } catch (error) {
     return { data: null, error: error as Error };
   }
-
-  return { data: null, error: null };
 }

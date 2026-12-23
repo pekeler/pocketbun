@@ -2529,6 +2529,193 @@ server.listen(0, "127.0.0.1", () => console.log(String(server.address().port)));
     }
   });
 
+  it("exposes synchronous request info on non-CRUD request hooks", async () => {
+    const { app, cleanup } = await newTestApp();
+    try {
+      const scope: BindScope = {};
+      hooksBinds(app, scope);
+      app.settings().batch.enabled = true;
+      const token = app.FindFirstRecordByFilter("_superusers", "1=1").NewAuthToken();
+      const cases = [
+        ["onSettingsListRequest", "GET", "/settings"],
+        ["onSettingsUpdateRequest", "PATCH", "/settings"],
+        ["onCollectionCreateRequest", "POST", "/collections", { name: "test_hooks" }],
+        ["onCollectionUpdateRequest", "PATCH", "/collections/demo2"],
+        ["onCollectionDeleteRequest", "DELETE", "/collections/demo2"],
+        ["onFileTokenRequest", "POST", "/files/token"],
+        ["onRecordAuthRefreshRequest", "POST", "/collections/_superusers/auth-refresh"],
+        [
+          "onRecordAuthWithPasswordRequest",
+          "POST",
+          "/collections/clients/auth-with-password",
+          {
+            identity: "test@example.com",
+            password: "1234567890",
+          },
+        ],
+        [
+          "onRecordRequestPasswordResetRequest",
+          "POST",
+          "/collections/users/request-password-reset",
+          {
+            email: "test@example.com",
+          },
+        ],
+        [
+          "onBatchRequest",
+          "POST",
+          "/batch",
+          {
+            requests: [{ method: "POST", url: "/api/collections/demo2/records", body: { title: "test" } }],
+          },
+        ],
+      ] as const;
+      const seen: string[] = [];
+      for (const [name] of cases) {
+        scope[name]((e: BindScope) => {
+          const info = e.requestInfo();
+          expect(info).toBe(e.requestInfo());
+          expect(info.auth).toBe(e.auth);
+          expect(info.hasSuperuserAuth()).toBe(true);
+          expect(info.headers.x_probe).toBe(name);
+          expect(info.query.test).toBe("1");
+          expect(info.method).toBe(e.request.method);
+          expect(info.context).toBe(name === "onRecordAuthWithPasswordRequest" ? "password" : "default");
+          expect(info.body.probe).toBe(info.method === "GET" ? undefined : name);
+          seen.push(name);
+          return e.noContent(204);
+        });
+      }
+
+      const handler = buildServeHandler(app);
+      for (const [name, method, path, data] of cases) {
+        const response = await handler(
+          new Request(`http://127.0.0.1/api${path}?test=1`, {
+            method,
+            headers: { Authorization: token, "Content-Type": "application/json", "X-Probe": name },
+            body: method === "GET" ? undefined : JSON.stringify({ ...data, probe: name }),
+          }),
+        );
+        expect(response.status, name).toBe(204);
+      }
+      expect(seen).toEqual(cases.map(([name]) => name));
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it("defers errors in optional request bodies until the hook reads request info", async () => {
+    const { app, cleanup } = await newTestApp();
+    try {
+      const scope: BindScope = {};
+      hooksBinds(app, scope);
+      let parseError: unknown;
+      scope.onFileTokenRequest((e: BindScope) => {
+        if (e.request.header.get("X-Read-Info")) {
+          try {
+            e.requestInfo();
+          } catch (error) {
+            parseError = error;
+          }
+        }
+        return e.next();
+      });
+      const handler = buildServeHandler(app);
+      const token = app.FindAuthRecordByEmail("users", "test@example.com").NewAuthToken();
+      for (const read of ["", "yes"]) {
+        const response = await handler(
+          new Request("http://127.0.0.1/api/files/token", {
+            method: "POST",
+            headers: { Authorization: token, "Content-Type": "application/json", "X-Read-Info": read },
+            body: "{",
+          }),
+        );
+        expect(response.status).toBe(200);
+        if (!read) expect(parseError).toBeUndefined();
+      }
+      expect(parseError).toBeInstanceOf(SyntaxError);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it("returns API error values from request factories in routes and record hooks", async () => {
+    const { app, cleanup } = await newTestApp();
+    try {
+      const scope: BindScope = {};
+      routerBinds(app, scope);
+      hooksBinds(app, scope);
+      const events: BindScope[] = [];
+      const capture = (e: BindScope) => {
+        events.push(e);
+        return e.noContent(204);
+      };
+      scope.routerAdd("GET", "/factory-test", capture);
+      scope.onRecordCreateRequest(capture, "demo2");
+
+      const handler = buildServeHandler(app);
+      const route = await handler(new Request("http://127.0.0.1/factory-test"));
+      const create = await handler(new Request("http://127.0.0.1/api/collections/demo2/records", { method: "POST" }));
+      expect(route.status).toBe(204);
+      expect(create.status).toBe(204);
+      expect(events).toHaveLength(2);
+      for (const e of events) {
+        expect(e.notFoundError).toBe(e.notFoundError);
+        const errors = [
+          e.error(409, "conflict", null),
+          e.badRequestError("bad request", null),
+          e.notFoundError("missing", null),
+          e.forbiddenError("forbidden", null),
+          e.unauthorizedError("unauthorized", null),
+          e.tooManyRequestsError("rate limit", null),
+          e.internalServerError("failure", null),
+        ];
+        for (const error of errors) {
+          expect(error).toBeInstanceOf(ApiError);
+        }
+        expect(errors.map((error) => error.status)).toEqual([409, 400, 404, 403, 401, 429, 500]);
+        expect(() => e.flush()).toThrow("response doesn't support flush");
+        expect(() => e.redirect(200, "/")).toThrow(ApiError);
+      }
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it("wraps embedded request methods and throws errors from the next hook", async () => {
+    const { app, cleanup } = await newTestApp();
+    try {
+      const scope: BindScope = {};
+      hooksBinds(app, scope);
+      const downstream = new ApiError(403, "denied", null);
+      let caught: unknown;
+      let storedRawApp = false;
+      let returnedWrappedApp = false;
+      scope.onRecordCreateRequest((e: BindScope) => {
+        e.set("fromHook", e.app);
+        storedRawApp = e.RequestEvent.Get("fromHook") === app;
+        e.RequestEvent.Set("fromCore", app);
+        returnedWrappedApp = e.get("fromCore") === e.app && e.app !== app;
+        try {
+          return e.next();
+        } catch (error) {
+          caught = error;
+          return error;
+        }
+      }, "demo2");
+      app.OnRecordCreateRequest().BindFunc(() => downstream);
+
+      const handler = buildServeHandler(app);
+      const response = await handler(new Request("http://127.0.0.1/api/collections/demo2/records", { method: "POST" }));
+      expect(response.status).toBe(403);
+      expect(caught).toBe(downstream);
+      expect(storedRawApp).toBe(true);
+      expect(returnedWrappedApp).toBe(true);
+    } finally {
+      await cleanup();
+    }
+  });
+
   it("hooks binds", async () => {
     const { app, cleanup } = await newTestApp();
     try {

@@ -540,6 +540,7 @@ async function readBatchRequests(
       if (err) {
         return { requests: [], form, error: err };
       }
+      event.cacheRequestBody(data);
       const requests = normalizeInternalRequests(data.requests);
       return { requests, form, error: null };
     } catch (error) {
@@ -562,6 +563,7 @@ async function readBatchRequests(
       if (err) {
         return { requests: [], form: null, error: err };
       }
+      event.cacheRequestBody(data);
       const requests = normalizeInternalRequests(data.requests);
       return { requests, form: null, error: null };
     } catch (error) {
@@ -582,6 +584,7 @@ async function readBatchRequests(
         return { requests: [], form: null, error: new Error("invalid json") };
       }
       const record = parsed as Record<string, unknown>;
+      event.cacheRequestBody(record);
       const requests = normalizeInternalRequests(record.requests);
       return { requests, form: null, error: null };
     } catch (error) {

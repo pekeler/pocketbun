@@ -215,6 +215,13 @@ const scenarios: Scenario[] = [
         throw new Error(relErr.message);
       }
 
+      app.OnRecordAuthWithOAuth2Request().BindFunc((event) => {
+        const info = event.requestInfo();
+        expect(info.context).toBe(RequestInfoContextOAuth2);
+        expect(info.body.provider).toBe("test");
+        return event.Next();
+      });
+
       app.OnRecordAuthRequest().BindFunc(async (authEvent: any) => {
         const info = await authEvent.RequestEvent.requestInfo();
         if (info.context !== RequestInfoContextOAuth2) {

@@ -62,10 +62,14 @@ class FileApi {
       return internalServerError(event, "Failed to generate file token", error);
     }
 
+    const hook = event.app.OnFileTokenRequest();
+    if (event.request.body && hook.Length()) {
+      await event.prepareRequestBody();
+    }
     const hookEvent = new FileTokenRequestEvent(event, event.auth);
     hookEvent.Token = token;
 
-    const response = await event.app.OnFileTokenRequest().Trigger(hookEvent, async () => {
+    const response = await hook.Trigger(hookEvent, async () => {
       return execAfterSuccessTx(true, event.app, () => {
         return event.json(200, { token: hookEvent.Token });
       });

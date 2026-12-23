@@ -232,8 +232,12 @@ async function collectionDelete(app: App, event: RequestEvent): Promise<Response
     return notFound(event);
   }
 
+  const hook = app.OnCollectionDeleteRequest();
+  if (event.request.body && hook.Length()) {
+    await event.prepareRequestBody();
+  }
   const hookEvent = new CollectionRequestEvent(event, collection);
-  const out = await app.OnCollectionDeleteRequest().Trigger(hookEvent, async () => {
+  const out = await hook.Trigger(hookEvent, async () => {
     const err = await app.Delete(hookEvent.Collection);
     if (err) {
       let message = "Failed to delete collection.";
@@ -395,10 +399,10 @@ export async function readRequestData(event: RequestEvent): Promise<Record<strin
     if (!event.request.body) {
       return {};
     }
+    await event.prepareRequestBody();
     const contentType = event.request.headers.get("Content-Type") ?? "";
     if (contentType.includes("application/json")) {
-      const parsed = await event.request.json();
-      return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+      return event.requestInfoSync().body;
     }
   } catch {
     return {};
