@@ -17,10 +17,7 @@ jobs:
           - os: ubuntu-latest
             test-command: bun test --parallel=4 --concurrent --max-concurrency 8 --timeout 10000
             tests_timeout_minutes: 15
-          # shortcut: macos-15-intel tests x64 and retires Nov 2027, switch back to macos-latest once GitHub's arm64 pool stabilizes
-          - os: macos-15-intel
-            test-command: bun test --parallel=4 --concurrent --max-concurrency 8 --timeout 10000
-            tests_timeout_minutes: 15
+          # shortcut: macOS checks are paused during GitHub's hosted macOS runner outage, restore macos-latest once capacity recovers
           - os: windows-2022
             test-command: bun test --parallel=4 --concurrent --max-concurrency 8 --timeout 30000
             tests_timeout_minutes: 15
