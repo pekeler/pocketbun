@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from "bun:test";
 import { newTestApp } from "../tests/app.ts";
+import { NowDateTime } from "../tools/types/index.ts";
 import { CollectionNameSuperusers, NewBaseCollection } from "./collection_model.ts";
 import { Log } from "./log_model.ts";
 import { NewRecord } from "./record_model.ts";
@@ -34,8 +35,12 @@ describe("db tx", () => {
   it("lets standalone model writes yield to transactions on both databases", async () => {
     await using managed = await newTestApp();
     const { app } = managed;
+    // Saving settings prunes old logs. Keep this row even if AuxSave finishes first.
+    app.settings().logs.maxDays = 1;
     const log = new Log();
     log.id = "tx_overlap_log";
+    log.created = NowDateTime();
+    log.level = app.settings().logs.minLevel;
     log.message = "outside";
     const collection = NewBaseCollection("tx_overlap");
     const started = Promise.withResolvers<void>();
