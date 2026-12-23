@@ -67,7 +67,6 @@ jobs:
     name: E2E (ubuntu-24.04)
     # Playwright 1.58.2 provides browser dependencies for Ubuntu 24.04.
     runs-on: ubuntu-24.04
-    needs: checks
 
     steps:
       - name: Checkout
