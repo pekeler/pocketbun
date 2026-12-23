@@ -3,7 +3,7 @@
 import { ErrRequired, newError, required, ValidationErrors } from "../internal/compat/validation.ts";
 import { Event } from "../tools/hook/event.ts";
 import type { App } from "./app.ts";
-import type { RequestEvent } from "./event_request.ts";
+import { embedRequestEvent, type RequestEvent } from "./event_request.ts";
 
 export class BatchRequestEvent extends Event {
   RequestEvent: RequestEvent;
@@ -25,6 +25,7 @@ export class BatchRequestEvent extends Event {
     if (stopSignal) {
       this.setStopSignal(stopSignal);
     }
+    embedRequestEvent(this, requestEvent);
   }
 }
 

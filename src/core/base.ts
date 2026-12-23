@@ -4207,7 +4207,10 @@ export class BaseApp implements App {
       return NormalizeUniqueIndexError(dbErr, record.collection().name, record.collection().Fields.FieldNames());
     }
 
-    return record.PostScan();
+    // Not PostScan(): as in PocketBase, Original() keeps the state from when the
+    // record was loaded, so that the after-save hooks can see what changed.
+    record.MarkAsNotNew();
+    return null;
   }
 
   private persistRecordSync(record: RecordModel): Error | null {
@@ -4261,7 +4264,10 @@ export class BaseApp implements App {
       return NormalizeUniqueIndexError(dbErr, record.collection().name, record.collection().Fields.FieldNames());
     }
 
-    return record.PostScan();
+    // Not PostScan(): as in PocketBase, Original() keeps the state from when the
+    // record was loaded, so that the after-save hooks can see what changed.
+    record.MarkAsNotNew();
+    return null;
   }
 
   private async persistGenericModel(
