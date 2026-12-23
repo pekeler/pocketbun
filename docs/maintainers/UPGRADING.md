@@ -20,7 +20,7 @@ Check published releases at https://ganigeorgiev.com/pocketbase/pocketbase/relea
 
    PocketBase keeps release notes in `CHANGELOG.md` and older changelog files in the upstream repo. Before changing code, read the entries for the target tag so you know which areas to double‑check.
 
-   When adding the PocketBun upgrade entry in `CHANGELOG.md`, include a direct link to the upstream PocketBase release notes (for example `https://ganigeorgiev.com/pocketbase/pocketbase/releases?expr=tag%3D%22v0.41.0%22` for `v0.41.0`). Older release notes remain on GitHub; preserve historical changelog links.
+   Add a compatibility entry to `CHANGELOG.md` only when upgrading PocketBase. Include the tag, a direct link to the upstream release notes, and the commit on the same line. For example, “Now compatible with PocketBase `v0.43.3` [release notes](https://ganigeorgiev.com/pocketbase/pocketbase/releases?filter=tag%3D%27v0.43.3%27) (upstream commit `4149fda`).” The GitHub release workflow reuses that commit for subsequent releases on the same tag. Preserve historical changelog links.
 
    Then generate a diff between the old and new tags using a temporary clone (with `.git`) so we don’t miss silent changes. Keep the previous tag in a variable before editing `pocketbase_tag.txt`:
 

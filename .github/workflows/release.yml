@@ -59,8 +59,19 @@ jobs:
           fi
 
           upstream_tag="$(tr -d '\r\n' < pocketbase_tag.txt)"
+          # Releases between PocketBase upgrades reuse the commit in the upgrade entry.
+          upstream_ref="$(awk -v tag="$upstream_tag" '
+            index($0, "PocketBase `" tag "`") && match($0, /upstream commit `[[:xdigit:]]+`/) {
+              print substr($0, RSTART, RLENGTH)
+              exit
+            }
+          ' CHANGELOG.md)"
+          compatibility="Compatible with PocketBase ${upstream_tag}"
+          if [[ -n "$upstream_ref" ]] && ! grep -Fq "$upstream_ref" "$section_file"; then
+            compatibility+=" (${upstream_ref})"
+          fi
           {
-            echo "Compatible with PocketBase ${upstream_tag}"
+            echo "$compatibility"
             echo
             cat "${section_file}"
           } > "${notes_file}"
