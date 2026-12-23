@@ -31,6 +31,12 @@ export const internalCustomFieldKeyPrefix = "@pbInternal";
 
 export class Record {
   id: string;
+
+  // installRecordJSVMAliases adds these methods to the prototype.
+  // The postScan alias throws on failure.
+  declare postScan: () => void;
+  declare original: Record["Original"];
+
   #collection: Collection;
   #data: Map<string, unknown> | null = null;
   #originalData: Map<string, unknown>;
@@ -168,6 +174,10 @@ export class Record {
   // should be used with the model instance.
   IsNew(): boolean {
     return this.#isNew;
+  }
+
+  isNew(): boolean {
+    return this.IsNew();
   }
 
   markNew(value = true): void {
@@ -1003,7 +1013,6 @@ export function NewRecord(collection: Collection, data: RecordData = {}): Record
 }
 
 const recordMethodAliases = [
-  ["isNew", "IsNew"],
   ["postScan", "PostScan"],
   ["load", "Load"],
   ["lastSavedPK", "LastSavedPK"],

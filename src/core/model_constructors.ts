@@ -75,10 +75,6 @@ export class Record extends RecordModel {
   constructor(collection: CollectionModel, data: RecordData = {}) {
     super(collection, data, true);
   }
-
-  isNew(): boolean {
-    return this.IsNew();
-  }
 }
 
 export const TextField = fieldConstructor(CoreTextField);

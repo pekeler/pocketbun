@@ -71,6 +71,17 @@ describe("package model exports", () => {
     expect(new core.TextField({ name: "bound", required: true }).Required).toBe(true);
   });
 
+  it("exposes postScan and original on records and their snapshots", () => {
+    const record = new Record(newBaseCollection("media"));
+    expect(() => record.postScan()).toThrow("missing record primary key");
+    record.id = "test_id";
+    record.postScan();
+    record.id = "updated_id";
+    const original = record.original();
+    expect(original.id).toBe("test_id");
+    expect(original.isNew()).toBe(false);
+  });
+
   it("persists new records constructed with imported and bound constructors", async () => {
     const { app, cleanup } = await newTestApp();
     try {

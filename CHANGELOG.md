@@ -4,6 +4,7 @@
 
 - Auth, collection, settings, file, realtime, and batch hooks can now read `e.requestInfo()` synchronously, including request bodies the handler already parsed.
 - `record.original()` now includes IDs assigned directly to `record.id` before `postScan()`.
+- TypeScript now recognizes `record.postScan()` and `record.original()` on both new and loaded records.
 - JSVM routes and request hooks now return error objects from helpers such as `e.notFoundError()`. Request hooks also preserve app bindings through `e.get()` and `e.set()` and throw on failed flushes and redirects.
 - Record request hooks now expose `e.auth` and synchronous `e.requestInfo()` for create, update, delete, view, and list requests ([#10](https://github.com/pekeler/pocketbun/issues/10)).
 - `record.original()` now keeps the values loaded from the database, so after-save hooks can see what changed ([#9](https://github.com/pekeler/pocketbun/issues/9)). Thanks to [@Fanom2813](https://github.com/pekeler/pocketbun/pull/12) for both fixes.
