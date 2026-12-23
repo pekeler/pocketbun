@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.1 - 2026-12-23
 
 - Auth, collection, settings, file, realtime, and batch hooks can now read `e.requestInfo()` synchronously, including request bodies the handler already parsed.
 - `record.original()` now includes IDs assigned directly to `record.id` before `postScan()`.
