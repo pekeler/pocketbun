@@ -14,7 +14,7 @@ import type { Message as RealtimeMessage } from "../tools/subscriptions/message.
 import type { App } from "./app.ts";
 import { Collection } from "./collection_model.ts";
 import type { Model as DbModel } from "./db_model.ts";
-import { embedRequestEvent, type RequestEvent, type RequestInfo } from "./event_request.ts";
+import { embedRequestEvent, type RequestEvent, type RequestInfo, type RequestInfoData } from "./event_request.ts";
 import type { FileField } from "./field_file.ts";
 import type { Record as RecordModel } from "./record_model.ts";
 import type { RecordProxy } from "./record_proxy.ts";
@@ -913,12 +913,24 @@ export class RealtimeSubscribeRequestEvent extends Event {
   }
 }
 
-export class RecordsListRequestEvent extends Event {
+// -------------------------------------------------------------------
+// Record CRUD API events data
+// -------------------------------------------------------------------
+
+class BaseRecordRequestEvent extends Event {
   RequestEvent: RequestEvent;
   Collection: Collection;
-  Records: RecordModel[];
-  Result: SearchResult<RecordModel> | null;
   Tags: () => string[];
+
+  // These members are forwarded by embedRequestEvent.
+  declare auth: RequestEvent["auth"];
+  declare request: Request;
+  declare hasSuperuserAuth: RequestEvent["hasSuperuserAuth"];
+  declare realIP: RequestEvent["realIP"];
+
+  requestInfo(): RequestInfoData {
+    return this.RequestEvent.requestInfoSync();
+  }
 
   get App(): App {
     return this.RequestEvent.app;
@@ -936,40 +948,23 @@ export class RecordsListRequestEvent extends Event {
     super();
     this.RequestEvent = requestEvent;
     this.Collection = collection;
-    this.Records = [];
-    this.Result = null;
     const base = newBaseCollectionEventData(collection);
     this.Tags = base.Tags;
     syncStopSignal(this, requestEvent);
   }
 }
 
-export class RecordRequestEvent extends Event {
-  RequestEvent: RequestEvent;
-  Collection: Collection;
+export class RecordsListRequestEvent extends BaseRecordRequestEvent {
+  // @todo consider removing and maybe add as generic to the search.Result?
+  Records: RecordModel[] = [];
+  Result: SearchResult<RecordModel> | null = null;
+}
+
+export class RecordRequestEvent extends BaseRecordRequestEvent {
   Record: RecordModel | null;
-  Tags: () => string[];
-
-  get App(): App {
-    return this.RequestEvent.app;
-  }
-
-  set App(app: App) {
-    this.RequestEvent.app = app;
-  }
-
-  BadRequestError(message: string, errData: unknown = null): ApiError {
-    return this.RequestEvent.BadRequestError(message, errData);
-  }
-
   constructor(requestEvent: RequestEvent, collection: Collection, record: RecordModel | null) {
-    super();
-    this.RequestEvent = requestEvent;
-    this.Collection = collection;
+    super(requestEvent, collection);
     this.Record = record;
-    const base = newBaseCollectionEventData(collection);
-    this.Tags = base.Tags;
-    syncStopSignal(this, requestEvent);
   }
 }
 

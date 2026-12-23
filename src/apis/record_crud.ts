@@ -5,7 +5,7 @@ import type { SQLQueryBindings } from "bun:sqlite";
 import type { App } from "../core/app.ts";
 import { Collection } from "../core/collection_model.ts";
 import type { RequestEvent, RequestInfo } from "../core/event_request.ts";
-import { RequestEventKeyInfoContext, RequestInfoContextDefault, RequestInfoContextOAuth2 } from "../core/event_request.ts";
+import { RequestInfoContextOAuth2 } from "../core/event_request.ts";
 import { RecordRequestEvent, RecordsListRequestEvent } from "../core/events.ts";
 import { FieldTypeFile } from "../core/field_file.ts";
 import { PasswordFieldValue } from "../core/field_password.ts";
@@ -548,17 +548,16 @@ export async function recordCreate(app: App, event: RequestEvent, createHook = a
   }
 
   const parseMultipartFiles = hasFileUploadFields(collection);
-  const requestInfo = fallbackRequestInfo(event);
+  const requestInfo = event.newRequestInfo();
   let forceMultipartParse = false;
   let preboundBody: Record<string, unknown> | null = null;
-  const lightweightRequestInfo = fallbackRequestInfoForMultipart(event);
-  if (lightweightRequestInfo) {
+  if (isMultipartRequest(event)) {
     // PocketBun perf deviation: for file-upload collections, avoid the eager
     // multipart body bind inside event.requestInfo(); parseRequestData() will
     // do the single file-aware multipart parse and then populate requestInfo.body.
-    event.setRequestInfo(lightweightRequestInfo);
+    event.setRequestInfo(requestInfo);
     forceMultipartParse = true;
-    preboundBody = lightweightRequestInfo.body;
+    preboundBody = requestInfo.body;
   }
 
   const parsed = await parseRequestData(event.request, preboundBody, parseMultipartFiles, forceMultipartParse);
@@ -736,17 +735,16 @@ export async function recordUpdate(app: App, event: RequestEvent, updateHook = a
   }
 
   const parseMultipartFiles = hasFileUploadFields(collection);
-  const requestInfo = fallbackRequestInfo(event);
+  const requestInfo = event.newRequestInfo();
   let forceMultipartParse = false;
   let preboundBody: Record<string, unknown> | null = null;
-  const lightweightRequestInfo = fallbackRequestInfoForMultipart(event);
-  if (lightweightRequestInfo) {
+  if (isMultipartRequest(event)) {
     // PocketBun perf deviation: for file-upload collections, avoid the eager
     // multipart body bind inside event.requestInfo(); parseRequestData() will
     // do the single file-aware multipart parse and then populate requestInfo.body.
-    event.setRequestInfo(lightweightRequestInfo);
+    event.setRequestInfo(requestInfo);
     forceMultipartParse = true;
-    preboundBody = lightweightRequestInfo.body;
+    preboundBody = requestInfo.body;
   }
 
   const parsed = await parseRequestData(event.request, preboundBody, parseMultipartFiles, forceMultipartParse);
@@ -1097,95 +1095,9 @@ function hasFileUploadFields(collection: Collection): boolean {
   return false;
 }
 
-function fallbackRequestInfo(event: RequestEvent): RequestInfo {
-  const infoContextRaw = event.Get(RequestEventKeyInfoContext);
-  const context = typeof infoContextRaw === "string" && infoContextRaw !== "" ? infoContextRaw : RequestInfoContextDefault;
-
-  const info: RequestInfo = {
-    query: {},
-    headers: {},
-    body: {},
-    auth: event.auth,
-    method: event.request.method,
-    context,
-  };
-
-  let lazyQuery: Record<string, string> | null = null;
-  let lazyHeaders: Record<string, string> | null = null;
-
-  Object.defineProperty(info, "query", {
-    enumerable: true,
-    configurable: true,
-    get: () => {
-      if (lazyQuery) {
-        return lazyQuery;
-      }
-      const rawUrl = event.request.url;
-      if (!rawUrl.includes("?")) {
-        lazyQuery = {};
-        return lazyQuery;
-      }
-      lazyQuery = fallbackRequestInfoQuery(event.requestUrl().searchParams);
-      return lazyQuery;
-    },
-    set: (value: Record<string, string>) => {
-      lazyQuery = value;
-    },
-  });
-
-  Object.defineProperty(info, "headers", {
-    enumerable: true,
-    configurable: true,
-    get: () => {
-      if (lazyHeaders) {
-        return lazyHeaders;
-      }
-      lazyHeaders = fallbackRequestInfoHeaders(event.request.headers);
-      return lazyHeaders;
-    },
-    set: (value: Record<string, string>) => {
-      lazyHeaders = value;
-    },
-  });
-
-  return info;
-}
-
-function fallbackRequestInfoForMultipart(event: RequestEvent): RequestInfo | null {
+function isMultipartRequest(event: RequestEvent): boolean {
   const contentType = (event.request.headers.get("content-type") ?? "").toLowerCase();
-  if (!contentType.startsWith("multipart/form-data")) {
-    return null;
-  }
-
-  return fallbackRequestInfo(event);
-}
-
-function fallbackRequestInfoQuery(searchParams: URLSearchParams): Record<string, string> {
-  const query: Record<string, string> = {};
-  for (const [key, value] of searchParams.entries()) {
-    if (!(key in query)) {
-      query[key] = value;
-    }
-  }
-  return query;
-}
-
-function fallbackRequestInfoHeaders(headers: Headers): Record<string, string> {
-  const result: Record<string, string> = {};
-  for (const [key, value] of headers.entries()) {
-    if (!value) {
-      continue;
-    }
-    const normalizedKey = key
-      .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
-      .replace(/[-\s]+/g, "_")
-      .toLowerCase();
-    if (!normalizedKey) {
-      continue;
-    }
-    result[normalizedKey] = value;
-  }
-  return result;
+  return contentType.startsWith("multipart/form-data");
 }
 
 export function resolveRecordData(

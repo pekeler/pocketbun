@@ -2455,6 +2455,80 @@ server.listen(0, "127.0.0.1", () => console.log(String(server.address().port)));
     }
   });
 
+  it("exposes auth and synchronous request info on all record CRUD hooks", async () => {
+    const { app, cleanup } = await newTestApp();
+    try {
+      const scope: BindScope = {};
+      hooksBinds(app, scope);
+      const superuser = app.FindFirstRecordByFilter("_superusers", "1=1");
+      const token = superuser.NewAuthToken();
+      const hooks = [
+        "onRecordCreateRequest",
+        "onRecordsListRequest",
+        "onRecordViewRequest",
+        "onRecordUpdateRequest",
+        "onRecordDeleteRequest",
+      ];
+      const calls: string[] = [];
+      for (const name of hooks) {
+        scope[name]((e: any) => {
+          calls.push(name);
+          const info = e.requestInfo();
+          expect(info).toBe(e.requestInfo());
+          expect(info.auth).toBe(e.auth);
+          expect(info.query.probe).toBe("first");
+          expect(info.headers.x_probe).toBe("test");
+          expect(info.method).toBe(e.request.method);
+          expect(info.hasSuperuserAuth()).toBe(e.hasSuperuserAuth());
+
+          if (name === "onRecordUpdateRequest" || name === "onRecordDeleteRequest") {
+            expect(e.auth.id).toBe(superuser.id);
+            expect(e.hasSuperuserAuth()).toBe(true);
+          } else {
+            expect(e.auth).toBeNull();
+            expect(e.hasSuperuserAuth()).toBe(false);
+          }
+          if (name === "onRecordCreateRequest") expect(info.body.title).toBe("created");
+          if (name === "onRecordUpdateRequest") expect(info.body.title).toBe("updated");
+          return e.next();
+        }, "demo2");
+      }
+
+      const changes: string[] = [];
+      scope.onRecordAfterUpdateSuccess((e: any) => {
+        changes.push(`${e.record.original().get("title")} -> ${e.record.get("title")}`);
+        return e.next();
+      }, "demo2");
+
+      const handler = buildServeHandler(app);
+      const send = (method: string, path = "", title?: string) =>
+        handler(
+          new Request(`http://127.0.0.1/api/collections/demo2/records${path}?probe=first&probe=second`, {
+            method,
+            headers: {
+              "X-Probe": "test",
+              "Content-Type": "application/json",
+              ...(method === "PATCH" || method === "DELETE" ? { Authorization: token } : {}),
+            },
+            body: title ? JSON.stringify({ title }) : undefined,
+          }),
+        );
+
+      const created = await send("POST", "", "created");
+      expect(created.status).toBe(200);
+      const { id } = (await created.json()) as { id: string };
+      const path = `/${id}`;
+      expect((await send("GET")).status).toBe(200);
+      expect((await send("GET", path)).status).toBe(200);
+      expect((await send("PATCH", path, "updated")).status).toBe(200);
+      expect((await send("DELETE", path)).status).toBe(204);
+      expect(calls).toEqual(hooks);
+      expect(changes).toEqual(["created -> updated"]);
+    } finally {
+      await cleanup();
+    }
+  });
+
   it("hooks binds", async () => {
     const { app, cleanup } = await newTestApp();
     try {

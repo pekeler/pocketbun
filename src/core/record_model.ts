@@ -164,6 +164,8 @@ export class Record {
     this.SetRaw(field, value);
   }
 
+  // IsNew indicates what type of db query (insert or update)
+  // should be used with the model instance.
   IsNew(): boolean {
     return this.#isNew;
   }
@@ -173,6 +175,13 @@ export class Record {
     this.#lastSavedPK = value ? "" : this.id;
   }
 
+  // PostScan implements the [dbx.PostScanner] interface.
+  //
+  // It essentially refreshes/updates the current Record original state
+  // as if the model was fetched from the database for the first time.
+  //
+  // In other words, m.Original().FieldsData() will have the same values
+  // as m.Record().FieldsData().
   PostScan(): Error | null {
     if (!this.id) {
       return new Error("missing record primary key");
@@ -339,6 +348,9 @@ export class Record {
     }
   }
 
+  // LastSavedPK returns the last saved primary key of the model.
+  //
+  // Its value is updated to the latest PK value after MarkAsNotNew() or PostScan() calls.
   LastSavedPK(): string {
     return this.#lastSavedPK;
   }
@@ -347,14 +359,24 @@ export class Record {
     return this.Id;
   }
 
+  // MarkAsNew clears the pk field and marks the current model as "new"
+  // (aka. forces m.IsNew() to be true).
   MarkAsNew(): void {
     this.markNew(true);
   }
 
+  // MarkAsNotNew sets the pk field to the Id value and marks the current model
+  // as NOT "new" (aka. forces m.IsNew() to be false).
   MarkAsNotNew(): void {
     this.markNew(false);
   }
 
+  // Original returns a shallow copy of the current record model populated
+  // with its ORIGINAL db data state (aka. right after PostScan())
+  // and everything else reset to the defaults.
+  //
+  // If record was created using NewRecord() the original will be always
+  // a blank record (until PostScan() is invoked).
   Original(): Record {
     // Deviation: Original() immediately overwrites the constructor-managed
     // record state, so avoid the heavier isNew=true field-default initialization.

@@ -31,7 +31,41 @@ export type RequestInfo = {
   context: string;
 };
 
-// RequestEvent defines the PocketBase router handler event.
+// The JSVM RequestInfo constructor and the request cache share these methods.
+// Keep RequestInfo above as the data shape for filters and other plain inputs.
+export class RequestInfoData implements RequestInfo {
+  query: Record<string, string> = {};
+  headers: Record<string, string> = {};
+  body: Record<string, unknown> = {};
+  auth: RecordModel | null = null;
+  method = "";
+  context = RequestInfoContextDefault;
+
+  constructor(data?: Partial<RequestInfo>) {
+    if (data) {
+      Object.assign(this, data);
+    }
+  }
+
+  // HasSuperuserAuth checks whether the current RequestInfo instance
+  // has superuser authentication loaded.
+  hasSuperuserAuth(): boolean {
+    return this.auth !== null && this.auth.isSuperuser();
+  }
+
+  // Clone creates a new shallow copy of the current RequestInfo and its Auth record (if any).
+  clone(): RequestInfoData {
+    return new RequestInfoData({
+      query: { ...this.query },
+      headers: { ...this.headers },
+      body: { ...this.body },
+      auth: this.auth?.Fresh() ?? null,
+      method: this.method,
+      context: this.context,
+    });
+  }
+}
+
 const embeddedPrototypes = new WeakSet<object>();
 
 // Go promotes the fields and methods of the embedded *RequestEvent to the hook
@@ -62,11 +96,12 @@ export function embedRequestEvent(target: object, requestEvent: RequestEvent): v
   }
 }
 
+// RequestEvent defines the PocketBase router handler event.
 export class RequestEvent extends Event {
   app: App;
   auth: RecordModel | null;
   pattern: string;
-  #cachedRequestInfo: RequestInfo | null = null;
+  #cachedRequestInfo: RequestInfoData | null = null;
   #cachedBody: Record<string, unknown> | null = null;
   #stopSignal: { stopped: boolean; error?: Error } | null = null;
   #rawHeaders: Record<string, string[]> | null = null;
@@ -151,40 +186,59 @@ export class RequestEvent extends Event {
     return this.remoteIP();
   }
 
+  // HasSuperuserAuth checks whether the current RequestEvent has superuser authentication loaded.
   hasSuperuserAuth(): boolean {
     return this.auth !== null && this.auth.isSuperuser();
   }
 
-  async requestInfo(): Promise<RequestInfo> {
-    if (this.#cachedRequestInfo) {
-      this.#cachedRequestInfo.auth = this.auth;
-      const infoContext = this.Get(RequestEventKeyInfoContext);
-      if (typeof infoContext === "string" && infoContext) {
-        this.#cachedRequestInfo.context = infoContext;
-      } else {
-        this.#cachedRequestInfo.context = RequestInfoContextDefault;
-      }
-      return this.#cachedRequestInfo;
+  // RequestInfo parses the current request into RequestInfo instance.
+  //
+  // Note that the returned result is cached to avoid copying the request data multiple times
+  // but the auth state and other common store items are always refreshed in case they were changed by another handler.
+  async requestInfo(): Promise<RequestInfoData> {
+    if (!this.#cachedRequestInfo && !this.#cachedBody) {
+      await this.#resolveBoundBody();
     }
+    return this.requestInfoSync();
+  }
 
-    const infoContextRaw = this.Get(RequestEventKeyInfoContext);
-    const infoContext =
-      typeof infoContextRaw === "string" && infoContextRaw !== "" ? infoContextRaw : RequestInfoContextDefault;
+  // Bun reads bodies asynchronously. CRUD handlers bind the body before hooks
+  // run, so JSVM can read the same request info synchronously.
+  requestInfoSync(): RequestInfoData {
+    if (!this.#cachedRequestInfo) {
+      if (!this.#cachedBody && this.request.body) {
+        throw new Error("Request body must be parsed with await event.requestInfo() before synchronous access.");
+      }
+      // (re)init e.cachedRequestInfo based on the current request event
+      this.#cachedRequestInfo = this.newRequestInfo(this.#cachedBody);
+    } else {
+      this.#cachedRequestInfo.auth = this.auth;
+      this.#cachedRequestInfo.context = this.#requestInfoContext();
+    }
+    return this.#cachedRequestInfo;
+  }
 
-    const info: RequestInfo = {
-      query: {},
-      headers: {},
-      body: await this.#resolveBoundBody(),
-      auth: this.auth,
-      method: this.request.method,
-      context: infoContext,
-    };
+  #requestInfoContext(): string {
+    const context = this.Get(RequestEventKeyInfoContext);
+    return typeof context === "string" && context ? context : RequestInfoContextDefault;
+  }
+
+  // Record writes supply their own file-aware body after parsing.
+  newRequestInfo(body: Record<string, unknown> | null = null): RequestInfoData {
+    const info = new RequestInfoData();
+    info.auth = this.auth;
+    info.method = this.request.method;
+    info.context = this.#requestInfoContext();
+    if (body) {
+      info.body = body;
+    }
 
     // PocketBun perf deviation (behavior-compatible): lazily compute request query/headers.
     // Most hot paths read only `body`/`auth`, so avoid per-request map population unless needed.
     let lazyQuery: Record<string, string> | null = null;
     let lazyHeaders: Record<string, string> | null = null;
 
+    // extract the first value of all query params
     Object.defineProperty(info, "query", {
       enumerable: true,
       configurable: true,
@@ -205,6 +259,8 @@ export class RequestEvent extends Event {
       },
     });
 
+    // extract the first value of all headers and normalize the keys
+    // ("X-Token" is converted to "x_token")
     Object.defineProperty(info, "headers", {
       enumerable: true,
       configurable: true,
@@ -220,7 +276,6 @@ export class RequestEvent extends Event {
       },
     });
 
-    this.#cachedRequestInfo = info;
     return info;
   }
 
@@ -236,7 +291,7 @@ export class RequestEvent extends Event {
   // setRequestInfo pre-populates the cached request info.
   // This is used by multipart fallback paths to avoid reparsing the request body.
   setRequestInfo(info: RequestInfo): void {
-    this.#cachedRequestInfo = info;
+    this.#cachedRequestInfo = info instanceof RequestInfoData ? info : new RequestInfoData(info);
     this.#cachedBody = info.body;
   }
 

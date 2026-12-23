@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Record request hooks now expose `e.auth` and `e.requestInfo()` for create, update, delete, view, and list requests ([#10](https://github.com/pekeler/pocketbun/issues/10)).
+- Record request hooks now expose `e.auth` and synchronous `e.requestInfo()` for create, update, delete, view, and list requests ([#10](https://github.com/pekeler/pocketbun/issues/10)).
 - `record.original()` now keeps the values loaded from the database, so after-save hooks can see what changed ([#9](https://github.com/pekeler/pocketbun/issues/9)). Thanks to [@Fanom2813](https://github.com/pekeler/pocketbun/pull/12) for both fixes.
 - Fixed a 10-second `database is locked` failure when an async save overlaps a read-then-write transaction ([#11](https://github.com/pekeler/pocketbun/issues/11)). Competing synchronous saves and deletes on the same worker now return an error immediately.
 - View updates and asynchronous collection deletes now wait for competing transactions.

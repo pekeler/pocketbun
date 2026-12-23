@@ -45,7 +45,7 @@ import {
   NewCollection,
   NewViewCollection,
 } from "../../core/collection_model.ts";
-import { type RequestInfo as RequestInfoShape, RequestInfoContextDefault } from "../../core/event_request.ts";
+import { RequestInfoData as RequestInfo } from "../../core/event_request.ts";
 import type { ServeEvent } from "../../core/events.ts";
 import type { Field } from "../../core/field.ts";
 import { FileField } from "../../core/field_file.ts";
@@ -1595,34 +1595,6 @@ class Middleware {
 
   set Id(value: string | undefined) {
     this.id = value;
-  }
-}
-
-class RequestInfo implements RequestInfoShape {
-  query: Record<string, string> = {};
-  headers: Record<string, string> = {};
-  body: Record<string, unknown> = {};
-  auth: RecordModel | null = null;
-  method = "";
-  context = RequestInfoContextDefault;
-
-  constructor(data: Partial<RequestInfoShape> = {}) {
-    Object.assign(this, data);
-  }
-
-  hasSuperuserAuth(): boolean {
-    return this.auth !== null && this.auth.isSuperuser();
-  }
-
-  clone(): RequestInfo {
-    return new RequestInfo({
-      query: { ...this.query },
-      headers: { ...this.headers },
-      body: { ...this.body },
-      auth: this.auth?.Clone() ?? null,
-      method: this.method,
-      context: this.context,
-    });
   }
 }
 
