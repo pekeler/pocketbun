@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Fixed a 10-second `database is locked` failure when an async save overlaps a read-then-write transaction ([#11](https://github.com/pekeler/pocketbun/issues/11)). Competing synchronous saves and deletes on the same worker now return an error immediately.
+- View updates and asynchronous collection deletes now wait for competing transactions.
+- If restart fails during a backup restore, PocketBun restores the live data even if the request was canceled. `RestoreBackup()` rejects calls inside a transaction before extracting the archive.
+
 ## 1.0.0 - 2026-12-20
 
 - PocketBun now uses SemVer independently of PocketBase. The starter template uses `^1.0.0`. Compatible with PocketBase `v0.43.3` (upstream commit `4149fda`).

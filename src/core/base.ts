@@ -48,6 +48,7 @@ import {
   CreateBackup as CreateBackupHelper,
   registerAutobackupHooks as registerAutobackupHooksHelper,
   RestoreBackup as RestoreBackupHelper,
+  restoreBeforeRebootstrap,
 } from "./base_backup.ts";
 import { LocalAutocertCacheDirName, LocalBackupsDirName, LocalStorageDirName, LocalTempDirName } from "./base_paths.ts";
 import {
@@ -84,7 +85,13 @@ import { GenerateDefaultRandomId, type PostValidator, type PreValidator } from "
 import { DefaultDBConnect } from "./db_connect.ts";
 import { contextDBBuilder } from "./db_context_builder.ts";
 import type { Model } from "./db_model.ts";
-import { baseImmediateLockRetry, baseLockRetry, baseLockRetrySync, defaultMaxLockRetries } from "./db_retry.ts";
+import {
+  baseImmediateLockRetry,
+  baseLockRetry,
+  baseLockRetrySync,
+  defaultMaxLockRetries,
+  runWithLockRetry,
+} from "./db_retry.ts";
 import { TableColumns, TableIndexes, TableInfo } from "./db_table.ts";
 import {
   AuxRunInTransaction as AuxRunInTransactionHelper,
@@ -296,6 +303,7 @@ function getPreparedRecordWriteStmt(db: DbxDatabase, key: string, createSql: () 
 // BaseApp implements core.App and defines the base PocketBase app structure.
 export class BaseApp implements App {
   #ctx: unknown = baseAppContext;
+  #contextOwner: BaseApp | null = null;
   #contextDatabases = new Map<DbxDatabase, DbxDatabase>();
   // Keep the hooks together to make app shallow copying lighter.
   #hooks = {
@@ -1782,6 +1790,7 @@ export class BaseApp implements App {
   WithContext(ctx: unknown): App {
     const clone = this.cloneWithSharedState();
     clone.#ctx = ctx;
+    clone.#contextOwner = this.#contextOwner ?? this;
     return clone;
   }
   withContext(ctx: unknown): App {
@@ -2847,16 +2856,25 @@ export class BaseApp implements App {
     const event = new TerminateEvent(this, true);
 
     const result = this.OnTerminate().Trigger(event, async (e) => {
-      await e.App.clearBootstrap();
+      const restore = restoreBeforeRebootstrap.get(this);
+      // The restore endpoint uses a context copy. Reopen the connections on
+      // the owning app so subsequent requests can use the recovered database.
+      const app = restore && e.App === this ? (this.#contextOwner ?? this) : e.App;
+      await app.clearBootstrap();
 
       const restartErr = execve(execPath, restartArgv, this.buildRestartEnvv());
 
+      if (restore) {
+        const revertErr = await restore();
+        if (revertErr) return revertErr;
+      }
+
       // Attempt to restart the bootstrap process in case execve returns an error.
       try {
-        if (typeof e.App.bootstrapAsync === "function") {
-          await e.App.bootstrapAsync();
+        if (typeof app.bootstrapAsync === "function") {
+          await app.bootstrapAsync();
         } else {
-          e.App.bootstrap();
+          app.bootstrap();
         }
       } catch (error) {
         this.Logger().Error("Failed to rebootstrap the application after failed app.RestartAsync()", "error", error);
@@ -3092,7 +3110,10 @@ export class BaseApp implements App {
 
         return (await (
           isNew ? (modelEvent.App as BaseApp).OnModelCreateExecute() : (modelEvent.App as BaseApp).OnModelUpdateExecute()
-        ).Trigger(modelEvent, () => (modelEvent.App as BaseApp).saveSettings(model))) as Error | null;
+        ).Trigger(modelEvent, () => {
+          const app = modelEvent.App as BaseApp;
+          return baseImmediateLockRetry(app.db() as DbxDatabase, () => app.saveSettings(model));
+        })) as Error | null;
       };
 
       const saveErr = (await (
@@ -3187,7 +3208,21 @@ export class BaseApp implements App {
     return afterErr ?? null;
   }
 
+  // A synchronous wait would prevent a transaction on this worker from
+  // releasing its own writer lock. Writes on the transaction itself are safe.
+  private syncWriteBlocked(): boolean {
+    const context = this.#databaseContext.getStore();
+    const db = context?.activeDb?.unwrap() ?? context?.mainTxDb ?? this.#db;
+    return (
+      (db === this.#db && !!this.#transactionDbs.main?.inTransaction) ||
+      (db === this.#auxDb && !!this.#transactionDbs.auxiliary?.inTransaction)
+    );
+  }
+
   private saveModelSync(model: Model, runValidation: boolean): Error | null {
+    if (this.syncWriteBlocked()) {
+      return new Error("cannot save synchronously while another transaction is active on this worker");
+    }
     const recordInfo = resolveRecordProxy(model);
     if (recordInfo) {
       const { record, model: eventModel } = recordInfo;
@@ -3727,7 +3762,7 @@ export class BaseApp implements App {
       .Trigger(modelEvent, () =>
         (modelEvent.App as BaseApp)
           .OnModelDeleteExecute()
-          .Trigger(modelEvent, () => (modelEvent.App as BaseApp).deleteCollection(model)),
+          .Trigger(modelEvent, () => (modelEvent.App as BaseApp).deleteCollection(model, false)),
       )) as Error | null;
     if (deleteErr) {
       const errorEvent = new ModelErrorEvent(modelEvent, deleteErr);
@@ -3759,6 +3794,9 @@ export class BaseApp implements App {
   }
 
   DeleteSync(model: Model): Error | null {
+    if (this.syncWriteBlocked()) {
+      return new Error("cannot delete synchronously while another transaction is active on this worker");
+    }
     const recordInfo = resolveRecordProxy(model);
     if (recordInfo) {
       const { record, model: eventModel } = recordInfo;
@@ -3863,7 +3901,7 @@ export class BaseApp implements App {
         .Trigger(modelEvent, () =>
           (modelEvent.App as BaseApp)
             .OnModelDeleteExecute()
-            .Trigger(modelEvent, () => (modelEvent.App as BaseApp).deleteCollection(model)),
+            .Trigger(modelEvent, () => (modelEvent.App as BaseApp).deleteCollection(model, true)),
         ),
       "OnModelDelete",
     );
@@ -4250,43 +4288,29 @@ export class BaseApp implements App {
       return null;
     }
 
-    const dbErr = await baseLockRetry(async () => {
-      try {
-        if (model.IsNew()) {
-          const columns = keys.map((key) => `"${key}"`).join(", ");
-          const placeholders = keys.map(() => "?").join(", ");
-          const values = keys.map((key) => normalizeDbValue(data[key]));
-          const sql = `insert into {{${model.TableName()}}} (${columns}) values (${placeholders})`;
-          if (runner) {
-            const runErr = await runner(sql, values);
-            if (runErr) {
-              return runErr;
-            }
-          } else {
-            this.db().run(sql, values);
-          }
-        } else {
-          const columns = keys.filter((key) => key !== "id");
-          if (columns.length > 0) {
-            const assignments = columns.map((key) => `"${key}" = ?`).join(", ");
-            const values = columns.map((key) => normalizeDbValue(data[key]));
-            values.push(normalizeDbValue(model.PK() ?? data.id));
-            const sql = `update {{${model.TableName()}}} set ${assignments} where [[id]] = ?`;
-            if (runner) {
-              const runErr = await runner(sql, values);
-              if (runErr) {
-                return runErr;
-              }
-            } else {
-              this.db().run(sql, values);
-            }
-          }
+    // The log worker already runs off-thread. Local writes must yield to any
+    // transaction holding the writer lock on this same Bun worker.
+    const run = (sql: string, values: SQLQueryBindings[]) =>
+      runner ? baseLockRetry(() => runner(sql, values), defaultMaxLockRetries) : runWithLockRetry(this.db(), sql, values);
+    let dbErr: Error | null = null;
+    try {
+      if (model.IsNew()) {
+        const columns = keys.map((key) => `"${key}"`).join(", ");
+        const placeholders = keys.map(() => "?").join(", ");
+        const values = keys.map((key) => normalizeDbValue(data[key]));
+        dbErr = await run(`insert into {{${model.TableName()}}} (${columns}) values (${placeholders})`, values);
+      } else {
+        const columns = keys.filter((key) => key !== "id");
+        if (columns.length > 0) {
+          const assignments = columns.map((key) => `"${key}" = ?`).join(", ");
+          const values = columns.map((key) => normalizeDbValue(data[key]));
+          values.push(normalizeDbValue(model.PK() ?? data.id));
+          dbErr = await run(`update {{${model.TableName()}}} set ${assignments} where [[id]] = ?`, values);
         }
-      } catch (error) {
-        return error as Error;
       }
-      return null;
-    }, defaultMaxLockRetries);
+    } catch (error) {
+      return error as Error;
+    }
 
     if (dbErr) {
       return dbErr;
@@ -4357,14 +4381,7 @@ export class BaseApp implements App {
       return new Error("the model can be deleted only if it is existing and has a non-empty primary key");
     }
 
-    return baseLockRetry(() => {
-      try {
-        this.db().run(`delete from {{${record.TableName()}}} where id = ?`, [pk]);
-        return null;
-      } catch (error) {
-        return error as Error;
-      }
-    }, defaultMaxLockRetries);
+    return runWithLockRetry(this.db(), `delete from {{${record.TableName()}}} where id = ?`, [pk]);
   }
 
   private deleteRecordSync(record: RecordModel): Error | null {
@@ -4391,20 +4408,17 @@ export class BaseApp implements App {
 
     const modelEvent = new ModelEvent(this, model, ModelEventTypeDelete);
 
-    const deleteErr = (await (modelEvent.App as BaseApp).OnModelDelete().Trigger(modelEvent, () =>
-      (modelEvent.App as BaseApp).OnModelDeleteExecute().Trigger(modelEvent, async () =>
-        baseLockRetry(() => {
-          try {
-            (modelEvent.App as BaseApp)
-              .db()
-              .run(`delete from {{${model.TableName()}}} where [[id]] = ?`, [normalizeDbValue(pk)]);
-            return null;
-          } catch (error) {
-            return error as Error;
-          }
-        }, defaultMaxLockRetries),
-      ),
-    )) as Error | null;
+    const deleteErr = (await (modelEvent.App as BaseApp)
+      .OnModelDelete()
+      .Trigger(modelEvent, () =>
+        (modelEvent.App as BaseApp)
+          .OnModelDeleteExecute()
+          .Trigger(modelEvent, async () =>
+            runWithLockRetry(modelEvent.App.db(), `delete from {{${model.TableName()}}} where [[id]] = ?`, [
+              normalizeDbValue(pk),
+            ]),
+          ),
+      )) as Error | null;
 
     if (deleteErr) {
       const errorEvent = new ModelErrorEvent(modelEvent, deleteErr);
@@ -4578,8 +4592,9 @@ export class BaseApp implements App {
         return error as Error;
       }
 
+      // delete old renamed view
       if (original) {
-        const deleteErr = this.DeleteView(original.name);
+        const deleteErr = await this.RunInTransaction((txApp) => txApp.DeleteView(original.name));
         if (deleteErr) {
           return deleteErr;
         }
@@ -4606,7 +4621,8 @@ export class BaseApp implements App {
     const created = collection.created.toString();
 
     if (collection.isNew()) {
-      this.db().run(
+      const err = await runWithLockRetry(
+        this.db(),
         `insert into _collections
           (id, system, type, name, fields, indexes, listRule, viewRule, createRule, updateRule, deleteRule, options, created, updated)
          values
@@ -4628,9 +4644,11 @@ export class BaseApp implements App {
           now,
         ],
       );
+      if (err) return err;
       collection.markNew(false);
     } else {
-      this.db().run(
+      const err = await runWithLockRetry(
+        this.db(),
         `update _collections
           set system = ?, type = ?, name = ?, fields = ?, indexes = ?, listRule = ?, viewRule = ?, createRule = ?, updateRule = ?, deleteRule = ?, options = ?, updated = ?
          where id = ?`,
@@ -4650,6 +4668,7 @@ export class BaseApp implements App {
           collection.id,
         ],
       );
+      if (err) return err;
     }
 
     const syncErr = await this.syncRecordTableSchemaInternal(collection, original);
@@ -4797,7 +4816,7 @@ export class BaseApp implements App {
     return null;
   }
 
-  private deleteCollection(collection: Collection): Error | null {
+  private deleteCollection(collection: Collection, sync: boolean): Error | null | Promise<Error | null> {
     if (collection.system) {
       return new Error(`[${collection.name}] system collections cannot be deleted`);
     }
@@ -4807,6 +4826,8 @@ export class BaseApp implements App {
     }
 
     if (collection.integrityChecksEnabled()) {
+      // ensure that there aren't any existing references.
+      // note: the select is outside of the transaction to prevent SQLITE_LOCKED error when mixing read&write in a single transaction
       let references: Map<Collection, unknown[]>;
       try {
         references = this.FindCollectionReferences(collection, collection.id);
@@ -4819,40 +4840,49 @@ export class BaseApp implements App {
       }
     }
 
-    const deleteErr = this.RunInTransactionSync((txApp) => {
+    // delete the related view or records table
+    const dropTable = (txApp: App) => {
       const dropErr = dropCollectionIndexes(txApp, collection);
       if (dropErr) {
         return dropErr;
       }
+      return collection.isView() ? txApp.DeleteView(collection.name) : txApp.DeleteTable(collection.name);
+    };
 
-      if (collection.isView()) {
-        const viewErr = txApp.DeleteView(collection.name);
-        if (viewErr) {
-          return viewErr;
-        }
-      } else {
-        txApp.db().run(`drop table if exists {{${collection.name}}}`);
+    const removeModel = (txApp: App, viewErr: Error | null) => {
+      if (viewErr) {
+        return new Error(`[${collection.name}] failed to delete due to existing view dependency: ${viewErr.message}`);
       }
-
-      if (collection.integrityChecksEnabled()) {
-        const viewErr = resaveViewsWithChangedFieldsSync(txApp, collection.id);
-        if (viewErr) {
-          return new Error(`[${collection.name}] failed to delete due to existing view dependency: ${viewErr.message}`);
-        }
-      }
-
       txApp.db().run("delete from _collections where id = ?", [pk]);
       return null;
-    });
-    if (deleteErr) {
-      return deleteErr;
-    }
+    };
 
-    const reloadErr = this.ReloadCachedCollections();
-    if (reloadErr) {
-      this.Logger().Warn("Failed to reload collections cache", "error", reloadErr);
+    const finish = (deleteErr: Error | null) => {
+      if (deleteErr) return deleteErr;
+      const reloadErr = this.ReloadCachedCollections();
+      if (reloadErr) {
+        this.Logger().Warn("Failed to reload collections cache", "error", reloadErr);
+      }
+      return null;
+    };
+
+    // trigger views resave to check for dependencies
+    if (sync) {
+      return finish(
+        this.RunInTransactionSync((txApp) => {
+          const err = dropTable(txApp);
+          if (err) return err;
+          const viewErr = collection.integrityChecksEnabled() ? resaveViewsWithChangedFieldsSync(txApp, collection.id) : null;
+          return removeModel(txApp, viewErr);
+        }),
+      );
     }
-    return null;
+    return this.RunInTransaction(async (txApp) => {
+      const err = dropTable(txApp);
+      if (err) return err;
+      const viewErr = collection.integrityChecksEnabled() ? await resaveViewsWithChangedFields(txApp, collection.id) : null;
+      return removeModel(txApp, viewErr);
+    }).then(finish);
   }
 
   private async validateCollection(collection: Collection, original: Collection | null): Promise<Error | null> {

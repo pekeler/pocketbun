@@ -10,6 +10,7 @@ import { ExtractAsync } from "../tools/archive/extract.ts";
 import { existInSliceWithRegex } from "../tools/list/list.ts";
 import { LocalBackupsDirName } from "./base.ts";
 import { StoreKeyActiveBackup } from "./store.ts";
+import { setExecveForTests } from "./syscall.ts";
 
 function getEntryNames(entries: Array<{ name: string }>): string[] {
   return entries.map((entry) => entry.name);
@@ -168,8 +169,55 @@ describe("backups", () => {
 
       const missingErr = await app.RestoreBackup("missing");
       expect(missingErr).not.toBeNull();
+
+      if (process.platform !== "win32") {
+        app.RestartAsync = async () => new Error("unexpected restart");
+        // Reject before even looking up the archive.
+        const nestedErr = await app.RunInTransaction((txApp) => txApp.RestoreBackup("missing"));
+        expect(nestedErr?.message).toContain("inside a transaction");
+        expect(app.store().has(StoreKeyActiveBackup)).toBeFalse();
+      }
     } finally {
       await cleanup();
+    }
+  });
+
+  it.skipIf(process.platform === "win32")("reverts both databases if restart fails after restore", async () => {
+    await using managed = await newTestApp();
+    const { app } = managed;
+    expect(await app.CreateBackup("before.zip")).toBeNull();
+    app.db().run("create table after_backup (id integer)");
+    app.auxDb().run("create table after_backup (id integer)");
+    const controller = new AbortController();
+    const scoped = app.withContext(controller.signal);
+    scoped.RestartAsync = async () => {
+      controller.abort();
+      return new Error("restart failed");
+    };
+
+    const err = await scoped.RestoreBackup("before.zip");
+    expect(err?.message).toBe("failed to restart the app process: restart failed");
+    // Reopen the files by path so we aren't just reading the old open handles.
+    await app.bootstrapAsync();
+    expect(app.HasTable("after_backup")).toBeTrue();
+    expect(app.AuxHasTable("after_backup")).toBeTrue();
+  });
+
+  it.serial("recovers the live data before rebootstrap when the restore process fails to start", async () => {
+    if (process.platform === "win32") return;
+    await using managed = await newTestApp();
+    const { app } = managed;
+    expect(await app.CreateBackup("before.zip")).toBeNull();
+    app.db().run("create table live_data (id integer)");
+    app.auxDb().run("create table live_logs (id integer)");
+    setExecveForTests(() => new Error("spawn failed"));
+    try {
+      const err = await app.withContext({}).RestoreBackup("before.zip");
+      expect(err?.message).toBe("failed to restart the app process: spawn failed");
+      expect(app.HasTable("live_data")).toBeTrue();
+      expect(app.AuxHasTable("live_logs")).toBeTrue();
+    } finally {
+      setExecveForTests(null);
     }
   });
 

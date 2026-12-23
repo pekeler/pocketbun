@@ -1,8 +1,10 @@
 // Ported from pocketbase/core/db_tx.go
 
 import type { Database } from "bun:sqlite";
+import { contextError } from "../internal/compat/context.ts";
 import { DbxDatabase } from "../tools/dbx/database.ts";
 import type { App } from "./app.ts";
+import { runWithLockRetry } from "./db_retry.ts";
 
 type TxContext = {
   app: App;
@@ -14,6 +16,11 @@ type TxContext = {
 const transactionQueues = new WeakMap<Database, Promise<void>>();
 const activeTransactions = new WeakSet<Database>();
 
+// PocketBase serializes writes on one connection. Bun uses separate connections
+// for transactions and standalone saves, so reserve the WAL writer before the
+// first read. A stale snapshot can't be upgraded by retrying the later write.
+const beginTransactionSQL = "BEGIN IMMEDIATE";
+
 // RunInTransaction wraps fn into a transaction for the regular app database.
 //
 // It is safe to nest RunInTransaction calls as long as you use the callback's txApp.
@@ -23,6 +30,7 @@ export async function RunInTransaction(
 ): Promise<Error | null> {
   const existing = ctx.getTxInfo();
   if (existing) {
+    // run as part of the already existing transaction
     return (await ctx.runWithTxInfo(existing, () => fn(ctx.app))) ?? null;
   }
 
@@ -34,7 +42,8 @@ export async function RunInTransaction(
   let started = false;
 
   try {
-    db.run("BEGIN");
+    const beginErr = await runWithLockRetry(db, beginTransactionSQL);
+    if (beginErr) return beginErr;
     started = true;
     txErr = await ctx.runWithTxInfo(txInfo, async () => {
       let result: Error | null;
@@ -68,6 +77,7 @@ export async function RunInTransaction(
     release();
   }
 
+  // execute all after event calls on transaction complete
   const afterErr = await txInfo.runAfterFuncs(txErr);
   return joinErrors(txErr, afterErr);
 }
@@ -92,7 +102,7 @@ export function RunInTransactionSync(ctx: TxContext, fn: (txApp: App) => Error |
   let started = false;
 
   try {
-    db.run("BEGIN");
+    db.run(beginTransactionSQL);
     started = true;
     txErr = ctx.runWithTxInfo(txInfo, () => {
       const result = fn(ctx.app);
@@ -227,7 +237,24 @@ export class TxAppInfo {
   }
 }
 
+// PocketBase uses two transactions to serialize the file moves. Hold both
+// queues without committing on renamed files (SQLITE_IOERR_VNODE on macOS).
+export async function withRestoreLocks(app: App, fn: () => Promise<Error | null>): Promise<Error | null> {
+  const releaseMain = await acquireTransaction(app.NonconcurrentDB());
+  try {
+    const releaseAux = await acquireTransaction(app.AuxNonconcurrentDB());
+    try {
+      return contextError(app.Context()) ?? (await fn());
+    } finally {
+      releaseAux();
+    }
+  } finally {
+    releaseMain();
+  }
+}
+
 async function acquireTransaction(db: Database): Promise<() => void> {
+  if (db instanceof DbxDatabase) db = db.unwrap();
   const previous = transactionQueues.get(db) ?? Promise.resolve();
   let unlock = () => {};
   const current = new Promise<void>((resolve) => {

@@ -2,10 +2,176 @@
 
 import { describe, expect, it } from "bun:test";
 import { newTestApp } from "../tests/app.ts";
-import { CollectionNameSuperusers } from "./collection_model.ts";
+import { CollectionNameSuperusers, NewBaseCollection } from "./collection_model.ts";
+import { Log } from "./log_model.ts";
 import { NewRecord } from "./record_model.ts";
 
 describe("db tx", () => {
+  it("commits both a read-then-write transaction and an overlapping record save", async () => {
+    const { app, cleanup } = await newTestApp();
+    try {
+      const other = app.findRecordById("demo2", "achvryl401bhse3");
+      other.Set("title", "outside");
+      const read = Promise.withResolvers<void>();
+      const tx = app.RunInTransaction(async (txApp) => {
+        const record = txApp.findRecordById("demo2", "llvuca81nly1qls");
+        read.resolve();
+        // Give the independent save a turn after establishing the read snapshot.
+        await Bun.sleep(0);
+        record.Set("title", "inside");
+        return txApp.Save(record);
+      });
+
+      await read.promise;
+      expect(await Promise.all([tx, app.Save(other)])).toEqual([null, null]);
+      expect(app.findRecordById("demo2", "llvuca81nly1qls").Get("title")).toBe("inside");
+      expect(app.findRecordById("demo2", other.Id).Get("title")).toBe("outside");
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it("lets standalone model writes yield to transactions on both databases", async () => {
+    await using managed = await newTestApp();
+    const { app } = managed;
+    const log = new Log();
+    log.id = "tx_overlap_log";
+    log.message = "outside";
+    const collection = NewBaseCollection("tx_overlap");
+    const started = Promise.withResolvers<void>();
+    const tx = app.RunInTransaction((txApp) =>
+      txApp.AuxRunInTransaction(async () => {
+        started.resolve();
+        await Bun.sleep(10);
+        return null;
+      }),
+    );
+
+    await started.promise;
+    app.settings().meta.appName = "updated";
+    const results = await Promise.all([tx, app.Save(app.settings()), app.Save(collection), app.AuxSave(log)]);
+    expect(results).toEqual([null, null, null, null]);
+    expect(app.settings().meta.appName).toBe("updated");
+    expect(app.HasTable(collection.name)).toBeTrue();
+    expect(app.auxDb().query("select message from _logs where id = ?").get(log.id)).toEqual({ message: "outside" });
+  });
+
+  it("waits for another writer without blocking Bun or replaying the transaction callback", async () => {
+    const { app, cleanup } = await newTestApp();
+    const writer = app.db();
+    try {
+      writer.run("BEGIN IMMEDIATE");
+      writer.run("update demo2 set title = 'committed' where id = 'llvuca81nly1qls'");
+      let calls = 0;
+      const tx = app.withContext({}).RunInTransaction((txApp) => {
+        calls++;
+        expect(txApp.findRecordById("demo2", "llvuca81nly1qls").Get("title")).toBe("committed");
+        return null;
+      });
+      await Bun.sleep(10);
+      writer.run("COMMIT");
+      expect(await tx).toBeNull();
+      expect(calls).toBe(1);
+      expect(app.NonconcurrentDB().query("PRAGMA busy_timeout").get()).toEqual({ timeout: 10_000 });
+    } finally {
+      if (writer.inTransaction) writer.run("ROLLBACK");
+      await cleanup();
+    }
+  });
+
+  it("waits for a competing writer before dropping an existing view", async () => {
+    await using managed = await newTestApp();
+    const { app } = managed;
+    const view = app.FindCollectionByNameOrId("view2");
+    view.ViewQuery = "select 1 as id, 2 as example";
+    // Keep an accidental blocking DROP from stalling the test worker.
+    app.db().run("PRAGMA busy_timeout = 0");
+    const createFields = app.CreateViewFields.bind(app);
+    let writer: Promise<Error | null> | undefined;
+    app.CreateViewFields = async (query) => {
+      const fields = await createFields(query);
+      if (!writer) {
+        const started = Promise.withResolvers<void>();
+        writer = app.RunInTransaction(async () => {
+          started.resolve();
+          await Bun.sleep(0);
+          return null;
+        });
+        await started.promise;
+      }
+      return fields;
+    };
+    const err = await app.SaveNoValidate(view);
+    expect(await writer).toBeNull();
+    expect(err).toBeNull();
+    expect(app.db().query("select example from view2").get()).toEqual({ example: 2 });
+  });
+
+  it("queues asynchronous collection deletion behind an active transaction", async () => {
+    await using managed = await newTestApp();
+    const { app } = managed;
+    const collection = NewBaseCollection("tx_delete");
+    expect(await app.Save(collection)).toBeNull();
+    const started = Promise.withResolvers<void>();
+    const tx = app.RunInTransaction(async () => {
+      started.resolve();
+      await Bun.sleep(0);
+      return null;
+    });
+    await started.promise;
+    expect(await Promise.all([tx, app.Delete(collection)])).toEqual([null, null]);
+    expect(app.HasTable(collection.name)).toBeFalse();
+    expect(app.findCollectionById(collection.id)).toBeNull();
+  });
+
+  it("releases the transaction queue when canceled while waiting for the writer", async () => {
+    await using managed = await newTestApp();
+    const { app } = managed;
+    const controller = new AbortController();
+    app.db().run("BEGIN IMMEDIATE");
+    try {
+      const tx = app.withContext(controller.signal).RunInTransaction(() => new Error("unexpected callback"));
+      await Bun.sleep(10);
+      controller.abort();
+      expect((await tx)?.message).toContain("context canceled");
+    } finally {
+      app.db().run("ROLLBACK");
+    }
+    expect(app.RunInTransactionSync(() => null)).toBeNull();
+  });
+
+  it("rejects competing sync writes without blocking the transaction that holds the lock", async () => {
+    await using managed = await newTestApp();
+    const { app } = managed;
+    const record = app.findRecordById("demo2", "llvuca81nly1qls");
+    const started = Promise.withResolvers<void>();
+    const tx = app.RunInTransaction(async (txApp) => {
+      started.resolve();
+      await Bun.sleep(0);
+      return txApp.SaveSync(record);
+    });
+
+    await started.promise;
+    expect(app.withContext({}).SaveSync(record)?.message).toContain("another transaction is active");
+    expect(app.DeleteSync(record)?.message).toContain("another transaction is active");
+    expect(await tx).toBeNull();
+    expect(app.SaveSync(record)).toBeNull();
+
+    const log = new Log();
+    log.id = "tx_sync_log";
+    const auxStarted = Promise.withResolvers<void>();
+    const auxTx = app.AuxRunInTransaction(async (txApp) => {
+      auxStarted.resolve();
+      await Bun.sleep(0);
+      return txApp.AuxSaveSync(log);
+    });
+    await auxStarted.promise;
+    expect(app.withContext({}).AuxSaveSync(log)?.message).toContain("another transaction is active");
+    expect(app.AuxDeleteSync(log)?.message).toContain("another transaction is active");
+    expect(await auxTx).toBeNull();
+    expect(app.auxDb().query("select id from _logs where id = ?").get(log.id)).toEqual({ id: log.id });
+  });
+
   it("isolates overlapping top-level async transactions", async () => {
     const { app, cleanup } = await newTestApp();
     try {

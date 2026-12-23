@@ -1,6 +1,8 @@
 // Ported from pocketbase/core/db_retry.go
 
+import type { Database, SQLQueryBindings } from "bun:sqlite";
 import { defaultBusyTimeoutMs } from "../tools/dbx/connect_pragmas.ts";
+import { DbxDatabase } from "../tools/dbx/database.ts";
 
 // default retries intervals (in ms)
 export const defaultRetryIntervals = [50, 100, 150, 200, 300, 400, 500, 700, 1000];
@@ -69,7 +71,23 @@ export async function baseLockRetry(
   }
 }
 
-// PocketBun-only: avoid blocking a Bun worker while an async model write waits
+// PocketBun-only: retry a single SQLite statement, never the surrounding hooks
+// or transaction callback. Keep context checks on the statement itself.
+export function runWithLockRetry(db: Database, sql: string, values?: SQLQueryBindings[]): Promise<Error | null> {
+  const connection =
+    db instanceof DbxDatabase
+      ? db.unwrap()
+      : {
+          setBusyTimeout: (ms: number) => db.query(`PRAGMA busy_timeout = ${ms}`).get(),
+        };
+  return baseImmediateLockRetry(connection, () => {
+    if (values) db.run(sql, values);
+    else db.run(sql);
+    return null;
+  });
+}
+
+// PocketBun-only: avoid blocking a Bun worker while an async write waits
 // for another SQLite connection, without changing raw or synchronous DB calls.
 export async function baseImmediateLockRetry(db: BusyTimeoutDb, op: (attempt: number) => Error | null): Promise<Error | null> {
   const deadline = performance.now() + immediateRetryTimeoutMs;
@@ -80,6 +98,8 @@ export async function baseImmediateLockRetry(db: BusyTimeoutDb, op: (attempt: nu
     db.setBusyTimeout(0);
     try {
       err = op(attempt);
+    } catch (error) {
+      err = error instanceof Error ? error : new Error(String(error));
     } finally {
       db.setBusyTimeout(defaultBusyTimeoutMs);
     }

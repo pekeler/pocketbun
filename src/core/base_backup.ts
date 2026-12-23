@@ -23,12 +23,17 @@ import {
   LocalStorageDirName,
   LocalTempDirName,
 } from "./base_paths.ts";
+import { withRestoreLocks } from "./db_tx.ts";
 import { BackupEvent } from "./events.ts";
 import { StoreKeyActiveBackup } from "./store.ts";
 import { sendSystemAlertToAllSuperusers } from "./system_alert.ts";
 
 // @todo consider removing after backups refactoring
 const lostFoundDirName = "lost+found";
+
+// A failed local process launch reboots the app in place. Restore the original
+// files first, before bootstrap removes the temporary directory containing them.
+export const restoreBeforeRebootstrap = new WeakMap<App, () => Promise<Error | null>>();
 
 // CreateBackup creates a new backup of the current app pb_data directory.
 //
@@ -370,6 +375,11 @@ export async function RestoreBackup(app: App, name: string): Promise<Error | nul
       if (process.platform === "win32") {
         return new Error("restore is not supported on Windows");
       }
+      // An enclosing transaction would wait on its own queue and hold a
+      // writer lock during extraction and cluster shutdown.
+      if (e.App.IsTransactional()) {
+        return new Error("cannot restore a backup from inside a transaction");
+      }
 
       // make sure that the special temp directory exists
       // note: it needs to be inside the current pb_data to avoid "cross-device link" errors
@@ -434,26 +444,24 @@ export async function RestoreBackup(app: App, name: string): Promise<Error | nul
 
           const oldTempDataDir = join(localTempDir, `old_pb_data_${pseudorandomString(8)}`);
 
-          const replaceErr = await e.App.RunInTransaction((txApp) => {
-            return txApp.AuxRunInTransaction(async (auxApp) => {
-              // move the current pb_data content to a special temp location
-              // that will hold the old data between dirs replace
-              // (the temp dir will be automatically removed on the next app start)
-              try {
-                await MoveDirContentAsync(auxApp.dataDir(), oldTempDataDir, ...e.Exclude);
-              } catch (error) {
-                return new Error(`failed to move the current pb_data content to a temp location: ${(error as Error).message}`);
-              }
+          const replaceErr = await withRestoreLocks(e.App, async () => {
+            // move the current pb_data content to a special temp location
+            // that will hold the old data between dirs replace
+            // (the temp dir will be automatically removed on the next app start)
+            try {
+              await MoveDirContentAsync(e.App.dataDir(), oldTempDataDir, ...e.Exclude);
+            } catch (error) {
+              return new Error(`failed to move the current pb_data content to a temp location: ${(error as Error).message}`);
+            }
 
-              // move the extracted archive content to the app's pb_data
-              try {
-                await MoveDirContentAsync(extractedDataDir, auxApp.dataDir(), ...e.Exclude);
-              } catch (error) {
-                return new Error(`failed to move the extracted archive content to pb_data: ${(error as Error).message}`);
-              }
+            // move the extracted archive content to the app's pb_data
+            try {
+              await MoveDirContentAsync(extractedDataDir, e.App.dataDir(), ...e.Exclude);
+            } catch (error) {
+              return new Error(`failed to move the extracted archive content to pb_data: ${(error as Error).message}`);
+            }
 
-              return null;
-            });
+            return null;
           });
 
           if (replaceErr) {
@@ -461,27 +469,24 @@ export async function RestoreBackup(app: App, name: string): Promise<Error | nul
           }
 
           const revertDataDirChanges = async (): Promise<Error | null> => {
-            return e.App.RunInTransaction((txApp) => {
-              return txApp.AuxRunInTransaction(async (auxApp) => {
-                try {
-                  await MoveDirContentAsync(auxApp.dataDir(), extractedDataDir, ...e.Exclude);
-                } catch (error) {
-                  return new Error(`failed to revert the extracted dir change: ${(error as Error).message}`);
-                }
+            try {
+              await MoveDirContentAsync(e.App.dataDir(), extractedDataDir, ...e.Exclude);
+            } catch (error) {
+              return new Error(`failed to revert the extracted dir change: ${(error as Error).message}`);
+            }
 
-                try {
-                  await MoveDirContentAsync(oldTempDataDir, auxApp.dataDir(), ...e.Exclude);
-                } catch (error) {
-                  return new Error(`failed to revert old pb_data dir change: ${(error as Error).message}`);
-                }
+            try {
+              await MoveDirContentAsync(oldTempDataDir, e.App.dataDir(), ...e.Exclude);
+            } catch (error) {
+              return new Error(`failed to revert old pb_data dir change: ${(error as Error).message}`);
+            }
 
-                return null;
-              });
-            });
+            return null;
           };
 
           // restart the app
           let restartErr: Error | null = null;
+          let rollback: Promise<Error | null> | undefined;
           if (clusterEnabled()) {
             try {
               const { completeClusterRestore } = await import("../internal/cluster/worker.ts");
@@ -491,10 +496,21 @@ export async function RestoreBackup(app: App, name: string): Promise<Error | nul
               restartErr = error instanceof Error ? error : new Error(String(error));
             }
           } else {
-            restartErr = typeof e.App.RestartAsync === "function" ? await e.App.RestartAsync() : e.App.Restart();
+            // After clearBootstrap the connections are closed. Don't reopen
+            // the replacement databases to acquire their transaction queues.
+            restoreBeforeRebootstrap.set(e.App, () => (rollback ??= revertDataDirChanges()));
+            try {
+              restartErr = typeof e.App.RestartAsync === "function" ? await e.App.RestartAsync() : e.App.Restart();
+            } catch (error) {
+              restartErr = error instanceof Error ? error : new Error(String(error));
+            } finally {
+              restoreBeforeRebootstrap.delete(e.App);
+            }
           }
           if (restartErr) {
-            const revertErr = await revertDataDirChanges();
+            // If restart failed before teardown, the live connections still
+            // need serialization. Cancellation must never skip rollback.
+            const revertErr = await (rollback ?? withRestoreLocks(e.App.WithContext(null), revertDataDirChanges));
             if (revertErr) {
               if (clusterEnabled()) {
                 const { abortClusterRestore } = await import("../internal/cluster/worker.ts");
