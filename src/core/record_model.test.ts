@@ -36,6 +36,33 @@ class MockField extends TextField {
   }
 }
 
+it("Record.PostScan snapshots the directly assigned id and current fields", () => {
+  const collection = NewBaseCollection("test_collection");
+  const field = new TextField();
+  field.Name = "test";
+  collection.Fields.Add(field);
+  const record = NewRecord(collection);
+
+  // calling PostScan without id
+  expect(record.PostScan()).toBeInstanceOf(Error);
+  record.id = "test_id";
+  record.Set("test", "abc");
+  expect(record.IsNew()).toBe(true);
+  expect(record.Original().PK()).toBe("");
+  expect(record.Original().Get("test")).toBe("");
+
+  expect(record.PostScan()).toBeNull();
+  expect(record.IsNew()).toBe(false);
+  const original = record.Original();
+  expect(original.PK()).toBe("test_id");
+  expect(original.IsNew()).toBe(false);
+  expect(original.Get("test")).toBe("abc");
+
+  record.id = "updated_id";
+  expect(record.PostScan()).toBeNull();
+  expect(record.Original().Id).toBe("updated_id");
+});
+
 describe("Record.ReplaceModifiers", () => {
   it("applies modifiers without mutating original data", () => {
     const collection = NewBaseCollection("test");

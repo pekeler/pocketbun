@@ -192,6 +192,8 @@ export class Record {
       }
       this.#data = null;
     }
+    // Assigning the public id field directly bypasses the Id setter and #data.
+    this.#originalData.set(FieldNameId, this.id);
     this.markNew(false);
     return null;
   }
