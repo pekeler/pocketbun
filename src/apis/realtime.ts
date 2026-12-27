@@ -5,7 +5,7 @@ import type { App } from "../core/app.ts";
 import type { Collection } from "../core/collection_model.ts";
 import { CollectionTypeAuth } from "../core/collection_model.ts";
 import type { Model } from "../core/db_model.ts";
-import type { RequestInfo } from "../core/event_request.ts";
+import { RequestInfoData, type RequestInfo } from "../core/event_request.ts";
 import { RequestEvent, RequestInfoContextRealtime } from "../core/event_request.ts";
 import { RealtimeConnectRequestEvent, RealtimeMessageEvent, RealtimeSubscribeRequestEvent } from "../core/events.ts";
 import { LogsTableName } from "../core/log_model.ts";
@@ -1175,14 +1175,14 @@ function realtimeBroadcastRecord(
 
         for (const [sub, options] of Object.entries(subs)) {
           // mock request data
-          const requestInfo: RequestInfo = {
+          const requestInfo = new RequestInfoData({
             context: RequestInfoContextRealtime,
             method: "GET",
             query: options.query,
             headers: options.headers,
             body: {},
             auth: clientAuth,
-          };
+          });
 
           if (!realtimeCanAccessRecord(accessCheckApp, record, requestInfo, rule)) {
             continue;

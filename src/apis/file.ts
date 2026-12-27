@@ -2,7 +2,7 @@
 
 import { cpus } from "node:os";
 import { type App, newFilesystemAsync } from "../core/app.ts";
-import type { RequestEvent, RequestInfo } from "../core/event_request.ts";
+import { RequestInfoData, type RequestEvent, type RequestInfo } from "../core/event_request.ts";
 import { RequestInfoContextProtectedFile } from "../core/event_request.ts";
 import { FileDownloadRequestEvent, FileTokenRequestEvent } from "../core/events.ts";
 import { TokenTypeFile } from "../core/record_tokens.ts";
@@ -135,14 +135,14 @@ class FileApi {
         }
       }
 
-      const requestInfo: RequestInfo = {
+      const requestInfo = new RequestInfoData({
         query: originalRequestInfo.query,
         headers: originalRequestInfo.headers,
         body: originalRequestInfo.body,
         method: originalRequestInfo.method,
         context: RequestInfoContextProtectedFile,
         auth: authRecord,
-      };
+      });
 
       const [ok] = event.app.CanAccessRecord(record, requestInfo, record.collection().viewRule);
       if (!ok) {

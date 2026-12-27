@@ -2968,6 +2968,13 @@ server.listen(0, "127.0.0.1", () => console.log(String(server.address().port)));
       users.MFA.Enabled = false;
       await app.Save(users);
 
+      hooksBinds(app, scope);
+      const enrichedAuth: boolean[] = [];
+      scope.onRecordEnrich((e: any) => {
+        enrichedAuth.push(e.requestInfo.hasSuperuserAuth());
+        return e.next();
+      }, "users");
+
       scope.routerAdd("POST", "/custom-auth", (e: any) => {
         const record = e.app.findAuthRecordByEmail("users", "test@example.com");
         return scope.$apis.recordAuthResponse(e, record, "custom");
@@ -2980,7 +2987,40 @@ server.listen(0, "127.0.0.1", () => console.log(String(server.address().port)));
         const body = (await response.json()) as { token: string; record: { email: string } };
         expect(body.token).toBeTruthy();
         expect(body.record.email).toBe("test@example.com");
+        expect(enrichedAuth.at(-1)).toBe(false);
       }
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it("onRecordEnrich runs for a collection tag on every record it enriches", async () => {
+    const { app, cleanup } = await newTestApp();
+    try {
+      const scope: BindScope = {};
+      baseBinds(scope);
+      apisBinds(scope);
+      hooksBinds(app, scope);
+      routerBinds(app, scope);
+
+      const seen: string[] = [];
+      scope.onRecordEnrich((e: any) => {
+        seen.push(e.record.get("email"));
+        return e.next();
+      }, "users");
+
+      scope.routerAdd("GET", "/users", (e: any) => {
+        const records = e.app.findRecordsByFilter("users", "", "", 10, 0);
+        scope.$apis.enrichRecords(e, records);
+        return e.json(200, { count: records.length });
+      });
+
+      const handler = buildServeHandler(app);
+      const response = await handler(new Request("http://127.0.0.1/users"));
+      expect(response.status).toBe(200);
+      const { count } = (await response.json()) as { count: number };
+      expect(count).toBeGreaterThan(0);
+      expect(seen.length).toBe(count);
     } finally {
       await cleanup();
     }
