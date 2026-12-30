@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `$apis.recordAuthResponse()` now works in custom routes with or without an `expand` query ([#13](https://github.com/pekeler/pocketbun/issues/13)). Thanks to [@Fanom2813](https://github.com/pekeler/pocketbun/pull/14).
+
 ## 1.10.0 - 2026-12-30
 
 - Now compatible with PocketBase `v0.44.0` [release notes](https://ganigeorgiev.com/pocketbase/pocketbase/releases?filter=tag%3D%27v0.44.0%27) (upstream commit `150266e`).

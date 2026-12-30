@@ -2959,6 +2959,36 @@ server.listen(0, "127.0.0.1", () => console.log(String(server.address().port)));
     }
   });
 
+  it("$apis recordAuthResponse signs in from a custom route, with and without a query string", async () => {
+    const { app, cleanup } = await newTestApp();
+    try {
+      const scope: BindScope = {};
+      baseBinds(scope);
+      apisBinds(scope);
+      routerBinds(app, scope);
+
+      const users = app.FindCollectionByNameOrId("users");
+      users.MFA.Enabled = false;
+      await app.Save(users);
+
+      scope.routerAdd("POST", "/custom-auth", (e: any) => {
+        const record = e.app.findAuthRecordByEmail("users", "test@example.com");
+        return scope.$apis.recordAuthResponse(e, record, "custom");
+      });
+
+      const handler = buildServeHandler(app);
+      for (const url of ["http://127.0.0.1/custom-auth", "http://127.0.0.1/custom-auth?expand=missing"]) {
+        const response = await handler(new Request(url, { method: "POST" }));
+        expect(response.status).toBe(200);
+        const body = (await response.json()) as { token: string; record: { email: string } };
+        expect(body.token).toBeTruthy();
+        expect(body.record.email).toBe("test@example.com");
+      }
+    } finally {
+      await cleanup();
+    }
+  });
+
   it("filepath binds count", () => {
     const scope: BindScope = {};
     filepathBinds(scope);

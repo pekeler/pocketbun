@@ -134,7 +134,7 @@ export async function RecordAuthResponseWithToken(
 
       authRecord.IgnoreEmailVisibility(true);
 
-      const expands = event.request.url.includes("?") ? event.requestUrl().searchParams.get(expandQueryParam) : null;
+      const expands = event.requestUrl().searchParams.get(expandQueryParam);
       const expandList = expands ? expands.split(",") : [];
       if (expandList.length > 0) {
         const failed = event.app.ExpandRecord(authRecord, expandList, expandFetch(event.app, requestInfo));
