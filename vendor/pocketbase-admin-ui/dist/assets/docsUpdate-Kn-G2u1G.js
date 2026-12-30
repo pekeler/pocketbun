@@ -1,9 +1,9 @@
-import{fullDummyPayload as e,primitivesDummyPayload as n,replaceDummyPayloadPlaceholder as r}from"./docsCreate-CtxPHDTg.js";import{t as i}from"./expandInfo-CJ9aeAaN.js";import{t as a}from"./fieldsInfo-CiLcXgNq.js";function o(o){let s=app.utils.getApiExampleURL(),c=o.updateRule===null,l=o.type===`auth`?[`id`,`password`,`verified`,`email`,`emailVisibility`]:[`id`],u=o.fields?.filter(e=>!e.hidden&&e.type!=`autodate`&&!l.includes(e.name))||[],d={collectionId:o.id,collectionName:o.name},f=[{title:200,value:JSON.stringify(Object.assign(d,app.utils.getDummyFieldsData(o)),null,2)},{title:400,value:`
+import{n,r,t as e}from"./docsCreate-CEBZUer6.js";import{t as i}from"./expandInfo-CJ9aeAaN.js";import{t as a}from"./fieldsInfo-CiLcXgNq.js";function o(o){let s=app.utils.getApiExampleURL(),c=o.updateRule===null,l=o.type===`auth`?[`id`,`password`,`verified`,`email`,`emailVisibility`]:[`id`],u=o.fields?.filter(n=>!n.hidden&&n.type!=`autodate`&&!l.includes(n.name))||[],d={collectionId:o.id,collectionName:o.name},f=[{title:200,value:JSON.stringify(Object.assign(d,app.utils.getDummyFieldsData(o)),null,2)},{title:400,value:`
                 {
                   "status": 400,
                   "message": "Failed to create record.",
                   "data": {
-                    "${u.find(e=>!e.primaryKey)?.name||`someField`}": {
+                    "${u.find(n=>!n.primaryKey)?.name||`someField`}": {
                       "code": "validation_required",
                       "message": "Missing required value."
                     }

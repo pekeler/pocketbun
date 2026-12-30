@@ -94,6 +94,7 @@ import {
 } from "../../tools/dbx/expr.ts";
 import { NewFileFromBytes, NewFileFromMultipart, NewFileFromPath, NewFileFromPathAsync } from "../../tools/filesystem/file.ts";
 import { NewLocal, NewS3 } from "../../tools/filesystem/filesystem.ts";
+import { camelize, sentenize, singularize, slugify, snakecase, ucFirst } from "../../tools/inflector/inflector.ts";
 import {
   ApiError,
   NewBadRequestError,
@@ -2077,6 +2078,11 @@ export function mailsBinds(target: BindTarget): void {
   };
 }
 
+// BindInflector registers the $inflector namespace.
+export function inflectorBinds(target: BindTarget): void {
+  target.$inflector = { ucFirst, sentenize, snakecase, camelize, slugify, singularize };
+}
+
 export function securityBinds(target: BindTarget): void {
   target.$security = {
     md5: MD5,
@@ -2944,6 +2950,7 @@ export interface CoreBindings extends FieldConstructors {
 export const BindCore = baseBinds;
 export const BindDbx = dbxBinds;
 export const BindMails = mailsBinds;
+export const BindInflector = inflectorBinds;
 export const BindSecurity = securityBinds;
 export const BindFilesystem = filesystemBinds;
 export const BindFilepath = filepathBinds;

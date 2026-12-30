@@ -5,7 +5,7 @@
 
 PocketBun is a port of [PocketBase](https://pocketbase.io) to TypeScript/Bun.
 
-**Compatible with PocketBase `v0.43.3`.** Run `pocketbun --version` to see both versions for your installation.
+**Compatible with PocketBase `v0.44.0`.** Run `pocketbun --version` to see both versions for your installation.
 
 > PocketBase is an open source Go backend that includes:
 > 

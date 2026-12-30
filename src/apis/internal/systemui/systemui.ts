@@ -24,16 +24,30 @@ export function RenderOAuth2RedirectConfirm(data: Record<string, string>): strin
     <h3>{{ .PageTitle }}</h3>
 
     <main class="m-t-base txt-lg">
-        <p>We need an extra confirmation to ensure that it was you who initiated the request.</p>
-        <p>The client IP (<strong>{{ .ConnectionIP }}</strong>) that started the authentication is different from the one that was just authorized (<strong>{{ .RedirectIP }}</strong>).</p>
-        <p><strong>If you don't recognize the above IP addresses, please cancel the authentication.</strong></p>
+        ${
+          !data.ConnectionIP || data.ConnectionIP === data.RedirectIP
+            ? `
+            <p>The host that initiated the authentication differs from the redirect.</p>
+            <p><strong>If you don't trust the origin of the request, please cancel the authentication.</strong></p>
+        `
+            : `
+            <p>We need an extra confirmation to ensure that it was you who initiated the request.</p>
+            <p>The client IP (<strong>{{ .ConnectionIP }}</strong>) that started the authentication is different from the one that was just authorized (<strong>{{ .RedirectIP }}</strong>).</p>
+            <p><strong>If you don't recognize the above IP addresses, please cancel the authentication.</strong></p>
+        `
+        }
     </main>
 
     <form action="/api/oauth2-redirect/confirm" method="POST" class="wrapper sm m-t-base">
         <input type="hidden" name="state" value="{{ .State }}">
-        <div><button type="submit" name="key" value="{{ .Key }}" class="btn lg block">Confirm authentication</button></div>
-        <br>
-        <div><button type="submit" class="btn lg block transparent danger">Cancel authentication</button></div>
+        <div class="grid">
+            <div class="col-sm-6">
+                <button type="submit" class="btn lg block outline danger">Cancel authentication</button>
+            </div>
+            <div class="col-sm-6">
+                <button type="submit" name="key" value="{{ .Key }}" class="btn lg block">Confirm authentication</button>
+            </div>
+        </div>
     </nav>
 </div>`,
     data,

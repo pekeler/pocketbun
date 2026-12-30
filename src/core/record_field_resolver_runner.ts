@@ -642,6 +642,8 @@ class Runner {
       result.multiMatchSubquery = this.multiMatch;
     }
 
+    // allow querying only auth records with emails marked as public
+    // (@todo reevaluate after the driver switch to apply it for sort too)
     if (field.name === FieldNameEmail && !this.resolver.allowHiddenFields && collection.type === "auth") {
       result.afterBuild = (expr) => ({
         sql: `((${expr.sql}) AND ([[${this.activeTableAlias}.${FieldNameEmailVisibility}]] = TRUE))`,

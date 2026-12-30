@@ -1,7 +1,7 @@
 // Ported from pocketbase/tools/auth/notion.go
 
 import { ParseDateTime } from "../types/index.ts";
-import { AuthUser, type OAuth2Token, Providers, wrapFactory } from "./auth.ts";
+import { AuthUser, type OAuth2Token, Providers, toUsername, wrapFactory } from "./auth.ts";
 import { BaseProvider } from "./base_provider.ts";
 
 // NameNotion is the unique name of the Notion provider.
@@ -31,6 +31,7 @@ export class Notion extends BaseProvider {
     const user = new AuthUser({
       Id: extracted.Bot.Owner.User.Id,
       Name: extracted.Bot.Owner.User.Name,
+      Username: toUsername(extracted.Bot.Owner.User.Name),
       Email: extracted.Bot.Owner.User.Person.Email,
       AvatarURL: extracted.Bot.Owner.User.AvatarURL,
       RawUser: rawUser,

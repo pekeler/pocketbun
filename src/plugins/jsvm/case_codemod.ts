@@ -43,6 +43,7 @@ const exactLegacyNames = new Map([
   ["BindDbx", "bindDbx"],
   ["BindMails", "bindMails"],
   ["BindSecurity", "bindSecurity"],
+  ["BindInflector", "bindInflector"],
   ["BindFilesystem", "bindFilesystem"],
   ["BindFilepath", "bindFilepath"],
   ["BindOS", "bindOS"],

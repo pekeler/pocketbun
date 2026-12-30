@@ -10,7 +10,7 @@ import { RequestEvent, RequestInfoContextRealtime } from "../core/event_request.
 import { RealtimeConnectRequestEvent, RealtimeMessageEvent, RealtimeSubscribeRequestEvent } from "../core/events.ts";
 import { LogsTableName } from "../core/log_model.ts";
 import { RecordFieldResolver } from "../core/record_field_resolver.ts";
-import { Record as RecordModel } from "../core/record_model.ts";
+import { FieldNameTokenKey, Record as RecordModel } from "../core/record_model.ts";
 import type { RecordProxy } from "../core/record_proxy.ts";
 import {
   clusterEnabled,
@@ -52,6 +52,8 @@ export const RealtimeClientAuthKey = "auth";
 // RealtimeClientIPKey is the name of the realtime client store key
 // that holds the IP of the client that initialized the realtime connection.
 export const RealtimeClientIPKey = "pbRealtimeClientIP";
+export const oauth2SubscriptionTopic = "@oauth2";
+export const oauth2RequireConfirmationStoreKey = "@oauth2RequireConfirmation";
 
 const expandQueryParam = "expand";
 const fieldsQueryParam = "fields";
@@ -323,6 +325,17 @@ async function applyRealtimeSubscriptions(event: RequestEvent, form: RealtimeSub
 
     // subscribe to the new subscriptions
     e.Client.Subscribe(...e.Subscriptions);
+
+    // Extra guard for modern browsers to require OAuth2 redirect confirmation
+    // in case the origin of the request is from a different host.
+    if (e.Client.HasSubscription(oauth2SubscriptionTopic)) {
+      const site = e.RequestEvent.request.headers.get("sec-fetch-site");
+      if (site && site !== "same-origin" && site !== "same-site") {
+        e.Client.Set(oauth2RequireConfirmationStoreKey, true);
+      } else {
+        e.Client.Unset(oauth2RequireConfirmationStoreKey);
+      }
+    }
 
     e.App.Logger().Debug("Realtime subscriptions updated", "clientId", e.Client.Id(), "subscriptions", e.Subscriptions);
 
@@ -787,31 +800,65 @@ export function encodeClusterRealtimeRecord(record: RecordModel): string | null 
   }
 }
 
-export function decodeClusterRealtimeRecord(app: App, collectionId: string, recordJson: string): RecordModel {
+export function decodeClusterRealtimeRecord(
+  app: App,
+  collectionId: string,
+  recordJson: string,
+  originalTokenKey?: string,
+): RecordModel {
   const collection = app.FindCachedCollectionByNameOrId(collectionId);
   const data = JSON.parse(recordJson) as unknown;
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     throw new Error("Invalid cluster realtime record snapshot");
   }
-  return RecordModel.fromRow(collection, data as Record<string, unknown>);
+  const row = data as Record<string, unknown>;
+  if (originalTokenKey && collection.IsAuth()) {
+    // Fresh() copies both states for each subscriber, including before enrich hooks.
+    const currentTokenKey = row[FieldNameTokenKey];
+    row[FieldNameTokenKey] = originalTokenKey;
+    const record = RecordModel.fromRow(collection, row);
+    record.SetRaw(FieldNameTokenKey, currentTokenKey);
+    return record;
+  }
+  return RecordModel.fromRow(collection, row);
 }
 
-function publishClusterRecordEvent(app: App, action: "create" | "update", record: RecordModel): void {
-  if (!clusterEnabled()) {
-    return;
-  }
+export function encodeClusterRecordEvent(
+  action: "create" | "update",
+  record: RecordModel,
+): Extract<ClusterRealtimeEvent, { kind: "record" }> | null {
   const recordJson = encodeClusterRealtimeRecord(record);
   if (!recordJson) {
-    app.Logger().Debug("Failed to encode cluster realtime record", "id", record.Id, "action", action);
-    return;
+    return null;
   }
-  publishClusterRealtimeEvent(app, {
+  const event: ClusterRealtimeEvent = {
     kind: "record",
     eventId: crypto.randomUUID(),
     action,
     collectionId: record.collection().Id,
     recordJson,
-  });
+  };
+  // DBExport only contains current values. Carry the prior key only for rotations
+  // so sibling workers can apply the same tokenKeyChanged visibility rules.
+  if (action === "update" && record.collection().IsAuth() && !record.IsNew()) {
+    const originalTokenKey = record.Original().TokenKey();
+    if (originalTokenKey && originalTokenKey !== record.TokenKey()) {
+      event.originalTokenKey = originalTokenKey;
+    }
+  }
+  return event;
+}
+
+function publishClusterRecordEvent(app: App, action: "create" | "update", record: RecordModel): void {
+  if (!clusterEnabled() || !hasRemoteClusterRealtimeClients()) {
+    return;
+  }
+  const event = encodeClusterRecordEvent(action, record);
+  if (!event) {
+    app.Logger().Debug("Failed to encode cluster realtime record", "id", record.Id, "action", action);
+    return;
+  }
+  publishClusterRealtimeEvent(app, event);
 }
 
 function publishClusterRealtimeEvent(app: App, event: ClusterRealtimeEvent): void {
@@ -927,7 +974,7 @@ function scheduleClusterRealtimePublish(app: App, state: ClusterRealtimeTranspor
 async function deliverClusterRealtimeEvent(app: App, event: ClusterRealtimeEvent): Promise<void> {
   switch (event.kind) {
     case "record": {
-      const record = decodeClusterRealtimeRecord(app, event.collectionId, event.recordJson);
+      const record = decodeClusterRealtimeRecord(app, event.collectionId, event.recordJson, event.originalTokenKey);
       const err = realtimeBroadcastRecord(app, event.action, record, false);
       if (err) {
         throw err;
@@ -1481,16 +1528,20 @@ async function waitForRealtimeMessages(event: RealtimeConnectRequestEvent, write
       client.Discard();
     }
   }, realtimeSSEKeepaliveIntervalMs);
-  const maxDeadline = Date.now() + event.MaxTimeout;
+  const start = Date.now();
+  const maxDeadline = start + event.MaxTimeout;
+  let idleDeadline = start + event.IdleTimeout;
 
   try {
     while (true) {
-      const winner = await waitForRealtimeMessage(
-        iterator,
-        event.RequestEvent.request.signal,
-        event.IdleTimeout,
-        Math.max(0, maxDeadline - Date.now()),
-      );
+      const now = Date.now();
+      // A queued message resolves before a zero-delay timer can fire.
+      const winner =
+        now >= idleDeadline
+          ? { type: "idle" as const }
+          : now >= maxDeadline
+            ? { type: "max" as const }
+            : await waitForRealtimeMessage(iterator, event.RequestEvent.request.signal, idleDeadline - now, maxDeadline - now);
 
       if (winner.type === "idle") {
         event.App.Logger().Debug("Realtime connection closed (idle timeout)", "clientId", client.Id());
@@ -1532,6 +1583,10 @@ async function waitForRealtimeMessages(event: RealtimeConnectRequestEvent, write
           msgErr.message,
         );
         return;
+      }
+      // Exclude OAuth2 clients from extending the idle timeout.
+      if (!client.HasSubscription(oauth2SubscriptionTopic)) {
+        idleDeadline = Date.now() + event.IdleTimeout;
       }
     }
   } finally {

@@ -23,6 +23,8 @@ import {
   bindForms,
   BindHTTP,
   bindHTTP,
+  BindInflector,
+  bindInflector,
   BindMails,
   bindMails,
   BindOS,
@@ -76,6 +78,7 @@ import {
   BindFilesystem as InternalBindFilesystem,
   BindForms as InternalBindForms,
   BindHTTP as InternalBindHTTP,
+  BindInflector as InternalBindInflector,
   BindMails as InternalBindMails,
   BindOS as InternalBindOS,
   BindSecurity as InternalBindSecurity,
@@ -167,6 +170,7 @@ describe("public api types", () => {
     expect(bindDbx).toBe(InternalBindDbx);
     expect(bindMails).toBe(InternalBindMails);
     expect(bindSecurity).toBe(InternalBindSecurity);
+    expect(bindInflector).toBe(InternalBindInflector);
     expect(bindFilesystem).toBe(InternalBindFilesystem);
     expect(bindFilepath).toBe(InternalBindFilepath);
     expect(bindOS).toBe(InternalBindOS);
@@ -178,6 +182,7 @@ describe("public api types", () => {
     expect(BindDbx).toBe(InternalBindDbx);
     expect(BindMails).toBe(InternalBindMails);
     expect(BindSecurity).toBe(InternalBindSecurity);
+    expect(BindInflector).toBe(InternalBindInflector);
     expect(BindFilesystem).toBe(InternalBindFilesystem);
     expect(BindFilepath).toBe(InternalBindFilepath);
     expect(BindOS).toBe(InternalBindOS);

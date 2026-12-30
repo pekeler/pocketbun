@@ -39,6 +39,7 @@ describe("google provider", () => {
 
     expect(user.Id).toBe("user_1");
     expect(user.Name).toBe("Google User");
+    expect(user.Username).toBe("googleuser");
     expect(user.AvatarURL).toBe("https://example.com/avatar.png");
     expect(user.Email).toBe("verified@example.com");
     expect(user.AccessToken).toBe("access_1");

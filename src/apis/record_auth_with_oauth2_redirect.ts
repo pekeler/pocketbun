@@ -14,9 +14,8 @@ import {
   RenderOAuth2RedirectSuccess,
 } from "./internal/systemui/systemui.ts";
 import { checkRateLimit } from "./middlewares_rate_limit.ts";
-import { RealtimeClientIPKey } from "./realtime.ts";
+import { oauth2RequireConfirmationStoreKey, oauth2SubscriptionTopic, RealtimeClientIPKey } from "./realtime.ts";
 
-const oauth2SubscriptionTopic = "@oauth2";
 const oauth2RedirectAppleNameStoreKeyPrefix = "@redirect_name_";
 type OAuth2RedirectData = { State: string; Code: string; Error: string; AppleUser: string };
 type RedirectOperation = { data: OAuth2RedirectData; key?: string; limited?: boolean };
@@ -127,9 +126,9 @@ function processRedirect(app: App, client: Client, requestIP: string, operation:
     }
   } else if (data.Code && !data.Error) {
     // Ask for manual confirmation to minimize XSRF attack vectors.
-    // Custom clients without a connection IP remain exempt for backwards compatibility.
-    const connectionIP = client.Get(RealtimeClientIPKey);
-    if (typeof connectionIP === "string" && connectionIP && connectionIP !== requestIP) {
+    const ip = client.Get(RealtimeClientIPKey);
+    const connectionIP = typeof ip === "string" ? ip : "";
+    if (client.Get(oauth2RequireConfirmationStoreKey) === true || (connectionIP && connectionIP !== requestIP)) {
       const key = randomString(50);
       client.Set(key, data);
       return {

@@ -24,6 +24,7 @@ import {
   FieldNameId,
   FieldNamePassword,
   FieldNameTokenKey,
+  FieldNameTokenKeyChanged,
   FieldNameVerified,
 } from "./field.ts";
 import { BoolField } from "./field_bool.ts";
@@ -37,7 +38,7 @@ import { Equal } from "./validators/equal.ts";
 import { ErrUnsupportedValueType, joinValidationErrors } from "./validators/index.ts";
 
 const collectionNameRegex = /^\w+$/;
-const reservedAuthKeys = ["passwordConfirm", "oldPassword"];
+const reservedAuthKeys = ["passwordConfirm", "oldPassword", FieldNameTokenKeyChanged];
 
 export async function validateCollection(app: App, collection: Collection, original: Collection | null): Promise<Error | null> {
   const validator = new CollectionValidator(app, collection, original);
@@ -675,20 +676,20 @@ class CollectionValidator {
       return null;
     }
 
-    const passwordField = value.GetByName(FieldNamePassword);
-    if (!(passwordField instanceof PasswordField)) {
-      return newError("validation_missing_password_field", 'System "password" field is required.');
-    }
-    if (!passwordField.Hidden || !passwordField.System) {
-      return new ValidationErrors({ [FieldNamePassword]: ErrMustBeSystemAndHidden });
-    }
-
     const tokenKeyField = value.GetByName(FieldNameTokenKey);
     if (!(tokenKeyField instanceof TextField)) {
       return newError("validation_missing_tokenKey_field", 'System "tokenKey" field is required.');
     }
     if (!tokenKeyField.Hidden || !tokenKeyField.System) {
       return new ValidationErrors({ [FieldNameTokenKey]: ErrMustBeSystemAndHidden });
+    }
+
+    const passwordField = value.GetByName(FieldNamePassword);
+    if (!(passwordField instanceof PasswordField)) {
+      return newError("validation_missing_password_field", 'System "password" field is required.');
+    }
+    if (!passwordField.Hidden || !passwordField.System) {
+      return new ValidationErrors({ [FieldNamePassword]: ErrMustBeSystemAndHidden });
     }
 
     const emailField = value.GetByName(FieldNameEmail);

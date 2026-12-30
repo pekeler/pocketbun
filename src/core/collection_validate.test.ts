@@ -834,6 +834,17 @@ describe("collection validate", () => {
         expectedErrors: ["fields"],
       },
       {
+        name: "with reserved auth only field name (tokenKeyChanged)",
+        collection: () => {
+          const c = NewAuthCollection("new_auth");
+          const field = new TextField();
+          field.Name = "tokenKeyChanged";
+          c.Fields.Add(field);
+          return c;
+        },
+        expectedErrors: ["fields"],
+      },
+      {
         name: "with invalid password auth field options (1)",
         collection: () => {
           const c = NewAuthCollection("new_auth");

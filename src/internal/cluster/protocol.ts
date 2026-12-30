@@ -94,7 +94,14 @@ export type CoordinatorResponseMessage = {
 };
 
 export type RealtimeBroadcastEvent =
-  | { kind: "record"; eventId: string; action: "create" | "update"; collectionId: string; recordJson: string }
+  | {
+      kind: "record";
+      eventId: string;
+      action: "create" | "update";
+      collectionId: string;
+      recordJson: string;
+      originalTokenKey?: string;
+    }
   | { kind: "delete.commit" | "delete.abort"; eventId: string }
   | { kind: "auth.record-update"; collectionId: string; recordJson: string }
   | { kind: "auth.record-delete"; collectionName: string; recordId: string }
@@ -334,6 +341,7 @@ function isRealtimeBroadcastEvent(value: unknown): value is RealtimeBroadcastEve
     return (
       isNonEmptyString(value.eventId) &&
       (value.action === "create" || value.action === "update") &&
+      (value.originalTokenKey === undefined || (value.action === "update" && isNonEmptyString(value.originalTokenKey))) &&
       isNonEmptyString(value.collectionId) &&
       isNonEmptyString(value.recordJson)
     );

@@ -2209,7 +2209,7 @@ describe("record CRUD create", () => {
         '"emailVisibility":true',
         '"verified":true',
       ],
-      notExpectedContent: ['"tokenKey"', '"password"', '"passwordConfirm"'],
+      notExpectedContent: ['"tokenKey"', '"tokenKeyChanged"', '"password"', '"passwordConfirm"'],
       expectedEvents: {
         "*": 0,
         OnRecordCreateRequest: 1,
@@ -3706,6 +3706,38 @@ describe("record CRUD exact totals COUNT(*) parity", () => {
 });
 
 describe("record CRUD flat fields projection parity", () => {
+  it("reports password rotation on auth updates only when tokenKeyChanged is requested", async () => {
+    const { app, cleanup } = await newTestApp();
+    try {
+      const user = NewRecord(app.FindCachedCollectionByNameOrId("users"));
+      user.SetEmail("rotation@example.com");
+      user.SetPassword("initial-password");
+      expect(await app.Save(user)).toBeNull();
+      expect(user.PublicExport()).not.toHaveProperty("tokenKeyChanged");
+
+      const handler = buildServeHandler(app);
+      const update = async (query: string, password: string) => {
+        const response = await handler(
+          new Request(`http://localhost/api/collections/users/records/${user.Id}${query}`, {
+            method: "PATCH",
+            headers: { Authorization: superuserToken, "Content-Type": "application/json" },
+            body: JSON.stringify({ password, passwordConfirm: password }),
+          }),
+        );
+        expect(response.status).toBe(200);
+        return response.json();
+      };
+
+      const full = await update("", "first-password");
+      expect(full).toMatchObject({ id: user.Id, tokenKeyChanged: true });
+      expect(full).not.toHaveProperty("tokenKey");
+      expect(await update("?fields=id,tokenKeyChanged", "second-password")).toEqual({ id: user.Id, tokenKeyChanged: true });
+      expect(await update("?fields=id", "third-password")).toEqual({ id: user.Id });
+    } finally {
+      await cleanup();
+    }
+  });
+
   it("matches Pick() byte-for-byte across list, view, auth visibility, hidden fields, expand, create, and update", async () => {
     const { app, cleanup } = await newTestApp();
     try {

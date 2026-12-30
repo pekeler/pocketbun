@@ -958,3 +958,31 @@ it("creates a record with multiple file fields", async () => {
     await cleanup();
   }
 });
+
+it("invalid new record IDs and duplicate IDs cannot overwrite existing files", async () => {
+  const { app, cleanup } = await newTestApp();
+  try {
+    const demo = app.FindCollectionByNameOrId("demo1");
+    const existing = app.FindFirstRecordByFilter(demo, "file_one != '' && file_many:length=0");
+    const name = existing.GetString("file_one");
+    const invalid = NewRecord(demo);
+    invalid.Set("id", existing.Id + "/" + name);
+    invalid.Set("file_one", NewFileFromBytes(new TextEncoder().encode("test"), "new1.txt"));
+    expect(await app.Save(invalid)).toBeInstanceOf(Error);
+    await checkRecordFiles(app, existing, [name]);
+    await checkRecordFiles(app, invalid, []);
+    const duplicate = NewRecord(demo);
+    duplicate.Set("id", existing.Id);
+    const file = NewFileFromBytes(new TextEncoder().encode("existing_id"), "new1.txt");
+    file.Name = name;
+    duplicate.Set("file_one", file);
+    expect(await app.Save(duplicate)).toBeInstanceOf(Error);
+    await using fsys = app.NewFilesystem();
+    using reader = await fsys.GetReader(existing.BaseFilesPath() + "/" + name);
+    const content = new TextDecoder().decode(reader.readAll());
+    expect(content).not.toBe("");
+    expect(content).not.toContain("existing_id");
+  } finally {
+    await cleanup();
+  }
+});

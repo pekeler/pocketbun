@@ -959,6 +959,24 @@ declare namespace $security {
 }
 
 // -------------------------------------------------------------------
+// inflectorBinds
+// -------------------------------------------------------------------
+
+/**
+ * `$inflector` defines utils for common string transformations.
+ *
+ * @group PocketBase
+ */
+declare namespace $inflector {
+  function ucFirst(str: string): string;
+  function sentenize(str: string): string;
+  function snakecase(str: string): string;
+  function camelize(str: string): string;
+  function slugify(str: string, delimiter: string): string;
+  function singularize(str: string): string;
+}
+
+// -------------------------------------------------------------------
 // filesystemBinds
 // -------------------------------------------------------------------
 

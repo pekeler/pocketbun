@@ -1,7 +1,7 @@
 // Ported from pocketbase/tools/inflector/inflector_test.go
 
 import { describe, expect, it } from "bun:test";
-import { camelize, columnify, sanitize, sentenize, snakecase, ucFirst } from "./inflector.ts";
+import { camelize, columnify, sanitize, sentenize, slugify, snakecase, ucFirst } from "./inflector.ts";
 
 describe("inflector", () => {
   it("ucFirst", () => {
@@ -10,6 +10,9 @@ describe("inflector", () => {
       { val: " ", expected: " " },
       { val: "Test", expected: "Test" },
       { val: "test", expected: "Test" },
+      { val: "дата", expected: "Дата" },
+      { val: "ßeta", expected: "ßeta" },
+      { val: "𐐨", expected: "𐐀" },
       { val: "test test2", expected: "Test test2" },
     ];
 
@@ -103,6 +106,9 @@ describe("inflector", () => {
       { val: " ", expected: "" },
       { val: "Test", expected: "Test" },
       { val: "test", expected: "Test" },
+      { val: "дата", expected: "Дата" },
+      { val: "ßeta", expected: "ßeta" },
+      { val: "𐐨", expected: "𐐀" },
       { val: "testTest2", expected: "TestTest2" },
       { val: "TestTest2", expected: "TestTest2" },
       { val: "test test2", expected: "TestTest2" },
@@ -127,3 +133,19 @@ function tryCall<T>(fn: () => T): { value: T | null; error: unknown } {
     return { value: null, error };
   }
 }
+
+it.each([
+  ["", "_", ""],
+  ["   ", "_", ""],
+  ["!@#$%^", "_", ""],
+  ["abc123", "_", "abc123"],
+  ["__a_B___C!@#d$%^", "_", "a_b_c_d"],
+  ["Hello, world!", "-", "hello-world"],
+  ["İstanbul", "-", "istanbul"],
+  ["Здравей, свят!", "-", "zdravei-svqt"],
+  ["ЗДРАВЕЙ, СВЯТ 123", "", "zdraveisvqt123"],
+  ["Hola, ¿cómo estás?", "-", "hola-como-estas"],
+  ["Αχιλλέας Αικατερίνη", ".", "achilleas.aikaterini"],
+])("slugify %s", (value, delimiter, expected) => {
+  expect(slugify(value, delimiter)).toBe(expected);
+});

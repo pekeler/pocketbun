@@ -43,6 +43,7 @@ import {
   BindFilesystem,
   BindForms,
   BindHTTP,
+  BindInflector,
   BindMails,
   BindOS,
   BindSecurity,
@@ -53,6 +54,7 @@ import {
   formsBinds,
   hooksBinds,
   httpClientBinds,
+  inflectorBinds,
   mailsBinds,
   osBinds,
   routerBinds,
@@ -383,6 +385,7 @@ describe("jsvm binds", () => {
     expect(BindCore).toBe(baseBinds);
     expect(BindDbx).toBe(dbxBinds);
     expect(BindSecurity).toBe(securityBinds);
+    expect(BindInflector).toBe(inflectorBinds);
     expect(BindOS).toBe(osBinds);
     expect(BindFilepath).toBe(filepathBinds);
     expect(BindHTTP).toBe(httpClientBinds);
@@ -3102,4 +3105,17 @@ it("TimeoutContext handles long deadlines and preserves its first terminal error
   } finally {
     long.cancel();
   }
+});
+
+it("binds the six $inflector methods", () => {
+  const scope: BindScope = {};
+  inflectorBinds(scope);
+  const api = scope.$inflector;
+  expect(countKeys(api)).toBe(6);
+  expect(api.ucFirst("abc")).toBe("Abc");
+  expect(api.sentenize(" hello world")).toBe("Hello world.");
+  expect(api.snakecase("myTestDB")).toBe("my_test_db");
+  expect(api.camelize("send_email")).toBe("SendEmail");
+  expect(api.slugify("Здравей свят!", ".")).toBe("zdravei.svqt");
+  expect(api.singularize("people")).toBe("person");
 });

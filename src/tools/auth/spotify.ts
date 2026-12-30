@@ -1,7 +1,7 @@
 // Ported from pocketbase/tools/auth/spotify.go
 
 import { ParseDateTime } from "../types/index.ts";
-import { AuthUser, type OAuth2Token, Providers, wrapFactory } from "./auth.ts";
+import { AuthUser, type OAuth2Token, Providers, toUsername, wrapFactory } from "./auth.ts";
 import { BaseProvider } from "./base_provider.ts";
 
 // NameSpotify is the unique name of the Spotify provider.
@@ -33,6 +33,7 @@ export class Spotify extends BaseProvider {
     const user = new AuthUser({
       Id: extracted.Id,
       Name: extracted.Name,
+      Username: toUsername(extracted.Name),
       RawUser: rawUser,
       AccessToken: resolveTokenString(token, "accessToken", "access_token"),
       RefreshToken: resolveTokenString(token, "refreshToken", "refresh_token"),

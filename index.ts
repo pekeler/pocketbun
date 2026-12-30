@@ -34,6 +34,7 @@ import {
   BindFilepath,
   BindForms,
   BindHTTP,
+  BindInflector,
   BindMails,
   BindOS,
   BindSecurity,
@@ -186,15 +187,29 @@ export {
   bindFilepath,
   bindForms,
   bindHTTP,
+  bindInflector,
   bindMails,
   bindOS,
   bindSecurity,
 };
-export { BindApis, BindCore, BindDbx, BindFilesystem, BindFilepath, BindForms, BindHTTP, BindMails, BindOS, BindSecurity };
+export {
+  BindApis,
+  BindCore,
+  BindDbx,
+  BindFilesystem,
+  BindFilepath,
+  BindForms,
+  BindHTTP,
+  BindInflector,
+  BindMails,
+  BindOS,
+  BindSecurity,
+};
 const bindCore = BindCore;
 const bindDbx = BindDbx;
 const bindMails = BindMails;
 const bindSecurity = BindSecurity;
+const bindInflector = BindInflector;
 const bindFilesystem = BindFilesystem;
 const bindFilepath = BindFilepath;
 const bindOS = BindOS;

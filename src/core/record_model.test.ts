@@ -253,3 +253,22 @@ describe("Record JSON serialization", () => {
     expect(canFastExportRecord(record)).toBe(true);
   });
 });
+
+it("exports tokenKeyChanged only after token rotation unless hidden", async () => {
+  const { app, cleanup } = await newTestApp();
+  try {
+    const record = app.FindAuthRecordByEmail("nologin", "test@example.com");
+    record.Set("name", "test_new");
+    expect(await app.Save(record)).toBeNull();
+    expect(record.PublicExport()).not.toHaveProperty("tokenKeyChanged");
+    record.RefreshTokenKey();
+    expect(await app.Save(record)).toBeNull();
+    expect(record.PublicExport().tokenKeyChanged).toBe(true);
+    record.RefreshTokenKey();
+    expect(await app.Save(record)).toBeNull();
+    record.Hide("tokenKeyChanged");
+    expect(record.PublicExport()).not.toHaveProperty("tokenKeyChanged");
+  } finally {
+    await cleanup();
+  }
+});

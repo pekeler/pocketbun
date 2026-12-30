@@ -1,7 +1,7 @@
 // Ported from pocketbase/tools/auth/facebook.go
 
 import { ParseDateTime } from "../types/index.ts";
-import { AuthUser, type OAuth2Token, Providers, wrapFactory } from "./auth.ts";
+import { AuthUser, type OAuth2Token, Providers, toUsername, wrapFactory } from "./auth.ts";
 import { BaseProvider } from "./base_provider.ts";
 
 // NameFacebook is the unique name of the Facebook provider.
@@ -33,6 +33,7 @@ export class Facebook extends BaseProvider {
     const user = new AuthUser({
       Id: extracted.Id,
       Name: extracted.Name,
+      Username: toUsername(extracted.Name),
       Email: extracted.Email,
       AvatarURL: extracted.Picture.Data.Url,
       RawUser: rawUser,

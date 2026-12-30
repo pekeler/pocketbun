@@ -18,6 +18,7 @@ import {
   formsBinds,
   hooksBinds,
   httpClientBinds,
+  inflectorBinds,
   mailsBinds,
   osBinds,
   routerBinds,
@@ -375,6 +376,7 @@ function makeHookScope(app: Awaited<ReturnType<typeof newTestApp>>["app"]): Bind
   dbxBinds(scope);
   filesystemBinds(scope);
   securityBinds(scope);
+  inflectorBinds(scope);
   osBinds(scope);
   filepathBinds(scope);
   httpClientBinds(scope);
@@ -394,6 +396,7 @@ function makeMigrationScope(app: Awaited<ReturnType<typeof newTestApp>>["app"]):
   baseBinds(scope);
   dbxBinds(scope);
   securityBinds(scope);
+  inflectorBinds(scope);
   osBinds(scope);
   filepathBinds(scope);
   httpClientBinds(scope);

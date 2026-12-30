@@ -64,6 +64,25 @@ describe("cluster protocol", () => {
     ).toBeNull();
   });
 
+  it("accepts a previous token key only on realtime updates with a nonempty string", () => {
+    const parse = (action: string, originalTokenKey: unknown) =>
+      parseClusterMessage({
+        version: ClusterProtocolVersion,
+        kind: "coordinator.delivery",
+        token: "secret",
+        requestId: "rotation",
+        operation: {
+          kind: "realtime.publish",
+          events: [{ kind: "record", eventId: "event", collectionId: "users", recordJson: "{}", action, originalTokenKey }],
+        },
+      });
+    expect(parse("update", "previous")).not.toBeNull();
+    expect(parse("update", undefined)).not.toBeNull();
+    expect(parse("create", "previous")).toBeNull();
+    expect(parse("update", "")).toBeNull();
+    expect(parse("update", true)).toBeNull();
+  });
+
   it("validates concrete coordinator requests and responses", () => {
     const operations = [
       {

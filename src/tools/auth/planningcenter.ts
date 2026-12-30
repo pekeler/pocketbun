@@ -1,7 +1,7 @@
 // Ported from pocketbase/tools/auth/planningcenter.go
 
 import { ParseDateTime } from "../types/index.ts";
-import { AuthUser, type OAuth2Token, Providers, wrapFactory } from "./auth.ts";
+import { AuthUser, type OAuth2Token, Providers, toUsername, wrapFactory } from "./auth.ts";
 import { BaseProvider } from "./base_provider.ts";
 
 // NamePlanningcenter is the unique name of the Planningcenter provider.
@@ -37,6 +37,7 @@ export class Planningcenter extends BaseProvider {
     const user = new AuthUser({
       Id: extracted.Data.Id,
       Name: extracted.Data.Attributes.Name,
+      Username: toUsername(extracted.Data.Attributes.Name),
       AvatarURL: extracted.Data.Attributes.AvatarURL,
       RawUser: rawUser,
       AccessToken: resolveTokenString(token, "accessToken", "access_token"),

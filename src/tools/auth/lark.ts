@@ -1,7 +1,7 @@
 // Ported from pocketbase/tools/auth/lark.go
 
 import { ParseDateTime } from "../types/index.ts";
-import { AuthUser, type OAuth2Token, Providers, wrapFactory } from "./auth.ts";
+import { AuthUser, type OAuth2Token, Providers, toUsername, wrapFactory } from "./auth.ts";
 import { BaseProvider } from "./base_provider.ts";
 
 // NameLark is the unique name of the Lark provider.
@@ -37,6 +37,7 @@ export class Lark extends BaseProvider {
     const user = new AuthUser({
       Id: extracted.Data.UnionId,
       Name: extracted.Data.Name,
+      Username: toUsername(extracted.Data.Name),
       AvatarURL: extracted.Data.AvatarURL,
       RawUser: rawUser,
       AccessToken: resolveTokenString(token, "accessToken", "access_token"),

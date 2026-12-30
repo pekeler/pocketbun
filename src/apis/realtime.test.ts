@@ -16,9 +16,11 @@ import { BaseRecordProxy } from "../core/record_proxy.ts";
 import { type ApiScenario, runApiScenario } from "../tests/api.ts";
 import { newTestApp } from "../tests/app.ts";
 import { DefaultClient } from "../tools/subscriptions/client.ts";
+import { Message } from "../tools/subscriptions/message.ts";
 import {
   decodeClusterRealtimeRecord,
   encodeClusterRealtimeRecord,
+  encodeClusterRecordEvent,
   RealtimeClientAuthKey,
   RealtimeClientIPKey,
 } from "./realtime.ts";
@@ -1031,6 +1033,33 @@ describe("realtime record resolve", () => {
 });
 
 describe("cluster realtime record snapshots", () => {
+  it("preserves token rotation through a sibling worker's per-subscriber Fresh copy", async () => {
+    const { app, cleanup } = await newTestApp();
+    try {
+      const auth = app.FindAuthRecordByEmail("users", "test@example.com");
+      const before = auth.TokenKey();
+      expect(encodeClusterRecordEvent("update", auth)).not.toHaveProperty("originalTokenKey");
+
+      auth.RefreshTokenKey();
+      expect(await app.Save(auth)).toBeNull();
+      const event = encodeClusterRecordEvent("update", auth)!;
+      expect(event.originalTokenKey).toBe(before);
+      expect(encodeClusterRecordEvent("create", auth)).not.toHaveProperty("originalTokenKey");
+      const sibling = decodeClusterRealtimeRecord(app, event.collectionId, event.recordJson, event.originalTokenKey);
+      const subscriber = sibling.Fresh();
+      expect(subscriber.Original().TokenKey()).toBe(before);
+      expect(subscriber.TokenKey()).toBe(auth.TokenKey());
+      const payload = JSON.parse(JSON.stringify(subscriber));
+      expect(payload.tokenKeyChanged).toBe(true);
+      expect(payload).not.toHaveProperty("tokenKey");
+      expect(payload).not.toHaveProperty("originalTokenKey");
+      subscriber.Hide("tokenKeyChanged");
+      expect(subscriber.PublicExport()).not.toHaveProperty("tokenKeyChanged");
+    } finally {
+      await cleanup();
+    }
+  });
+
   it("preserves auth, date, file, relation, JSON, null, hidden, and deleted record values", async () => {
     const { app, cleanup } = await newTestApp();
     try {
@@ -1176,3 +1205,26 @@ function decodeMessage(decoder: TextDecoder, message: { Data: Uint8Array }): Mes
     return null;
   }
 }
+
+it.each([true, false])("resets idle timeout after slow delivery only outside OAuth2 (oauth2=%s)", async (oauth2) => {
+  const { app, cleanup } = await newTestApp();
+  try {
+    app.OnRealtimeConnectRequest().BindFunc((event) => {
+      event.IdleTimeout = 20;
+      if (oauth2) event.Client?.Subscribe("@oauth2");
+      event.Client?.Send(new Message("first", "1"));
+      event.Client?.Send(new Message("second", "2"));
+      return event.Next();
+    });
+    app.OnRealtimeMessageSend().BindFunc(async (event) => {
+      if (event.Message?.Name === "first") await Bun.sleep(35);
+      return event.Next();
+    });
+    const response = await buildServeHandler(app)(new Request("http://localhost/api/realtime"));
+    const body = await response.text();
+    expect(body).toContain("event:first");
+    expect(body.includes("event:second")).toBe(!oauth2);
+  } finally {
+    await cleanup();
+  }
+});

@@ -1169,6 +1169,7 @@ declare class InternalServerError implements router.ApiError {
 - [`$dbx`](#dbx)
 - [`$mails`](#mails)
 - [`$security`](#security)
+- [`$inflector`](#inflector)
 - [`$filesystem`](#filesystem)
 - [`$filepath`](#filepath)
 - [`$os`](#os)
@@ -1262,6 +1263,23 @@ declare namespace $security {
    * {@inheritDoc security.parseJWT}
    */
   function parseJWT(token: string, verificationKey: string): { [key: string]: any };
+}
+```
+
+---
+
+### $inflector
+
+`$inflector` defines utils for common string transformations.
+
+```ts
+declare namespace $inflector {
+  function ucFirst(str: string): string;
+  function sentenize(str: string): string;
+  function snakecase(str: string): string;
+  function camelize(str: string): string;
+  function slugify(str: string, delimiter: string): string;
+  function singularize(str: string): string;
 }
 ```
 

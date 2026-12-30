@@ -24,6 +24,7 @@ import {
   formsBinds,
   hooksBinds,
   httpClientBinds,
+  inflectorBinds,
   mailsBinds,
   osBinds,
   routerBinds,
@@ -232,6 +233,7 @@ function registerMigrations(app: App, config: Config): Error | null {
     baseBinds(globals);
     dbxBinds(globals);
     securityBinds(globals);
+    inflectorBinds(globals);
     osBinds(globals);
     filepathBinds(globals);
     httpClientBinds(globals);
@@ -277,6 +279,7 @@ async function registerMigrationsAsync(app: App, config: Config): Promise<Error 
     baseBinds(globals);
     dbxBinds(globals);
     securityBinds(globals);
+    inflectorBinds(globals);
     osBinds(globals);
     filepathBinds(globals);
     httpClientBinds(globals);
@@ -322,6 +325,7 @@ function registerHooks(app: App, config: Config): Error | null {
   dbxBinds(globals);
   filesystemBinds(globals);
   securityBinds(globals);
+  inflectorBinds(globals);
   osBinds(globals);
   filepathBinds(globals);
   httpClientBinds(globals);
@@ -363,6 +367,7 @@ async function registerHooksAsync(app: App, config: Config): Promise<Error | nul
   dbxBinds(globals);
   filesystemBinds(globals);
   securityBinds(globals);
+  inflectorBinds(globals);
   osBinds(globals);
   filepathBinds(globals);
   httpClientBinds(globals);

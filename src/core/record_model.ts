@@ -18,6 +18,7 @@ export type RecordExportOptions = {
 
 export const FieldNameId = "id";
 export const FieldNamePassword = "password";
+export const FieldNameTokenKeyChanged = "tokenKeyChanged";
 export const FieldNameTokenKey = "tokenKey";
 export const FieldNameEmailVisibility = "emailVisibility";
 export const FieldNameEmail = "email";
@@ -928,6 +929,19 @@ export class Record {
           hasIdField = true;
         }
         exportData[key] = plainJSON ? normalizeJSONExportValue(value) : value;
+      }
+    }
+
+    if (isAuth && (!allowedFields || allowedFields.has(FieldNameTokenKeyChanged))) {
+      const originalTokenKey = this.#originalData.get(FieldNameTokenKey);
+      if (
+        !this.IsNew() &&
+        typeof originalTokenKey === "string" &&
+        originalTokenKey &&
+        originalTokenKey !== this.TokenKey() &&
+        customVisibility?.get(FieldNameTokenKeyChanged) !== false
+      ) {
+        exportData[FieldNameTokenKeyChanged] = true;
       }
     }
 

@@ -1,7 +1,7 @@
 // Ported from pocketbase/tools/auth/monday.go
 
 import { ParseDateTime } from "../types/index.ts";
-import { AuthUser, type OAuth2Token, Providers, wrapFactory } from "./auth.ts";
+import { AuthUser, type OAuth2Token, Providers, toUsername, wrapFactory } from "./auth.ts";
 import { BaseProvider } from "./base_provider.ts";
 
 // NameMonday is the unique name of the Monday provider.
@@ -37,6 +37,7 @@ export class Monday extends BaseProvider {
     const user = new AuthUser({
       Id: extracted.Data.Me.Id,
       Name: extracted.Data.Me.Name,
+      Username: toUsername(extracted.Data.Me.Name),
       AvatarURL: extracted.Data.Me.Avatar,
       RawUser: rawUser,
       AccessToken: resolveTokenString(token, "accessToken", "access_token"),

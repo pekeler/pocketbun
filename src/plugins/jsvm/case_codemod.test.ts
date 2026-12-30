@@ -127,6 +127,7 @@ onRecordAfterCreateSuccess((e) => {
   it("rewrites released PocketBun server-side JavaScript aliases", () => {
     const source = `import {
   type JSVMConfig,
+  BindInflector,
   New,
   RegisterMigrateCmd,
   RequireGuestOnly,
@@ -138,6 +139,7 @@ onRecordAfterCreateSuccess((e) => {
 } from "pocketbun";
 
 const config: JSVMConfig = { TemplateLang: TemplateLangGo, HooksDir: "pb_hooks" };
+BindInflector(scope);
 RegisterHooksPlugin(app, config);
 registerJSVM(app, { TemplateLang: TemplateLangGo });
 await MustRegisterHooksPluginAsync(app, config);
@@ -151,6 +153,7 @@ RequireGuestOnly();
     expect(result.changed).toBeTrue();
     expect(result.code).toBe(`import {
   type ServerJSConfig,
+  bindInflector,
   newPocketBase,
   registerMigrateCmd,
   requireGuestOnly,
@@ -162,6 +165,7 @@ RequireGuestOnly();
 } from "pocketbun";
 
 const config: ServerJSConfig = { templateLang: templateLangJS, hooksDir: "pb_hooks" };
+bindInflector(scope);
 registerServerJS(app, config);
 registerJSVM(app, { templateLang: templateLangJS });
 await mustRegisterServerJSAsync(app, config);

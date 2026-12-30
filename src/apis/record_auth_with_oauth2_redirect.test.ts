@@ -584,3 +584,34 @@ it("OAuth2 confirmation enforces its per-client attempt limit", async () => {
     await cleanup();
   }
 });
+
+it("checks Sec-Fetch-Site on each OAuth2 subscription before redirecting", async () => {
+  const { buildServeHandler } = await import("./serve.ts");
+  const { app, cleanup } = await newTestApp();
+  const client = new DefaultClient();
+  try {
+    app.SubscriptionsBroker().Register(client);
+    const handler = buildServeHandler(app);
+    for (const site of ["none", "same-origin", "cross-site", "same-site", "none", "", "cross-site"]) {
+      const headers = new Headers({ "content-type": "application/json" });
+      if (site) headers.set("sec-fetch-site", site);
+      const response = await handler(
+        new Request("http://localhost/api/realtime", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ clientId: client.Id(), subscriptions: [oauth2Topic] }),
+        }),
+      );
+      expect(response.status).toBe(204);
+      expect(!!client.Get("@oauth2RequireConfirmation")).toBe(site === "none" || site === "cross-site");
+    }
+    const redirect = await handler(new Request(`http://localhost/api/oauth2-redirect?state=${client.Id()}&code=secret`));
+    const html = await redirect.text();
+    expect(html).toContain("The host that initiated the authentication differs");
+    expect(html).not.toContain("secret");
+    expect(client.HasSubscription(oauth2Topic)).toBe(true);
+  } finally {
+    client.Discard();
+    await cleanup();
+  }
+});

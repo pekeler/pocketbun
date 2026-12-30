@@ -3,7 +3,7 @@
 import { toBoolValue } from "../../internal/compat/cast.ts";
 import { decodeUnverifiedJWT } from "../security/jwt.ts";
 import { ParseDateTime } from "../types/index.ts";
-import { AuthUser, type OAuth2Token, Providers, wrapFactory } from "./auth.ts";
+import { AuthUser, type OAuth2Token, Providers, toUsername, wrapFactory } from "./auth.ts";
 import { BaseProvider } from "./base_provider.ts";
 import { ValidateTokenSignature } from "./internal/jwk/jwk.ts";
 
@@ -46,6 +46,7 @@ export class Apple extends BaseProvider {
     const user = new AuthUser({
       Id: extracted.Id,
       Name: extracted.Name,
+      Username: toUsername(extracted.Name),
       RawUser: rawUser,
       AccessToken: resolveTokenString(token, "accessToken", "access_token"),
       RefreshToken: resolveTokenString(token, "refreshToken", "refresh_token"),

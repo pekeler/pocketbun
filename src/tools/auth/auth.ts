@@ -1,5 +1,6 @@
 // Ported from pocketbase/tools/auth/auth.go
 
+import { slugify } from "../inflector/inflector.ts";
 import { DateTime } from "../types/index.ts";
 
 export type OAuth2Token = {
@@ -105,4 +106,10 @@ export interface Provider {
 // function and returns its result as Provider interface.
 export function wrapFactory<T extends Provider>(factory: () => T): ProviderFactoryFunc {
   return () => factory();
+}
+
+// Return a username version of the provided display name.
+export function toUsername(displayName: string): string {
+  // An empty delimiter increases the chance of matching the mapped field's validation regex.
+  return slugify(displayName, "");
 }

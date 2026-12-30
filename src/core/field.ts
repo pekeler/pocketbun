@@ -16,6 +16,7 @@ export const FieldNameExpand = "expand";
 export const FieldNameEmail = "email";
 export const FieldNameEmailVisibility = "emailVisibility";
 export const FieldNameVerified = "verified";
+export const FieldNameTokenKeyChanged = "tokenKeyChanged";
 export const FieldNameTokenKey = "tokenKey";
 export const FieldNamePassword = "password";
 
