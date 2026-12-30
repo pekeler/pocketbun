@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.10.1 - 2026-12-30
 
 - Fixed an MFA bypass when an `onRecordAuthRequest` hook failed. Sign-in now preserves hook errors and MFA challenges, including after a custom auth request.
 - Direct `onRecordEnrich` hooks now receive the original Bun app when custom routes use the `$apis` auth and enrichment helpers.
