@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Now compatible with PocketBase `v0.44.0` [release notes](https://ganigeorgiev.com/pocketbase/pocketbase/releases?filter=tag%3D%27v0.44.0%27) (upstream commit `150266e`).
+  - **Before upgrading**, rename any custom `tokenKeyChanged` field in auth collections and update references to it. PocketBase now reserves this name.
   - Auth updates report `tokenKeyChanged: true` when previous tokens become invalid, including realtime updates across workers.
   - OAuth2 can suggest usernames from display names and asks for confirmation on cross-site subscriptions.
   - Hooks and migrations can use six `$inflector` string helpers, including `slugify`.
