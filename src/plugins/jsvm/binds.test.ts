@@ -2959,6 +2959,56 @@ server.listen(0, "127.0.0.1", () => console.log(String(server.address().port)));
     }
   });
 
+  it("keeps request methods and MFA intact when a custom route authenticates first", async () => {
+    const { app, cleanup } = await newTestApp();
+    try {
+      const scope: BindScope = {};
+      apisBinds(scope);
+      hooksBinds(app, scope);
+      routerBinds(app, scope);
+
+      const directApps: boolean[] = [];
+      app.onRecordEnrich("clients").bindFunc((e) => {
+        directApps.push(e.app === app);
+        return e.next();
+      });
+      scope.routerAdd("POST", "/custom-auth", (e: any) => {
+        const client = e.app.findAuthRecordByEmail("clients", "test@example.com");
+        return scope.$apis.recordAuthResponse(e, client, "custom");
+      });
+      const methods: string[] = [];
+      scope.onRecordAuthRequest((e: any) => {
+        e.set("method", e.authMethod);
+        methods.push(e.get("method"));
+        return e.next();
+      }, "users");
+
+      const handler = buildServeHandler(app);
+      const custom = await handler(new Request("http://127.0.0.1/custom-auth", { method: "POST" }));
+      expect(custom.status).toBe(200);
+      const login = await handler(
+        new Request("http://127.0.0.1/api/collections/users/auth-with-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ identity: "test@example.com", password: "1234567890" }),
+        }),
+      );
+      expect(login.status).toBe(401);
+      expect(await login.json()).toEqual({ mfaId: expect.any(String) });
+      expect(methods).toEqual(["password"]);
+      expect(directApps).toEqual([true]);
+
+      scope.onRecordAuthRequest((e: any) => {
+        throw e.forbiddenError("Sign-in disabled.");
+      }, "clients");
+      const denied = await handler(new Request("http://127.0.0.1/custom-auth", { method: "POST" }));
+      expect(denied.status).toBe(403);
+      expect(await denied.json()).toEqual({ status: 403, message: "Sign-in disabled.", data: {} });
+    } finally {
+      await cleanup();
+    }
+  });
+
   it("$apis recordAuthResponse signs in from a custom route, with and without a query string", async () => {
     const { app, cleanup } = await newTestApp();
     try {
@@ -3021,11 +3071,21 @@ server.listen(0, "127.0.0.1", () => console.log(String(server.address().port)));
       routerBinds(app, scope);
 
       const seen: string[] = [];
+      const directApps: boolean[] = [];
+      app.onRecordEnrich("users").bindFunc((e) => {
+        directApps.push(e.app === app);
+        return e.next();
+      });
       scope.onRecordEnrich((e: any) => {
         seen.push(e.record.get("email"));
         return e.next();
       }, "users");
 
+      scope.routerAdd("GET", "/user", async (e: any) => {
+        const record = e.app.findAuthRecordByEmail("users", "test@example.com");
+        expect(await scope.$apis.enrichRecord(e, record, "rel")).toBeNull();
+        return e.json(200, record);
+      });
       scope.routerAdd("GET", "/users", async (e: any) => {
         const records = e.app.findRecordsByFilter("users", "", "", 10, 0);
         expect(await scope.$apis.enrichRecords(e, records)).toBeNull();
@@ -3033,11 +3093,19 @@ server.listen(0, "127.0.0.1", () => console.log(String(server.address().port)));
       });
 
       const handler = buildServeHandler(app);
+      const single = await handler(new Request("http://127.0.0.1/user"));
+      expect(single.status).toBe(200);
+      expect(await single.json()).toMatchObject({ expand: { rel: { id: "llvuca81nly1qls" } } });
+      expect(directApps).toEqual([true]);
+      seen.length = 0;
+      directApps.length = 0;
+
       const response = await handler(new Request("http://127.0.0.1/users"));
       expect(response.status).toBe(200);
       const { count } = (await response.json()) as { count: number };
       expect(count).toBeGreaterThan(0);
       expect(seen.length).toBe(count);
+      expect(directApps).toEqual(Array(count).fill(true));
 
       seen.length = 0;
       const superuser = app.FindFirstRecordByFilter("_superusers", "1=1");

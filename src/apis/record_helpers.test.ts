@@ -244,6 +244,36 @@ describe("record helpers", () => {
     }
   });
 
+  it("RecordAuthResponse only returns credentials through the auth finalizer", async () => {
+    const { app, cleanup } = await newTestApp();
+    try {
+      const user = app.FindAuthRecordByEmail("users", "test@example.com");
+      const login = () =>
+        RecordAuthResponse(new RequestEvent({ app, request: new Request("http://localhost/") }), user, "password", null);
+      const hook = app.OnRecordAuthRequest();
+      const denied = hook.BindFunc((e) => e.RequestEvent.ForbiddenError("Access denied.", null));
+      const response = await login();
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({ status: 403, message: "Access denied.", data: {} });
+      hook.Unbind(denied);
+
+      const stopped = hook.BindFunc(() => {});
+      expect(await (await login()).text()).toBe("");
+      hook.Unbind(stopped);
+
+      // JSVM handlers often call next() without returning its result.
+      hook.BindFunc((e) => {
+        e.next();
+      });
+      const challenge = await login();
+      expect(challenge.status).toBe(401);
+      expect(await challenge.json()).toEqual({ mfaId: expect.any(String) });
+      expect(app.FindAllMFAsByRecord(user)).toHaveLength(1);
+    } finally {
+      await cleanup();
+    }
+  });
+
   it("RecordAuthResponse auth alert check", async () => {
     const testFingerprint = "d0f88d6c87767262ba8e93d6acccd784";
 

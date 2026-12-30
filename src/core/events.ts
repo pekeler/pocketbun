@@ -977,27 +977,18 @@ export class RecordRequestEvent extends BaseRecordRequestEvent {
 export class RecordEnrichEvent extends Event {
   App: App;
   RequestInfo: RequestInfoData | null;
-  #base: BaseRecordEventData;
+  Record: RecordModel | null;
 
   constructor(app: App, requestInfo: RequestInfoData | null, record: RecordModel | null) {
     super();
     this.App = app;
     this.RequestInfo = requestInfo;
-    this.#base = new BaseRecordEventData();
-    this.#base.Record = record;
+    this.Record = record;
   }
 
   // The enrich loop reuses one event and swaps its record, so Tags() has to follow it.
-  get Record(): RecordModel | null {
-    return this.#base.Record;
-  }
-
-  set Record(record: RecordModel | null) {
-    this.#base.Record = record;
-  }
-
   Tags(): string[] {
-    return this.#base.Tags();
+    return this.Record ? this.Record.HookTags() : [];
   }
 
   // Hooks registered with app.onRecordEnrich().bindFunc() receive this event

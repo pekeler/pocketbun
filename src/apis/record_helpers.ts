@@ -11,6 +11,7 @@ import { RecordFieldResolver } from "../core/record_field_resolver.ts";
 import { canFastExportRecord, Record as RecordModel } from "../core/record_model.ts";
 import { isIPInList } from "../internal/compat/ip.ts";
 import { SendRecordAuthAlert } from "../mails/record.ts";
+import { apiErrorResponse, ToApiError } from "../tools/router/error.ts";
 import { buildFilterExpr } from "../tools/search/filter.ts";
 import { DefaultFilterExprLimit, FilterQueryParam, SortQueryParam } from "../tools/search/types.ts";
 import { MD5 } from "../tools/security/crypto.ts";
@@ -114,7 +115,7 @@ export async function RecordAuthResponseWithToken(
   hookEvent.Meta = meta;
   hookEvent.AuthMethod = authMethod;
 
-  const out = await event.app.OnRecordAuthRequest().Trigger(hookEvent, async () => {
+  const finalize = async (): Promise<Response> => {
     // MFA
     const mfaResult = await checkMFA(event, authRecord, authMethod);
     if (mfaResult.response) {
@@ -179,17 +180,24 @@ export async function RecordAuthResponseWithToken(
     }
 
     return event.json(200, result);
+  };
+
+  // Bun returns a Response instead of writing to Go's ResponseWriter. Keep
+  // the actual result even when a hook calls e.next() without returning it.
+  let pending: Promise<Response> | undefined;
+  const out = await event.app.OnRecordAuthRequest().Trigger(hookEvent, () => {
+    pending = finalize();
+    return pending;
   });
 
   if (out instanceof Response) {
     return out;
   }
-
-  return event.json(200, {
-    token,
-    record: canFastExportRecord(authRecord) ? authRecord.exportJSONPayload() : authRecord,
-    meta,
-  });
+  if (out instanceof Error) {
+    return apiErrorResponse(event, ToApiError(out));
+  }
+  // A stopped hook chain must never synthesize an auth response.
+  return pending ?? event.noContent(event.Status() || 200);
 }
 
 // EnrichRecord parses the request context and enrich the provided record:

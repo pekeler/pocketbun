@@ -45,7 +45,7 @@ import {
   NewCollection,
   NewViewCollection,
 } from "../../core/collection_model.ts";
-import { RequestInfoData as RequestInfo } from "../../core/event_request.ts";
+import { type RequestEvent, RequestInfoData as RequestInfo } from "../../core/event_request.ts";
 import type { ServeEvent } from "../../core/events.ts";
 import type { Field } from "../../core/field.ts";
 import { FileField } from "../../core/field_file.ts";
@@ -2578,9 +2578,14 @@ export function apisBinds(target: BindTarget): void {
     skipSuccessActivityLog: () => exposeHookHandler(SkipSuccessActivityLog()),
     gzip: () => exposeHookHandler(Gzip()),
     bodyLimit: (limitBytes: number) => exposeHookHandler(BodyLimit(limitBytes)),
-    recordAuthResponse: RecordAuthResponse,
-    enrichRecord: EnrichRecord,
-    enrichRecords: EnrichRecords,
+    // Core hooks must receive the native request and app. In particular,
+    // embedRequestEvent uses the first request to define shared forwarders.
+    recordAuthResponse: (event: RequestEvent, record: RecordModel, method: string, meta?: unknown) =>
+      RecordAuthResponse(unwrapBoundValue(event), unwrapBoundValue(record), method, meta),
+    enrichRecord: (event: RequestEvent, record: RecordModel, ...expands: string[]) =>
+      EnrichRecord(unwrapBoundValue(event), unwrapBoundValue(record), ...expands),
+    enrichRecords: (event: RequestEvent, records: RecordModel[], ...expands: string[]) =>
+      EnrichRecords(unwrapBoundValue(event), records.map(unwrapBoundValue), ...expands),
   };
 
   target.ApiError = wrapStructCtor(ApiError);
