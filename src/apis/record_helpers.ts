@@ -3,8 +3,7 @@
 import type { SQLQueryBindings } from "bun:sqlite";
 import type { App } from "../core/app.ts";
 import { NewAuthOrigin } from "../core/auth_origin_model.ts";
-import type { RequestEvent, RequestInfo } from "../core/event_request.ts";
-import { RequestInfoContextExpand } from "../core/event_request.ts";
+import { type RequestEvent, type RequestInfo, RequestInfoContextExpand, RequestInfoData } from "../core/event_request.ts";
 import { RecordAuthRequestEvent, RecordEnrichEvent } from "../core/events.ts";
 import type { RelationField } from "../core/field_relation.ts";
 import { NewMFA } from "../core/mfa_model.ts";
@@ -117,14 +116,14 @@ export async function RecordAuthResponseWithToken(
       return event.json(401, { mfaId: mfaResult.mfaId });
     }
 
-    const requestInfo: RequestInfo = {
+    const requestInfo = new RequestInfoData({
       query: originalRequestInfo.query,
       headers: originalRequestInfo.headers,
       body: originalRequestInfo.body,
       method: originalRequestInfo.method,
       context: originalRequestInfo.context,
       auth: authRecord,
-    };
+    });
 
     const enrichErr = triggerRecordEnrichHooks(event.app, requestInfo, [authRecord], () => {
       // @todo consider calling outside the finalizer?
@@ -286,10 +285,10 @@ function defaultEnrichRecords(app: App, requestInfo: RequestInfo, records: Recor
 
 // expandFetch is the records fetch function that is used to expand related records.
 export function expandFetch(app: App, originalRequestInfo: RequestInfo) {
-  const requestInfo: RequestInfo = {
+  const requestInfo = new RequestInfoData({
     ...originalRequestInfo,
     context: RequestInfoContextExpand,
-  };
+  });
 
   return (relField: RelationField, relIds: string[]): RecordModel[] => {
     const relCollection = app.FindCachedCollectionByNameOrId(relField.CollectionId);
