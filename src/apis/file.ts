@@ -114,6 +114,7 @@ class FileApi {
       return notFound(event, "");
     }
 
+    // check whether the request is authorized to view the protected file
     if (fileField.Protected) {
       let originalRequestInfo: RequestInfo;
       try {
@@ -139,6 +140,7 @@ class FileApi {
         }
       }
 
+      // create a shallow copy of the cached request data and adjust it to the current auth record (if any)
       const requestInfo = new RequestInfoData({
         query: originalRequestInfo.query,
         headers: originalRequestInfo.headers,

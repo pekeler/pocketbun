@@ -14,7 +14,7 @@ import type { Message as RealtimeMessage } from "../tools/subscriptions/message.
 import type { App } from "./app.ts";
 import { Collection } from "./collection_model.ts";
 import type { Model as DbModel } from "./db_model.ts";
-import { embedRequestEvent, type RequestEvent, type RequestInfo, type RequestInfoData } from "./event_request.ts";
+import { embedRequestEvent, type RequestEvent, type RequestInfoData } from "./event_request.ts";
 import type { FileField } from "./field_file.ts";
 import type { Record as RecordModel } from "./record_model.ts";
 import type { RecordProxy } from "./record_proxy.ts";
@@ -976,10 +976,10 @@ export class RecordRequestEvent extends BaseRecordRequestEvent {
 
 export class RecordEnrichEvent extends Event {
   App: App;
-  RequestInfo: RequestInfo | null;
+  RequestInfo: RequestInfoData | null;
   #base: BaseRecordEventData;
 
-  constructor(app: App, requestInfo: RequestInfo | null, record: RecordModel | null) {
+  constructor(app: App, requestInfo: RequestInfoData | null, record: RecordModel | null) {
     super();
     this.App = app;
     this.RequestInfo = requestInfo;
@@ -998,6 +998,36 @@ export class RecordEnrichEvent extends Event {
 
   Tags(): string[] {
     return this.#base.Tags();
+  }
+
+  // Hooks registered with app.onRecordEnrich().bindFunc() receive this event
+  // directly, without the JSVM wrapper that normally supplies these names.
+  get app(): App {
+    return this.App;
+  }
+
+  set app(app: App) {
+    this.App = app;
+  }
+
+  get requestInfo(): RequestInfoData | null {
+    return this.RequestInfo;
+  }
+
+  set requestInfo(info: RequestInfoData | null) {
+    this.RequestInfo = info;
+  }
+
+  get record(): RecordModel | null {
+    return this.Record;
+  }
+
+  set record(record: RecordModel | null) {
+    this.Record = record;
+  }
+
+  tags(): string[] {
+    return this.Tags();
   }
 }
 

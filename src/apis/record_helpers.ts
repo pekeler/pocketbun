@@ -61,6 +61,14 @@ export function checkForSuperuserOnlyRuleFields(requestInfo: RequestInfo): strin
   return null;
 }
 
+// RecordAuthResponse writes standardized json record auth response
+// into the specified request context.
+//
+// The authMethod argument specify the name of the current authentication method (eg. password, oauth2, etc.)
+// that it is used primarily as an auth identifier during MFA and for login alerts.
+//
+// Set authMethod to empty string if you want to ignore the MFA checks and the login alerts
+// (can be also adjusted additionally via the OnRecordAuthRequest hook).
 export async function RecordAuthResponse(
   event: RequestEvent,
   authRecord: RecordModel,
@@ -107,15 +115,18 @@ export async function RecordAuthResponseWithToken(
   hookEvent.AuthMethod = authMethod;
 
   const out = await event.app.OnRecordAuthRequest().Trigger(hookEvent, async () => {
+    // MFA
     const mfaResult = await checkMFA(event, authRecord, authMethod);
     if (mfaResult.response) {
       return mfaResult.response;
     }
 
+    // require additional authentication
     if (mfaResult.mfaId) {
       return event.json(401, { mfaId: mfaResult.mfaId });
     }
 
+    // create a shallow copy of the cached request data and adjust it to the current auth record
     const requestInfo = new RequestInfoData({
       query: originalRequestInfo.query,
       headers: originalRequestInfo.headers,
@@ -131,8 +142,10 @@ export async function RecordAuthResponseWithToken(
         authRecord.Unhide(...authRecord.collection().Fields.FieldNames());
       }
 
+      // allow always returning the email address of the authenticated model
       authRecord.IgnoreEmailVisibility(true);
 
+      // expand record relations
       const expands = event.requestUrl().searchParams.get(expandQueryParam);
       const expandList = expands ? expands.split(",") : [];
       if (expandList.length > 0) {
@@ -179,10 +192,20 @@ export async function RecordAuthResponseWithToken(
   });
 }
 
+// EnrichRecord parses the request context and enrich the provided record:
+//   - expands relations (if defaultExpands and/or ?expand query param is set)
+//   - ensures that the emails of the auth record and its expanded auth relations
+//     are visible only for the current logged superuser, record owner or record with manage access
 export function EnrichRecord(event: RequestEvent, record: RecordModel, ...defaultExpands: string[]): Promise<Error | null> {
   return EnrichRecords(event, [record], ...defaultExpands);
 }
 
+// EnrichRecords parses the request context and enriches the provided records:
+//   - expands relations (if defaultExpands and/or ?expand query param is set)
+//   - ensures that the emails of the auth records and their expanded auth relations
+//     are visible only for the current logged superuser, record owner or record with manage access
+//
+// Note: Expects all records to be from the same collection!
 export async function EnrichRecords(
   event: RequestEvent,
   records: RecordModel[],
@@ -203,6 +226,7 @@ export async function EnrichRecords(
 
     const err = defaultEnrichRecords(event.app, info, records, ...expands);
     if (err) {
+      // only log because it is not critical
       event.app.Logger().Warn("failed to apply default enriching", "error", err);
     }
 
@@ -212,7 +236,7 @@ export async function EnrichRecords(
 
 export function triggerRecordEnrichHooks(
   app: App,
-  requestInfo: RequestInfo,
+  requestInfo: RequestInfoData,
   records: RecordModel[],
   finalizer: (() => Error | null) | null,
 ): Error | null {
@@ -250,7 +274,7 @@ export function triggerRecordEnrichHooks(
       }
 
       const originalApp = event.App;
-      event.App = e.App;
+      event.App = e.App; // in case it was replaced with a transaction
       event.Record = next;
 
       const err = iterate(next);
@@ -285,6 +309,7 @@ function defaultEnrichRecords(app: App, requestInfo: RequestInfo, records: Recor
 
 // expandFetch is the records fetch function that is used to expand related records.
 export function expandFetch(app: App, originalRequestInfo: RequestInfo) {
+  // shallow clone the provided request info to set an "expand" context
   const requestInfo = new RequestInfoData({
     ...originalRequestInfo,
     context: RequestInfoContextExpand,
@@ -297,7 +322,8 @@ export function expandFetch(app: App, originalRequestInfo: RequestInfo) {
     }
 
     let records: RecordModel[] = [];
-    if (requestInfo.auth && requestInfo.auth.isSuperuser()) {
+    if (requestInfo.hasSuperuserAuth()) {
+      // superusers can access everything
       records = app.FindRecordsByIds(relCollection, relIds);
     } else {
       if (relField.Hidden) {
@@ -336,6 +362,7 @@ export function expandFetch(app: App, originalRequestInfo: RequestInfo) {
     const enrichErr = triggerRecordEnrichHooks(app, requestInfo, records, () => {
       const err = autoResolveRecordsFlags(app, records, requestInfo);
       if (err) {
+        // non-critical error
         app.Logger().Warn("Failed to apply autoResolveRecordsFlags for the expanded records", "error", err);
       }
       return null;

@@ -4,6 +4,7 @@
 
 - `$apis.recordAuthResponse()` now works in custom routes with or without an `expand` query ([#13](https://github.com/pekeler/pocketbun/issues/13)). Thanks to [@Fanom2813](https://github.com/pekeler/pocketbun/pull/14).
 - Collection tags now work in `onRecordEnrich` hooks. Hooks can call `e.requestInfo.hasSuperuserAuth()` and `clone()` during sign-in, relation expansion, and realtime updates ([#15](https://github.com/pekeler/pocketbun/issues/15)). Thanks to [@Fanom2813](https://github.com/pekeler/pocketbun/pull/16).
+- Direct Bun hooks registered with `app.onRecordEnrich().bindFunc()` now expose typed `e.app`, `e.record`, `e.requestInfo`, and `e.tags()`.
 
 ## 1.10.0 - 2026-12-30
 

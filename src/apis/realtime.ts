@@ -1248,7 +1248,7 @@ function realtimeBroadcastRecord(
           // -------------------------------------------
 
           // enable hidden fields for superuser subscribers
-          if (requestInfo.auth?.isSuperuser()) {
+          if (requestInfo.hasSuperuserAuth()) {
             cleanRecord.Unhide(...collection.Fields.FieldNames());
           }
 

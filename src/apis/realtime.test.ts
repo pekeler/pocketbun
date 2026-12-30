@@ -537,10 +537,16 @@ describe("realtime auth record events", () => {
       app.SubscriptionsBroker().Register(superuserClient);
 
       const enrichCalls: Record<string, number> = {};
-      app.OnRecordEnrich().BindFunc((event) => {
-        const id = event.RequestInfo?.auth?.Id ?? "";
+      app.onRecordEnrich(testCollection.id).bindFunc((event) => {
+        expect(event.app).toBe(event.App);
+        expect(event.record?.collection().id).toBe(testCollection.id);
+        expect(event.tags()).toContain(testCollection.name);
+        const info = event.requestInfo;
+        expect(info?.context).toBe("realtime");
+        const id = info?.auth?.id ?? "";
+        expect(info?.hasSuperuserAuth()).toBe(id === superuser.id);
         enrichCalls[id] = (enrichCalls[id] ?? 0) + 1;
-        return event.Next();
+        return event.next();
       });
 
       const regularMessagePromise = nextMessageData(regularClient, 3000);

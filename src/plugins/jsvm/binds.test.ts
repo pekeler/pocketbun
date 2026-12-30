@@ -2969,7 +2969,7 @@ server.listen(0, "127.0.0.1", () => console.log(String(server.address().port)));
 
       const users = app.FindCollectionByNameOrId("users");
       users.MFA.Enabled = false;
-      await app.Save(users);
+      expect(await app.Save(users)).toBeNull();
 
       hooksBinds(app, scope);
       const enrichedAuth: boolean[] = [];
@@ -2977,6 +2977,14 @@ server.listen(0, "127.0.0.1", () => console.log(String(server.address().port)));
         enrichedAuth.push(e.requestInfo.hasSuperuserAuth());
         return e.next();
       }, "users");
+      const expandedFor: string[] = [];
+      scope.onRecordEnrich((e: any) => {
+        const info = e.requestInfo.clone();
+        expect(info.context).toBe("expand");
+        expect(info.hasSuperuserAuth()).toBe(false);
+        expandedFor.push(info.auth.id);
+        return e.next();
+      }, "demo2");
 
       scope.routerAdd("POST", "/custom-auth", (e: any) => {
         const record = e.app.findAuthRecordByEmail("users", "test@example.com");
@@ -2984,14 +2992,20 @@ server.listen(0, "127.0.0.1", () => console.log(String(server.address().port)));
       });
 
       const handler = buildServeHandler(app);
-      for (const url of ["http://127.0.0.1/custom-auth", "http://127.0.0.1/custom-auth?expand=missing"]) {
-        const response = await handler(new Request(url, { method: "POST" }));
+      for (const query of ["", "?expand=missing", "?expand=rel"]) {
+        const response = await handler(new Request("http://127.0.0.1/custom-auth" + query, { method: "POST" }));
         expect(response.status).toBe(200);
-        const body = (await response.json()) as { token: string; record: { email: string } };
+        const body = (await response.json()) as {
+          token: string;
+          record: { id: string; email: string; rel: string; expand?: { rel: { id: string } } };
+        };
         expect(body.token).toBeTruthy();
         expect(body.record.email).toBe("test@example.com");
-        expect(enrichedAuth.at(-1)).toBe(false);
+        const shouldExpand = query === "?expand=rel";
+        expect(body.record.expand?.rel?.id).toBe(shouldExpand ? body.record.rel : undefined);
+        expect(expandedFor).toEqual(shouldExpand ? [body.record.id] : []);
       }
+      expect(enrichedAuth).toEqual([false, false, false]);
     } finally {
       await cleanup();
     }
@@ -3012,9 +3026,9 @@ server.listen(0, "127.0.0.1", () => console.log(String(server.address().port)));
         return e.next();
       }, "users");
 
-      scope.routerAdd("GET", "/users", (e: any) => {
+      scope.routerAdd("GET", "/users", async (e: any) => {
         const records = e.app.findRecordsByFilter("users", "", "", 10, 0);
-        scope.$apis.enrichRecords(e, records);
+        expect(await scope.$apis.enrichRecords(e, records)).toBeNull();
         return e.json(200, { count: records.length });
       });
 
@@ -3024,6 +3038,18 @@ server.listen(0, "127.0.0.1", () => console.log(String(server.address().port)));
       const { count } = (await response.json()) as { count: number };
       expect(count).toBeGreaterThan(0);
       expect(seen.length).toBe(count);
+
+      seen.length = 0;
+      const superuser = app.FindFirstRecordByFilter("_superusers", "1=1");
+      const list = await handler(
+        new Request("http://127.0.0.1/api/collections/users/records?sort=id", {
+          headers: { Authorization: superuser.NewAuthToken() },
+        }),
+      );
+      expect(list.status).toBe(200);
+      const { items } = (await list.json()) as { items: { email: string }[] };
+      expect(items).toHaveLength(count);
+      expect(seen).toEqual(items.map((item) => item.email));
     } finally {
       await cleanup();
     }
