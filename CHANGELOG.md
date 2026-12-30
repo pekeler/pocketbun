@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.10.0 - 2026-12-30
 
 - Now compatible with PocketBase `v0.44.0` [release notes](https://ganigeorgiev.com/pocketbase/pocketbase/releases?filter=tag%3D%27v0.44.0%27) (upstream commit `150266e`).
   - **Before upgrading**, rename any custom `tokenKeyChanged` field in auth collections and update references to it. PocketBase now reserves this name.
